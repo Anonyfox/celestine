@@ -41,3 +41,6 @@ coverage/
 /docs/*
 !/docs/*.md
 
+
+# Local package/pack output (generated)
+pkg/
