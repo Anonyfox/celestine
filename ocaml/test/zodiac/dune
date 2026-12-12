@@ -1,0 +1,3 @@
+(test
+ (name zodiac_test)
+ (libraries celestine))

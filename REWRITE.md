@@ -104,7 +104,7 @@ from module 3. One sin/cos each for D, l, l′, F; multiples by rotation. Beat: 
 Mean node and apogee = the secular part of module 6 (derived, not copied). True node and apogee
 = the osculating elements of the Moon's state (lift `attic/formal/Principles/LunarAxes`).
 
-### 8. Zodiac · 9. Houses · 10. Aspects — Houses [x] done ([docs](ocaml/docs/houses.md))
+### 8. Zodiac · 9. Houses · 10. Aspects — [x] done ([zodiac](ocaml/docs/zodiac.md), [houses](ocaml/docs/houses.md), [aspects](ocaml/docs/aspects.md))
 Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
 (Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.
 
@@ -146,6 +146,18 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | non-iterative Kepler starter | Markley 1995; attic `Principles/Solver` | lift | 3, 5 | candidate |
 | minimax atan2 with proven bound | Remez + Taylor remainder | todo | 5, 6 | candidate |
 | Estrin polynomial evaluation (ILP) | Estrin 1960 | todo | all | candidate |
+
+## Behaviour changes to confirm with Fox at cutover (module 13)
+
+- Aspects: applying/separating is the sign of the instantaneous separation rate. Main compares
+  now with one day later, which mislabels aspects that perfect within the day: about 10% of
+  flags for fast bodies.
+- Zodiac/aspects: exact normalisation (main's `((x % 360) + 360) % 360` mis-signs values within
+  5e-13° of a boundary, and its snap of [360 − 1e-4, 360) to 0 is gone). Pattern bodies keep
+  construction order. Unknown aspect type names are skipped (main throws).
+- Houses: no cardinal snapping and fully converged Placidus. Main differs by up to 8.8e-4°.
+- Sidereal time: IAU 2006-consistent GMST derived from the model (main: IAU 1982 formula; about
+  0.1″ apart at present).
 
 ## Parked (do not work on these during a rung)
 
