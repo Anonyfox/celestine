@@ -52,3 +52,38 @@ let earth_j2 = 1.0826359e-3
 let moon_j2 = 2.033542482111609e-4
 let moon_c22 = 2.240509900845084e-5
 let moon_radius = 1738.0
+
+(* Source: Simon et al. 1994, A&A 282:663 (mean lunar longitude L and mean node Ω, mean ecliptic
+   and equinox of date; degrees and degrees per Julian century) and IAU 2006 (Capitaine et al. 2003)
+   general precession in longitude p_A (arcsec per century) and J2000 obliquity ε0 (arcsec).
+   Used only to orient the Moon's figure (Cassini state). *)
+let moon_mean_longitude_j2000 = 218.3164477
+let moon_mean_longitude_rate = 481267.88123421
+let moon_node_j2000 = 125.0445479
+let moon_node_rate = -1934.1362891
+let precession_longitude_rate = 5028.796195
+let obliquity_j2000 = 84381.406
+
+(* Source: Williams et al. 2001 / lunar laser ranging, Cassini-state inclination of the lunar
+   equator to the ecliptic. degrees. *)
+let moon_equator_inclination = 1.5427
+
+(* Source: DE440 header (ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440, sha256
+   0f4636b663e6f00af9efa2b605ef23635489f56b23dd1a5e3821d3acc6ac3359; Park et al. 2021 §3.2–3.3).
+   Earth's degree-2 Love numbers by band (zonal, diurnal, semidiurnal), orbital time lags (days)
+   and rotational time lags (days); Earth J2 and the lunar figure as used by DE440. *)
+let de440_k20 = 0.335
+let de440_k21 = 0.277
+let de440_k22 = 0.283
+let de440_orbit_lag0 = 0.077
+let de440_orbit_lag1 = -0.01
+let de440_orbit_lag2 = -0.20982243826832672
+let de440_rotation_lag1 = 0.011929122823877609
+let de440_rotation_lag2 = -0.000742362752988307
+let de440_earth_j2 = 0.00108262539
+let de440_moon_j2 = 0.000203214360135
+let de440_moon_c22 = 2.2380850528171017e-05
+
+(* Source: DE440 header (as above): lunar degree-2 Love number K2M and its time lag TAUM (days). *)
+let de440_moon_k2 = 0.02419
+let de440_moon_tide_lag = 0.14519388258636395

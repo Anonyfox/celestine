@@ -33,8 +33,29 @@ barycentric ICRF axes. Inputs: DE440 μ and one barycentric state per body at JD
    one radial term `−3/2 (J₂ + 6 C₂₂) R² p/|p|⁵` per unit μ (`Figure.locked`, lifted from
    attic/formal/Principles/Locked.lean). Libration and tilt are omitted.
 
-Not modelled (to be added only if the exam's model error shows they matter): libration, Earth's
-J₃/J₄, solar J₂ and Lense–Thirring.
+7. **Lagged Earth tides (replaces 3 in the oracle):** a tide-raiser T (Moon or Sun) at `r*` induces
+   in Earth the degree-2 potential `U = k₂ G m_T R⁵ /(r*³ r³) P₂(cos γ)`, split by the addition
+   theorem into zonal, diurnal and semidiurnal bands with Love numbers k₂₀, k₂₁, k₂₂. Each band uses
+   r* delayed by its orbital lag and rotated ahead about Earth's pole by its rotational lag
+   (Park et al. 2021 eq. 35). Writing `r = z p + ρ` (p the pole), each band is `g(r)/r⁵` with
+   `g` homogeneous of degree two, and the Moon's acceleration is its gradient
+   (`homogeneous_gradient`, `band0`, `band1`, `band2`). ṅ is then an output; module 2's LLR value
+   checks it.
+8. **The Moon's orientation in the Cassini state:** the long axis is on the mean Earth direction (the
+   Earth direction turned by M − f, the optical libration). It is derived from the integrated
+   orbit, so the figure stays locked without a spurious secular torque. The pole is tilted I to the
+   ecliptic, opposite the orbit normal. The figure field is `Figure.field` for J₂ about the pole
+   plus C₂₂ on the body axes, which reduces to `Figure.locked` when the long axis is on the
+   Earth–Moon line.
+
+9. **Tides raised on the Moon by Earth:** the same induced degree-2 potential with the lunar Love
+   number k₂ₘ, the raiser (Earth) seen one lag earlier, and the bulge carried forward by the
+   Moon's uniform rotation. It acts on Earth, with the reaction on the Moon. It vanishes for a
+   circular synchronous orbit, so it acts through the eccentricity (optical libration).
+
+Constants for items 4, 6, 7 and 9 are DE440's own (header.440). Not modelled (to be added only if
+the exam's model error shows they matter): free and forced physical libration dynamics, the lunar
+core, Earth J₃/J₄, solar J₂ and Lense–Thirring.
 -/
 
 namespace Spec.Dynamics
@@ -139,6 +160,43 @@ theorem quad_torque (K w q : ℝ) (k r : Fin 3 → ℝ) :
 /-- The axis rate is perpendicular to the axis, so the axis stays a unit vector. -/
 theorem axis_rate_orthogonal (s : ℝ) (k r : Fin 3 → ℝ) : k ⬝ᵥ (s • crossProduct r k) = 0 := by
   rw [dotProduct_smul, dot_cross_self, smul_zero]
+
+/-! ## Tidal bands: gradient of a degree-two homogeneous function over r⁵ -/
+
+/-- `∇(g/r⁵) = ∇g/r⁵ − 5 g r/r⁷` along any direction `d` and curve `r(t) = r₀ + t d`, written for the
+scalar directional derivative: if `g` is homogeneous of degree two its value and derivative
+combine as below. Stated on reals: with `q = r·r`, `D(g q^(−5/2)) = Dg · q^(−5/2) − (5/2) g q^(−7/2) Dq`. -/
+theorem homogeneous_gradient (g q dg dq : ℝ) (hq : 0 < q) :
+    HasDerivAt (fun t => (g + t * dg) * (q + t * dq) ^ (-(5 / 2 : ℝ)))
+      (dg * q ^ (-(5 / 2 : ℝ)) - 5 / 2 * g * q ^ (-(7 / 2 : ℝ)) * dq) 0 := by
+  have h1 : HasDerivAt (fun t : ℝ => g + t * dg) dg 0 := by
+    simpa using ((hasDerivAt_id (0 : ℝ)).mul_const dg).const_add g
+  have h2 : HasDerivAt (fun t : ℝ => q + t * dq) dq 0 := by
+    simpa using ((hasDerivAt_id (0 : ℝ)).mul_const dq).const_add q
+  have h3 := h2.rpow_const (p := -(5 / 2 : ℝ)) (Or.inl (by simp; exact hq.ne'))
+  convert h1.mul h3 using 1
+  simp only [zero_mul, add_zero]
+  rw [show -(5 / 2 : ℝ) - 1 = -(7 / 2) by norm_num]
+  ring
+
+/-- Band numerators `gⱼ` of the P₂ addition theorem in the Earth frame (`z`, `ρ` the polar and
+equatorial parts of the Moon's position; starred: the lagged tide-raiser, `s = r*·r*`):
+zonal `¼(3z² − r²)(3z*²/s − 1)`, diurnal `3 z z* (ρ·ρ*)/s`, semidiurnal `¾(2(ρ·ρ*)² − ρ²ρ*²)/s`.
+Their sum over `r⁵` times `1/r*³` is `P₂(cos γ)/(r³ r*³)` (`addition_theorem`). -/
+noncomputable def band0 (z rr zs s : ℝ) : ℝ := (3 * z ^ 2 - rr) * (3 * zs ^ 2 / s - 1) / 4
+noncomputable def band1 (z zs dotρ s : ℝ) : ℝ := 3 * z * zs * dotρ / s
+noncomputable def band2 (ρρ ρsρs dotρ s : ℝ) : ℝ := 3 / 4 * (2 * dotρ ^ 2 - ρρ * ρsρs) / s
+
+/-- The three bands add up to the full Legendre term: with `r·r = z² + ρ·ρ`, `s = z*² + ρ*·ρ*` and
+`cos γ · r r* = z z* + ρ·ρ*`, `Σ gⱼ = r² · ½(3 cos²γ − 1)` (so the unlagged sum is the classical
+tide). -/
+theorem addition_theorem (z zs ρρ ρsρs dotρ : ℝ) (hs' : zs ^ 2 + ρsρs ≠ 0) :
+    band0 z (z ^ 2 + ρρ) zs (zs ^ 2 + ρsρs) + band1 z zs dotρ (zs ^ 2 + ρsρs)
+      + band2 ρρ ρsρs dotρ (zs ^ 2 + ρsρs)
+      = (3 * (z * zs + dotρ) ^ 2 - (z ^ 2 + ρρ) * (zs ^ 2 + ρsρs)) / (2 * (zs ^ 2 + ρsρs)) := by
+  unfold band0 band1 band2
+  field_simp
+  ring
 
 /-! ## Full 1PN and its solar limit -/
 

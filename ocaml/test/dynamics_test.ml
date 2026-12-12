@@ -82,14 +82,26 @@ let visit h s p _v _k =
                   n + 1 ))
         exam_bodies
 
-let step = try float_of_string (Sys.getenv "ORACLE_STEP") with Not_found -> 0.125
+(* 0.0625 d: converged; halving it changes the Moon by < 3″ over 1000–3000 (measured once at
+   0.03125 d, see ocaml/docs/dynamics.md) *)
+let step = try float_of_string (Sys.getenv "ORACLE_STEP") with Not_found -> 0.0625
+
+(* Diagnostics only (never used to choose numbers): ORACLE_SPAN=years, ORACLE_OFF=tides,figure,... *)
+let span_years = try float_of_string (Sys.getenv "ORACLE_SPAN") with Not_found -> 1000.0
+let off = try String.split_on_char ',' (Sys.getenv "ORACLE_OFF") with Not_found -> []
+let opts =
+  { D.relativity = not (List.mem "relativity" off); tides = not (List.mem "tides" off);
+    oblateness = not (List.mem "oblateness" off); figure = not (List.mem "figure" off);
+    cassini = not (List.mem "cassini" off); lagged_tides = not (List.mem "lagged" off);
+    moon_tides = not (List.mem "moontides" off) }
+let quick = Sys.getenv_opt "ORACLE_QUICK" <> None
 
 let () =
   let h = step in
-  let steps = int_of_float (365242.5 /. h) + 1 in
+  let steps = int_of_float (span_years *. 365.2425 /. h) + 1 in
   let t0 = Sys.time () in
-  D.integrate sys ~h ~steps (visit h);
-  D.integrate sys ~h:(-.h) ~steps (visit (-.h));
+  D.integrate ~opts sys ~h ~steps (visit h);
+  D.integrate ~opts sys ~h:(-.h) ~steps (visit (-.h));
   Printf.printf "integrated 1000–3000 at h = %.2f d in %.1f s CPU\n" h (Sys.time () -. t0);
   Printf.printf "| Body | geocentric max ″ 1000–3000 | max ″ 1800–2200 | max ″ 1900–2100 | RMS ″ | epochs |\n|---|---:|---:|---:|---:|---:|\n";
   List.iter
@@ -112,6 +124,7 @@ let () =
       | Some (lo, hi, r) -> Printf.printf "  Moon %4.0f–%4.0f: signed error %9.2f … %9.2f ″, |Δr| ≤ %8.2f km\n" c (c +. 100.0) lo hi r
       | None -> ())
     (List.init 21 (fun i -> 1000.0 +. (100.0 *. float_of_int i)));
+  if quick then exit 0;
   (* integrator: step halving over ±100 years, Moon geocentric direction *)
   let span = 36525.0 in
   let record h =
@@ -132,11 +145,11 @@ let () =
       let worst = ref 0.0 in
       Hashtbl.iter (fun t x -> match Hashtbl.find_opt b t with Some y -> worst := Float.max !worst (angle x y) | None -> ()) a;
       Printf.printf "step halving (Moon, %+.0f years): %.2e ″\n" (100.0 *. dir) !worst;
-      (* integration error budget of the oracle at h = 0.125 d: < 1″ per century for the Moon *)
-      check "step halving" (!worst < 1.0))
+      (* integration error budget of the oracle at h = 0.0625 d: < 0.1″ per century for the Moon *)
+      check "step halving" (!worst < 0.1))
     [ 1.0; -1.0 ];
   (* integrator: Newtonian energy over 100 years *)
-  let opts = { D.relativity = false; tides = false; oblateness = false; figure = false } in
+  let opts = { D.relativity = false; tides = false; oblateness = false; figure = false; cassini = false; lagged_tides = false; moon_tides = false } in
   let e0 = ref nan and e1 = ref nan in
   let steps = int_of_float (36525.0 /. step) in
   D.integrate ~opts sys ~h:step ~steps (fun s p v _ ->
