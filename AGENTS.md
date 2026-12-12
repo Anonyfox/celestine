@@ -14,39 +14,63 @@ section overrides anything below that conflicts with it. The TypeScript in `src/
 as the baseline and oracle until cutover. The plan, the module ladder and the status live in
 [REWRITE.md](REWRITE.md); work only on the current rung there.
 
-### The pipeline, per module, in this order
+### Every module climbs four stages
 
-1. **Spec in Lean** — `formal/Spec/<Module>.lean`, one file per module. Define every formula the
-   module ships: quantities, units, domain, boundary cases. The point of the Lean step is to
-   *reduce the math*: find the identity, reformulation or recurrence that makes the runtime
-   computation cheap (fewer transcendentals, shared arguments, Horner/Clenshaw, angle-addition
-   recurrences, analytic derivatives instead of differences) and prove it equal to the textbook
-   form. Then prove the error bound of every approximation the runtime uses (series truncation,
-   polynomial replacement, iteration count). No `sorry`, no new `axiom`.
-2. **OCaml** — `ocaml/lib/<module>.ml`, mirroring the spec's names. Every shipped function's doc
-   comment cites the Lean definition it implements. Write it for the CPU: no allocation in hot
-   paths, float arithmetic only, sin/cos of each base argument once, no exceptions, no lists.
-3. **Tests** — `ocaml/test/`. Native tests and JS tests run the **complete** set of official
-   reference values for the module (JPL Horizons, USNO, IERS/ERFA, NASA catalogues) and check
-   them against the *proven* bound plus the stated model error. Retrograde flags and event
-   directions must match on every reference point; a wrong flag is a release blocker.
-4. **JS** — Melange output plus a thin hand-written binding and `.d.ts` per subpath in
-   `ocaml/js/`. No logic in the binding beyond argument/record conversion.
-5. **Gate** — `npm run rewrite:check` (see REWRITE.md) must pass before the rung is ticked.
+The engine is built from physics, not from other people's tables. Each module goes through four stages,
+in this order. A stage is done only when the previous one is.
+
+1. **Physics (P): the governing equations and their irreducible inputs.** `formal/Spec/<Module>.lean`
+   states the equations (Newtonian N-body + leading relativity, rigid/elastic Earth rotation, torque
+   on an oblate Earth, spherical geometry, ...), units, domain and boundary cases. The only numbers
+   allowed are *irreducible inputs* in `ocaml/lib/inputs/<module>.ml`, each with its source and
+   uncertainty. An input is irreducible only if no equation in the model can produce it: physical
+   constants (GM, c, J2, Love numbers), the initial state at one epoch, and measured records of
+   processes the model cannot predict (e.g. the decade-scale core-mantle part of Earth's rotation).
+   Everything else is *derived*.
+2. **Oracle (O): solve the physics faithfully, however slowly.** A test-only OCaml solver in
+   `ocaml/test/oracle/` (e.g. high-order Taylor or Störmer integration from the epoch state). Lean
+   proves the integrator's ingredients (force law, recurrences, remainder bounds); conservation laws
+   (energy, angular momentum) are checked numerically. The oracle against the reference observations
+   measures the **model error**. The oracle never ships.
+3. **Derivation (D): transform the solution into a form you can evaluate cheaply at any date.**
+   Closed forms, perturbation series in the fundamental arguments, secular theory, frequency
+   decomposition of the oracle solution, reference-frame identities. Each transformation is a Lean
+   theorem (identity or error bound) or a certified numerical bound against the oracle. If the cheap
+   form needs derived constants, a committed generator (a dune rule) computes them from the inputs
+   at build time. Derived files are never hand-edited and never committed by hand. The
+   fast form is compared against the **oracle**, not against observations. That separates
+   implementation error from model error.
+4. **Fast (F): implement D with every proven trick.** `ocaml/lib/<module>.ml`, with each function citing
+   its Lean name. Count transcendental calls per query and drive the count down: sin/cos once per
+   fundamental argument and the rest by rotation recurrence and angle addition; analytic velocities
+   (never finite differences); the retrograde flag from the sign of the cross product
+   `x·ẏ − y·ẋ`, which is exact with no atan derivative; Horner/Estrin; non-iterative Kepler starters;
+   minimax replacements for `atan2`/`asin` with proven bounds; no `Math.hypot`; no allocation in
+   hot paths. Then the Melange JS with a thin binding and `.d.ts` in `ocaml/js/`.
+
+The **exam** comes last: native and JS tests run the complete reference sets (JPL Horizons, USNO,
+IERS/ERFA, NASA catalogues) from `ocaml/test/fixtures/` and check that
+error ≤ model error (O vs reference) + proven/certified D and F bounds. Retrograde flags and event
+directions must match on every reference point. **Gate:** `npm run rewrite:check` (REWRITE.md).
+
+Start correct, then get fast. A first F that is slow but proven is progress. A fast F with no derivation
+behind it is not.
 
 ### What may ship in the runtime
 
-- **Allowed constants:** defining and physical constants, and coefficients of a *published*
-  theory (VSOP87, ELP/MPP02, IAU precession/nutation, published ΔT models), copied verbatim from
-  the cited source. The only freedom is *where to truncate*, and that cut is chosen from the
-  error budget a priori and proven in Lean (e.g. the sum of dropped amplitude bounds), never
-  tuned against reference data.
-- **Forbidden:** coefficients we fit ourselves, Chebyshev/interpolation surrogates of positions,
-  precomputed grids or lookup caches, memoization across calls, date-specific corrections,
-  "warm" state. Sharing work *within one call* (e.g. one Earth position for ten bodies) is fine.
-- **Reference data** (observations, Horizons vectors, catalogues) lives only under `ocaml/test/`
-  fixtures and is never imported by `ocaml/lib/`. Fixtures come from committed fetch scripts.
-- If a body or quantity has no published compact theory, stop and ask Fox; do not invent a fit.
+- **Irreducible inputs** (stage P), each with source and uncertainty, in `ocaml/lib/inputs/`.
+- **Derived constants** produced by a generator from those inputs at build time (stage D), counted in
+  the size budget. Over time, move derivations into the runtime wherever computing them is cheaper
+  than shipping them.
+- **Forbidden:** any number chosen or adjusted to match reference data; fitted coefficients;
+  copied third-party theory tables used as a shortcut around the derivation (VSOP87, ELP and IAU
+  series are *checks* for our derived series, not inputs); interpolation grids or surrogates;
+  memoization across calls; date-specific corrections; warm state. Sharing work *within one call*
+  (one Earth state for ten bodies) is fine.
+- **Reference data** lives only under `ocaml/test/`, is fetched by committed scripts, and is never
+  imported by `ocaml/lib/` or the generators.
+- If something seems impossible to derive, write down why in REWRITE.md (which equation is missing
+  which state) and ask Fox. Never paper over it with a fit.
 
 ### The three targets, all at once
 
@@ -55,13 +79,14 @@ as the baseline and oracle until cutover. The plan, the module ladder and the st
 - **Accuracy:** as good as the speed budget allows; every claimed error comes from the Lean bound
   plus the measurement over the full reference set, never from a hand-picked sample.
 - **Size:** as small as possible. Some growth for hand-crafted fast code is acceptable; growth
-  from data tables is not.
+  from data tables is not. Derived constants must earn their bytes against computing them at runtime.
 
 ### Discipline (why this was reset)
 
 - One rung at a time. Ideas outside the rung go to the *Parked* list in REWRITE.md, not into code.
-- No coefficient tweaking. If the measurement misses the bound, the spec or the model is wrong:
-  fix the proof or the theory choice, not the numbers.
+- No coefficient tweaking. If the exam misses the bound, the physics (P) or a derivation (D) is
+  wrong: find which by comparing O and F against each other and the reference, then fix the
+  equation or the proof, not the numbers.
 - Never choose a model, truncation or constant by looking at reference residuals. Reference data
   is the final exam, not training data.
 - Docs: one short `ocaml/docs/<module>.md` per module (formulas → Lean names → measured table).
@@ -69,8 +94,14 @@ as the baseline and oracle until cutover. The plan, the module ladder and the st
   measurement reports, no one-off audit/bench/profile scripts left behind.
 - Don't optimize cold paths (validation messages, formatting). Optimize the hot math.
 - `attic/` holds the previous rewrite attempt (tag `rewrite-snapshot-2026-12-12`). It is a
-  read-only quarry: proofs and code may be lifted from it only through the pipeline above.
-  Nothing builds or imports from it.
+  read-only quarry: proofs and code may be lifted from it only through the stages above. Nothing
+  builds or imports from it. Its `formal/Principles` (N-body, relativity, Earth–Moon, J2, tides,
+  Kepler solver) and `ocaml/bench/propagation` (J2000-seeded integrator) are the intended
+  starting point for P and O. Its fitted tables and certificates for those tables are not.
+- Look for known tricks before inventing: search the literature (Fukushima, Laskar's frequency
+  analysis, Markley's Kepler solver, Laplace-coefficient recurrences, Brown/Hill lunar theory,
+  Kinoshita nutation) and record each one in the module doc with its source and the Lean theorem
+  that admits it.
 - Breaking API changes are welcome when they make the library clearer or safer. The production
   consumer contract below is preserved by a thin compatibility layer at cutover.
 

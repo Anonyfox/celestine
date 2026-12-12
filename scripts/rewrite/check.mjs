@@ -1,5 +1,5 @@
 // The rewrite gate: `npm run rewrite:check`. See REWRITE.md "Definition of done".
-// Steps: Lean spec builds with no sorry/axiom/admit; engine lint; native build + tests;
+// Steps: Lean spec builds with no sorry/axiom/admit; engine lint (see AGENTS.md stages); native build + tests;
 // JS build + tests; size table; cold-per-call bench vs main (rewrite must be faster).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -45,13 +45,17 @@ for (const f of files(resolve(root, 'formal/Spec'), '.lean').concat(
   }
 }
 
-// 2. Engine lint: only published coefficients, no test data, no cross-call state, cites spec.
-const MAX_UNCITED_LITERALS = 64;
+// 2. Engine lint: inputs cite sources, engine cites the spec, no test data, no cross-call state,
+// and numbers live in inputs/ (irreducible, sourced) or come from generators, not in engine code.
+const MAX_ENGINE_LITERALS = 64;
 for (const f of files(resolve(root, 'ocaml/lib'), '.ml')) {
   const rel = relative(root, f);
   const raw = readFileSync(f, 'utf8');
   const code = raw.replace(/\(\*[\s\S]*?\*\)/g, '');
-  if (!/Spec\.[A-Z]\w*/.test(raw)) problems.push(`${rel}: no Spec.<Name> citation`);
+  const isInput = rel.startsWith('ocaml/lib/inputs/');
+  if (isInput && !/\(\* Source: .+/.test(raw))
+    problems.push(`${rel}: input without "(* Source: ... *)"`);
+  if (!isInput && !/Spec\.[A-Z]\w*/.test(raw)) problems.push(`${rel}: no Spec.<Name> citation`);
   if (/__fixtures__|ocaml\/test|fixtures/.test(raw)) problems.push(`${rel}: references test data`);
   if (/\bHashtbl\b|\blazy\b|\bLazy\.|\bAtomic\b|\bWeak\b|\bEphemeron\b/.test(code)) {
     problems.push(`${rel}: cache/lazy/atomic state is forbidden in the engine`);
@@ -59,10 +63,8 @@ for (const f of files(resolve(root, 'ocaml/lib'), '.ml')) {
   if (/^let\s+\w+\s*(:\s*[^=]+)?=\s*ref\b/m.test(code))
     problems.push(`${rel}: top-level mutable ref`);
   const literals = (code.match(/(?<![\w.])-?\d+\.\d*(?:e[+-]?\d+)?/gi) ?? []).length;
-  if (literals > MAX_UNCITED_LITERALS && !/\(\* Published coefficients: .+\*\)/.test(raw)) {
-    problems.push(
-      `${rel}: ${literals} float literals without a "(* Published coefficients: <source> *)" header`,
-    );
+  if (!isInput && literals > MAX_ENGINE_LITERALS) {
+    problems.push(`${rel}: ${literals} float literals; numbers belong in inputs/ or a generator`);
   }
 }
 

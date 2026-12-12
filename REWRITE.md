@@ -7,137 +7,144 @@ Tick a box only when `npm run rewrite:check` is green for it.
 ## Layout
 
 ```
-formal/                 Lean 4 + mathlib (pinned). One file per module under formal/Spec/.
-  Spec.lean             imports every Spec/*.lean; `lake build` must stay green.
-ocaml/lib/              the engine. One .ml (+ .mli) per module, names mirror formal/Spec.
-ocaml/test/             native tests; read fixtures straight from src/**/__fixtures__ and
-                        ocaml/test/fixtures/ (dense reference grids). Never shipped.
-ocaml/js/               melange.emit, thin bindings, hand-written .d.ts, JS tests, bench.
-ocaml/docs/<module>.md  formulas → Lean names → generated measurement table. One page.
-scripts/rewrite/        rewrite:check gate, cold-per-call bench vs main, size, fixture fetchers.
-attic/                  previous attempt (tag rewrite-snapshot-2026-12-12). Read-only quarry.
-src/                    main's TypeScript: untouched baseline + oracle until cutover.
+formal/Spec/<Module>.lean   P + D + F math: equations, transformations, bounds. `lake build` green.
+ocaml/lib/inputs/           irreducible inputs only (constants, epoch states, measured records),
+                            each with its source and uncertainty.
+ocaml/gen/                  generators (dune rules) deriving constants from inputs at build time.
+ocaml/lib/                  the fast engine (F). One module per spec; cites Lean names.
+ocaml/test/oracle/          slow faithful solvers (O). Never shipped.
+ocaml/test/fixtures/        reference data for the exam, from committed fetch scripts. Never shipped.
+ocaml/js/                   Melange bindings, entries.mjs, build.mjs, .d.ts, JS tests.
+ocaml/docs/<module>.md      one page: equations → derivation → tricks (with sources) → measurements.
+scripts/rewrite/            rewrite:check gate, cold-per-call bench vs main, size, fixture fetchers.
+attic/                      previous attempt (tag rewrite-snapshot-2026-12-12). Read-only quarry.
+src/                        main's TypeScript: untouched baseline until cutover.
 ```
 
-## Definition of done for a rung
+## Definition of done for a module
 
-1. `formal/Spec/<M>.lean`: every shipped formula defined; the cheap runtime form proven equal
-   to the textbook form; every approximation's error bound proven over the stated domain.
-   No `sorry`/`axiom`. Short — if it sprawls, the decomposition is wrong.
-2. `ocaml/lib/<m>.ml`: implements exactly the spec, each function cites its Lean name.
-   No data beyond published-theory coefficients; nothing from `ocaml/test`.
-3. Tests run the **whole** reference set for the module (native and JS) and assert:
-   error ≤ proven bound + stated model error; retrograde flags / event directions exact.
-4. Bench: JS median per call < main's TS median per call on every comparable workload,
-   inputs varying per call, no cross-call state. Native timing recorded too.
-5. Size: gzip-9 of each subpath entry recorded; no data-table growth.
-6. `ocaml/docs/<m>.md` updated (generated table), REWRITE.md box ticked, one commit with the
-   before/after numbers in the message.
+1. **P:** equations and domain in Lean; inputs file with sources and uncertainties.
+2. **O:** test-only solver; conservation checks; model error measured against the full reference set.
+3. **D:** each transformation proven in Lean or certified against O over the whole domain; any
+   generator is deterministic from inputs.
+4. **F:** engine implements D; per-query transcendental count recorded; analytic rates; native
+   and JS agree.
+5. **Exam:** full reference set; error ≤ model error + D/F bounds; retrograde flags and event
+   directions exact everywhere.
+6. **Beat main:** JS cold-per-call median < main on every comparable workload; size recorded.
+7. Doc page updated, box ticked, one commit with before/after numbers.
+
+A module may land **F₀ = slow but correct** first (stages P, O, D-trivial) and then go through
+F₁, F₂, … where each step is a proven equivalence with a measured speedup. Ticking requires item 6.
 
 ## The ladder (bottom up)
 
-Each rung lists what it ships, what it must beat, and what it is measured against.
+### 0. Skeleton and gate — [x] done
+Lean project (Lean/mathlib v4.24.0), dune + Melange + esbuild (ESM chunks, CJS), `rewrite:check`
+(no sorry/axiom/admit; engine lint: spec citation, no test data, no caches/lazy/Atomic/top-level
+refs, >64 float literals need a source header; lake; dune tests; JS tests; size; bench vs main).
 
-### 0. Skeleton and gate
-- [x] `formal/` lake project (Lean v4.24.0, mathlib v4.24.0), `Spec.lean` root builds.
-- [x] `ocaml/lib` dune library `celestine`, `ocaml/test`, `ocaml/js` melange emit + esbuild
-      bundle (ESM with shared chunks, CJS per entry); entries listed in `ocaml/js/entries.mjs`.
-- [x] `scripts/rewrite/bench.mjs` + `workloads.mjs`: cold-per-call harness running main's built
-      `dist/` and the rewrite's JS on identical varying inputs, interleaved, median ratio; exits
-      1 if any ratio ≥ 1.
-- [x] `scripts/rewrite/check.mjs` → `npm run rewrite:check`: no sorry/axiom/admit, engine lint
-      (Spec citation, no test data, no Hashtbl/lazy/Atomic/top-level ref, >64 float literals
-      need a `(* Published coefficients: <source> *)` header), lake build, dune build +
-      runtest, JS build + tests, size table, bench vs main.
+### 1. Numerics — [x] done ([docs](ocaml/docs/numerics.md))
+normDeg/signedDeg (exact-remainder runtime form), Horner, sin/cos multiples by rotation.
+Extend here when a later module needs a shared kernel (Laplace-coefficient recurrences, minimax
+atan2, Estrin), not before.
 
-Dense reference grids are added per rung (DoD item 3): committed fetch scripts produce
-uniform-step grids over the module's whole domain plus station/perihelion neighbourhoods,
-stored under `ocaml/test/fixtures/`, never curated samples.
+### 2. Time scales
+- P: proleptic calendar arithmetic (pure math). TT as the dynamical time. TDB−TT from the
+  relativistic clock rate along Earth's orbit: dTDB/dTT − 1 = (U + v²/2)/c² − L_C. A first-order
+  closed form from Earth's elliptic orbit, refined later from module 3's Earth. UT1 from Earth's
+  rotation: tidal spin-down tied to lunar orbital angular momentum through angular-momentum
+  conservation (input: lunar tidal acceleration ṅ from lunar laser ranging), glacial isostatic
+  adjustment (input: J̇₂), and the core–mantle residual (see D3).
+  Earth Rotation Angle is linear in UT1 by definition.
+- Beat: `time.toJulianDate.x64`, `fromJulianDate`, `deltaT`. Exam: USNO/IERS ΔT, ERFA.
+- Lift: `attic/formal/Celestine/Calendar`, `DeltaTInverse`, `Principles/AstroTime`.
 
-### 1. Numerics (`Spec/Numerics`) — [x] done ([docs](ocaml/docs/numerics.md))
-Angle normalisation to [0,360) and (−180,180], deg/rad, Horner, Clenshaw/angle-addition
-recurrence for sin(kx), cos(kx) from one sin/cos pair (equality + roundoff bound), atan2-based
-longitude, unwrapping. Everything above builds on these. Bench: micro only, vs main helpers.
+### 3. Solar-system dynamics (the heart: P + O)
+- P: N-body Newtonian gravity for the Sun, planets, Moon, Pluto and the five small bodies;
+  first post-Newtonian terms; Earth J₂ and the Moon's figure; tidal dissipation producing the
+  lunar secular acceleration. Inputs: DE440 GMs, barycentric states at one epoch, J₂, k₂, time
+  lag, Earth and Moon radii. About 1.5 KB.
+- O: Taylor or Störmer integrator from the epoch over 1000–3000, test-only.
+  Exam: O against Horizons grids gives the model error per body.
+- Lift: `attic/formal/Principles/{Interactions,Taylor,System,Remainder,Sharing,Relativity,
+  PostNewtonian,Binary,Quadrupole,Locked,Tide*}` and `attic/ocaml/bench/propagation`.
+- No public API yet; modules 4–7 build on it.
 
-### 2. Time (`Spec/Time`)
-Calendar ↔ JD (Julian/Gregorian switch, hours ≥ 24, timezone), Julian centuries, ΔT model,
-UT ↔ TT and its inverse bound, GMST/GAST, LST, validation.
-Beat: `time.toJulianDate.x64`, `fromJulianDate`, `deltaT`, `localSiderealTime`.
-Reference: USNO ΔT, ERFA sidereal values. Lift from attic: `Celestine/Calendar`,
-`Celestine/DeltaTInverse`, `Principles/AstroTime`.
+### 4. Frames and Earth orientation
+- P: precession of the equator from the solar and lunar torque on an oblate Earth (input:
+  dynamical ellipticity H); precession of the ecliptic from module 3's Earth orbit; nutation as
+  the forced response to the lunar and solar arguments from module 3 (rigid Earth first, then
+  the non-rigid transfer function with Earth-interior inputs); obliquity; aberration from Earth's
+  velocity; light time. Sidereal time = ERA + accumulated precession.
+- Exam: ERFA precession, nutation and sidereal values. The IAU series are *checks*, not inputs.
 
-### 3. Frames (`Spec/Frames`)
-Obliquity, precession to mean of date (IAU 1976 like main), nutation (IAU 2000B truncated by
-proven bound), ecliptic ↔ equatorial, annual aberration, light-time iteration count bound.
-Reference: ERFA values (`src/ephemeris/__fixtures__/nutation-iau2000a.json`).
+### 5. Sun, planets, Pluto, small bodies (D + F)
+- D: a random-access form of module 3's solution. Candidates to evaluate *against the oracle*:
+  secular (Laplace–Lagrange) plus periodic perturbation series in the mean longitudes, with
+  Laplace coefficients from recurrences, or a frequency decomposition of the oracle solution in
+  the fundamental frequencies. The cut is driven by the error budget against O, never against
+  Horizons.
+- F: one sin/cos per fundamental argument; analytic velocity; retrograde flag from the sign of
+  x·ẏ − y·ẋ (main uses three evaluations and a finite difference, `precision.ts:348`).
+- Beat: `getMercuryPosition`, `getPlutoPosition`, `ephemeris.getAllPositions` (ten bodies), precise
+  small bodies.
 
-### 4. Sun (`Spec/Sun`)
-Earth heliocentric VSOP87 truncated by proven bound, geocentric apparent Sun, **analytic**
-longitude speed (differentiated series, with its own bound).
-Beat: main `getSunPosition`. Reference: Horizons Sun grid.
+### 6. Moon (D + F)
+Main problem in Delaunay arguments (Hill–Brown), plus planetary, figure and tidal terms derived
+from module 3. One sin/cos each for D, l, l′, F; multiples by rotation. Beat: `getMoonPosition`.
 
-### 5. Moon (`Spec/Moon`)
-Published lunar theory (ELP/MPP02 or Meeus ELP-2000/82 subset), truncation bound, analytic speed.
-Beat: `getMoonPosition` (179.6 µs budget baseline). Reference: Horizons Moon grid.
+### 7. Lunar points
+Mean node and apogee = the secular part of module 6 (derived, not copied). True node and apogee
+= the osculating elements of the Moon's state (lift `attic/formal/Principles/LunarAxes`).
 
-### 6. Planets (`Spec/Planets`)
-Mercury–Neptune VSOP87 truncated per body by proven bound; one Earth per call; analytic speed;
-retrograde flag provably correct wherever |speed| > speed bound (state the station band).
-Beat: `getMercuryPosition`, `getAllPositions` (ten bodies). Reference: Horizons grids.
+### 8. Zodiac · 9. Houses · 10. Aspects
+Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
+(Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.
 
-### 7. Pluto (`Spec/Pluto`) — needs decision D1.
+### 11. Events
+Crossings with the proven skip-interval enclosure (lift `Principles/Skip`, `Chord`,
+`Longitude`); stations = zeros of x·ẏ − y·ẋ; seasons, ingresses, phases, aspect times,
+void-of-course, transit passes, eclipses from the D-forms. Beat: `findStationPoints.180days`.
 
-### 8. Lunar points (`Spec/LunarPoints`)
-Mean/true node, mean/true Lilith from published formulas; analytic speeds.
+### 12. Chart, transits, progressions, retrograde progress
+Composition only. Beat: `calculateChart`.
 
-### 9. Small bodies (`Spec/SmallBodies`) — needs decision D2.
-
-### 10. Zodiac (`Spec/Zodiac`)
-Sign/degree decomposition, rounding rules of `formatted`, sign properties.
-
-### 11. Houses (`Spec/Houses`)
-Angles (ASC/MC/Vertex), Placidus, Koch, Campanus, Regiomontanus, Porphyry, Equal, Whole Sign;
-closed forms where they exist, proven iteration bounds where not; polar behaviour specified.
-Reference: ERFA angles fixture.
-
-### 12. Aspects (`Spec/Aspects`)
-Separation, orbs, applying/separating from speeds, patterns (grand trine, T-square, grand
-cross, …) as pure combinatorics.
-
-### 13. Events (`Spec/Events`)
-Crossing search with the proven skip-interval enclosure (lift `Principles/Skip`, `Chord`,
-`Longitude`), stations as roots of analytic speed, seasons, ingresses, lunar phases, aspect
-times, void-of-course, transit passes, eclipses.
-Beat: `transits.findStationPoints.180days`, events workloads. Reference: Horizons/USNO/NASA
-event fixtures in `src/events/__fixtures__`.
-
-### 14. Chart, transits, progressions, retrograde progress
-Composition only; no new math without a spec. Beat: `calculateChart`.
-
-### 15. Package and cutover
-Subpath package, `.d.ts`, compatibility layer for the production consumer contract in
-AGENTS.md, then main's full `npm run check` against the new build.
+### 13. Package and cutover
+Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, then main's
+`npm run check` against the new build.
 
 ## Decisions (Fox, 2026-12-12)
 
-- **D1 Pluto:** Chapront–Francou periodic theory (as in Meeus), published terms verbatim,
-  valid 1885–2099. Outside that window (see D4) Pluto uses the D2 machinery (published
-  osculating elements + proven perturbation formulas); the switch must be continuous within
-  the proven bounds of both, or the rung asks Fox again.
-- **D2 Chiron, Ceres, Pallas, Juno, Vesta:** published osculating elements + Kepler +
-  first-order secular and periodic perturbations by Jupiter and Saturn, derived and bounded
-  in Lean. No fitted tables.
-- **D3 ΔT:** Stephenson–Morrison–Hohenkerk 2016 spline (with its published 2020 addendum if it
-  supersedes), coefficients verbatim from the paper, plus its published long-term parabola.
-- **D4 Domain:** precision claims and proven truncation bounds over **1000–3000 CE** for all
-  bodies with a full theory. Reference grids must cover that range (Horizons DE441 does);
-  main's narrower fixtures remain as extra checks. Bounds are stated per body and sub-range
-  where the theory itself is narrower (Pluto, Moon accuracy degrades with |T|).
+- **D1/D2 (superseded):** Pluto and the five small bodies are ordinary bodies of the module 3
+  model. No separate theory, no fit.
+- **D3 ΔT:** physics part derived (tides via lunar ṅ, J̇₂). The decade-scale core–mantle
+  residual cannot be produced by any equation whose state we can observe; it is proposed as an
+  irreducible measured input at the resolution its own uncertainty supports, and as stated
+  growing uncertainty beyond the last observation. **Confirm with Fox at module 2.**
+- **D4 Domain:** 1000–3000 CE for all claims and bounds.
+- **A1 open:** may the build ship generator-derived constants (deterministic from inputs,
+  never hand-edited, counted in size), or must everything beyond the inputs be computed at
+  runtime? Ask before module 5's D.
+
+## Tricks catalogue
+
+Record each trick once it is backed by a Lean theorem: source, theorem, module, measured gain.
+
+| Trick | Source | Lean | Used in | Gain |
+|---|---|---|---|---|
+| sin/cos multiples by rotation | classical | `Spec.Numerics.sinCosMul_eq` | numerics | 0.77× vs per-term Math.sin (16 multiples) |
+| exact-remainder angle reduction | IEEE fmod exactness | `Spec.Numerics.normDeg_of_rem` | numerics | 0.80× |
+| retrograde = sign(x·ẏ − y·ẋ) | d/dt atan2(y,x) = (xẏ−yẋ)/(x²+y²) | todo | 5, 11 | removes 2 of main's 3 evaluations |
+| Laplace coefficients by recurrence | Brouwer & Clemence | todo | 5 | candidate |
+| non-iterative Kepler starter | Markley 1995; attic `Principles/Solver` | lift | 3, 5 | candidate |
+| minimax atan2 with proven bound | Remez + Taylor remainder | todo | 5, 6 | candidate |
+| Estrin polynomial evaluation (ILP) | Estrin 1960 | todo | all | candidate |
 
 ## Parked (do not work on these during a rung)
 
-- N-body / post-Newtonian / tidal / spin model (`attic/formal/Principles/*` beyond the lifts
-  named above). Research, not product.
+- Solar spin, Lense–Thirring and other effects below the model error that O measures.
+  Add them only when the exam shows they are needed.
 - Certificates for fitted tables (`attic/formal/Celestine/GridCertificate`, `Packed`, …).
 - Floating-point refinement proofs of OCaml/Melange as a whole.
-- Observer events (rise/set/twilight), close approaches, occultations, IANA zoneinfo: after 15.
+- Observer events (rise/set/twilight), close approaches, occultations, IANA zoneinfo: after 13.
