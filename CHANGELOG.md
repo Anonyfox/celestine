@@ -8,6 +8,218 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- The rewrite ephemeris now has a Lean-checked absolute error bound of 3.5 × 10⁻¹⁵ per harmonic sine or cosine for phases up to 2²⁰ radians in magnitude. Native and Melange share MPFR tests for phase reduction, analytic rates and Cartesian frames. [Proof domains and measurements](formal/Harmonics.md).
+
+- On the OCaml rewrite, Events dates sign ingresses and exact natal aspects for all four progressed chart axes. Both solar-arc and symbolic-time searches return target UT and symbolic TT, including reverse polar crossings. [Accuracy, timing and size](ocaml/PROGRESSIONS.md#progressed-angle-events).
+
+- On the OCaml rewrite, `chart.transitsAt` and `Chart.transits_at` return moving-body positions, natal house placements and aspects to fixed natal planets, nodes, ASC and MC at one TT instant. [API, fixtures and benchmarks](ocaml/NATAL.md#transits-at-one-tt-instant).
+
+- On the OCaml rewrite, Ephemeris measures apparent angular separation and Events finds geocentric or observer-specific close approaches and lunar occultations. Contact results include TT, UT, separation and geometric target altitude. [API, DE440 comparisons and timings](ocaml/APPROACHES.md).
+
+- On the OCaml rewrite, Events finds rise, set, twilight and upper/lower meridian passages for geographic observers. Searches distinguish polar days and nights, grazing contacts and multiple crossings. Ephemeris exposes signed topocentric hour angle. [Conventions and examples](ocaml/HORIZON.md) and [accuracy, timings and size](ocaml/OBSERVER-EVENT-MEASUREMENTS.md).
+
+- On the OCaml rewrite, Events finds exact progressed zodiac ingresses and lunar phases. The existing aspect search also dates returns to a natal longitude. Searches return symbolic TT and target UT and preserve hits across adjacent target windows. Events can report retrograde phase and percent completion using a known period or a body and date. See the [independent checks and timings](ocaml/PROGRESSED-EVENT-MEASUREMENTS.md).
+
+- On the OCaml rewrite, Events returns body and Ascendant sign intervals and complete void-of-course Moon periods. Time resolves civil-day bounds using host or pinned IANA rules. Both targets can consume the same zone file. See [measurements and conventions](ocaml/INTERVALS.md).
+
+- The OCaml rewrite now computes secondary, minor, tertiary and solar-arc
+  charts and dates exact progressed aspects to natal or moving targets.
+  Prepared charts reuse natal work across dates. See [Progressions](ocaml/PROGRESSIONS.md).
+
+- On the OCaml rewrite, `events` finds exact aspects and orb windows for both
+  moving and natal targets. It also finds fixed-house ingresses and retrograde
+  periods with observed shadow endpoints. The rewrite drops the separate
+  `transits` export. Instant natal comparisons now live in `chart`.
+  [API, fixtures, and performance](ocaml/EVENTS.md).
+
+### Changed
+
+- The OCaml rewrite now uses a shared phase grid for planetary series, solves unambiguous mean-frame solar crossings directly and reconstructs redundant Jupiter and Saturn coefficients exactly. Full Ephemeris shrank by 1,896 gzip bytes. [Lean assumptions, CPU and first-query measurements](formal/Harmonics.md#second-pass-measurements).
+
+- On the OCaml rewrite, local dates with a midnight clock jump search only the interval between the two offset candidates. [Proof and timings](formal/Time.md).
+
+- On the OCaml rewrite, fixed solar and lunar node/apogee longitude searches skip intervals outside the model’s proven angular enclosure. A ten-year solar crossing search now takes about one fifth of its previous time on Node and native OCaml. [Proof, accuracy and benchmarks](formal/README.md).
+
+- On the OCaml rewrite, the 707-event annual Greenwich moonrise and moonset search fell from 40.44 to 36.74 ms on Node 20, from 40.18 to 28.46 ms on Node 24, and from 26–27 to 23 ms in native OCaml. All 707 event times match the preceding lunar accuracy revision. [Profile and measurements](ocaml/OBSERVER-EVENT-MEASUREMENTS.md#moonrise-after-profiling-the-lunar-accuracy-revision).
+
+### Changed (output shift)
+
+- The rewrite differentiates solar light bending analytically and uses a stable denominator near conjunction. Across 4,097 dates, the combined kernel changes moved JS longitudes by at most 0.000000113″ and rates by at most 0.0000189″/day. The largest change among 4,800 solar ingress times was one JD step (40.24 µs). [Comparison](formal/Harmonics.md#second-pass-measurements).
+
+- Rewrite Time now respects exact TZif transition ownership past 2⁵³ seconds and at the final explicit transition, and handles recurring seasons that spill across New Year. Native six-place diagnostics match ECMAScript at decimal halfway values, including `JD 0.007813` for 0.0078125. [Bounds and measurements](formal/Time.md#fractional-calendar-and-diagnostics).
+
+- On the OCaml rewrite, TT to UT1 solves all 48 fitted ΔT segments directly. Across the original 31,038 fitted-date probes, the number of non-nearest UT results fell from 125 to zero. The proven single-conversion bound is 0.000020121 seconds. [Proof and measurements](formal/DeltaT.md#direct-inverse-and-binary64-guarantee).
+
+- On the OCaml rewrite, native ARM64 now rounds historical ΔT polynomial products in the same order as JavaScript. This corrects a one-Julian-date-step discrepancy on 17 of 34,095 tested dates. [Inverse bounds and observations](formal/DeltaT.md).
+
+- On the OCaml rewrite, January and February of astronomical year −2147483648 convert correctly in generated JavaScript. January 1 at noon now returns JD −784366681374. [Calendar proof and measurements](formal/Calendar.md).
+
+- On the OCaml rewrite, Chiron, Ceres, Pallas, Juno and Vesta follow continuous trajectories across the former 1800 and 2200 fallback boundaries. The previous Chiron jump reached 25.21°. The fitted rewrite stays within 0.75″ on 400 independent boundary and exterior positions. [Measurements and propagation comparison](ocaml/bench/propagation/README.md).
+
+- On the OCaml rewrite, the three-ingress solar-arc search takes 13–14 µs on Node 20/24 and 6–7 µs in native OCaml. It refines each candidate against the apparent solar longitude. The maximum measured solar longitude shift on 4,096 independent epochs was below 0.0000002″. [Profile and independent checks](ocaml/PROGRESSIONS.md#solar-arc-search-profile).
+
+- On the OCaml rewrite, the maximum mean solar longitude error across 123 Horizons epochs fell from 0.3053″ to 0.0881″. The southern DSC Capricorn ingress moved from 17m19.58s late to 47.51s early against Swiss. [Error attribution and timings](ocaml/PROGRESSIONS.md#southern-descendant-solar-arc-audit).
+
+- On the OCaml rewrite, Jupiter and Saturn use physical centres fitted to DE440 and Horizons from 1800–2200, with solar light bending in both equinoxes. The July 1981 closest approach moves from 93.34 seconds late to 0.81 seconds late against Horizons. The largest error across the three passes falls to 2.97 seconds. [Independent measurements](ocaml/APPROACHES.md#jupiter-and-saturn).
+
+- On the OCaml rewrite, corrected lunar longitude and topocentric directions reduce the largest error on the Arctic triple crossing from 212.51 to 28.48 seconds. The independent 12,800-date DE440 study measures lunar direction RMS of 0.256″, down from 0.696″. Greatest lunar eclipse now minimizes apparent angular separation from the shadow axis. [Accuracy, clock conventions and reproduction](ocaml/LUNAR-ACCURACY.md).
+
+- On the OCaml rewrite, Neptune uses a body-centre fit over 1800–2200. Maximum longitude error on 123 catalog dates fell from 4.643″ to 0.00420″ in the mean frame. Accounting for the precession of Triton’s orbit reduced the worst longitude-rate error on 107 independent samples from 0.000829″/day to 0.000200″/day. The slow 2093 ingress is 0.956 symbolic seconds late against Horizons. [Diagnosis and independent checks](ocaml/gen/neptune/README.md).
+
+- The OCaml rewrite now fits Pluto to JPL DE440. Over 91 catalog epochs the maximum mean longitude error falls from 3.162″ to 0.213″ and the maximum range error from 50,133 km to 2,651 km. A slow retrograde ingress improves from 49.43 to 1.61 secondary target days late. [Reference frames, rate checks and reproduction](ocaml/gen/pluto/README.md).
+- At a station, an isolated contact with an aspect angle is reported once. Touching a sign or house boundary without entering it leaves the occupied sign or house unchanged. A query may reuse a returned station as an interval boundary without moving the station.
+
+### Performance
+
+- On the OCaml rewrite, ephemeris queries share the Earth observer calculation and propagate velocities through light time and aberration. The complete Ephemeris browser bundle now uses 96,291 gzip bytes, down from 96,378. [Paired Node and native measurements](ocaml/OBSERVATION-PERFORMANCE.md).
+
+- On the OCaml rewrite, the barycentric Earth calculation shares each Chebyshev polynomial across the three coordinates and computes acceleration when an observation requires it. On Node 20 and 24, paired ten-body timings improved 13–15% for positions and about 9% with speeds. Full ephemeris size fell from 96,628 to 96,378 gzip bytes. [Standalone, catalog and native comparisons](ocaml/EARTH-PERFORMANCE.md).
+
+- The rewrite shares lunar harmonics and packs ephemeris coefficients more compactly. The ten-body calculation with speeds improved on Node 20, Node 24 and native OCaml. The full ephemeris import fell from 102,051 to 96,628 gzip bytes. [Measured times and trade-offs](ocaml/NEPTUNE-PERFORMANCE.md).
+
+- On the OCaml rewrite, event scans share more ephemeris samples. Importing
+  exact aspect timing falls from 106,533 to 103,732 gzip bytes, and the full
+  events module falls from 111,866 to 110,820. [Paired timings](ocaml/EVENTS.md)
+  include the ten-body position-only cost of the new Jupiter model.
+
+- The OCaml rewrite accelerates the barycentric evaluator while retaining the
+  Venus, Mars and Saturn Horizons accuracy gains. The complete ephemeris shrinks
+  from 204,904 to 158,574 minified bytes and from 104,876 to 103,261 gzip bytes.
+  [Paired Node and native measurements](ocaml/BARYCENTRIC-PERFORMANCE.md) include first use.
+
+### Changed (output shift)
+
+- On the OCaml rewrite, the worst of the three 2023 Mercury–Saturn sextiles
+  falls from 52.70 to 4.71 symbolic seconds against the published Horizons
+  fixtures. Mercury uses a reselected orbital series. Jupiter and Saturn
+  share a longitude alignment measured against DE440. The original worst
+  pass is now about 12 minutes late in secondary target time.
+  [Independent checks and signed timing errors](ocaml/MERCURY-SATURN.md).
+
+- Rewrite progression placements replace `longitudeSpeed` with
+  `degreesPerSymbolicDay` and `degreesPerTargetDay`. Solar-arc placements now
+  have the directed Sun's speed. Progressed angles use Houses' sidereal rotation.
+  On the independent Swiss fixtures the maximum axis error falls from 178.051°
+  on main to 0.393 arcseconds on the rewrite.
+
+- The OCaml rewrite uses an amplitude-selected VSOP87D Jupiter series.
+  Maximum Jupiter longitude error on 123 Horizons epochs falls from 1.357″
+  to 0.735″. The worst moving aspect time error falls from 98.452 to 54.619
+  seconds across 38 Horizons epochs.
+
+- The OCaml rewrite uses matched barycentric Earth and target states for Venus,
+  Mars and Saturn. The 1986 Venus longitude error falls from 0.667″ to 0.010″
+  against Horizons. On the independent catalog grid, maximum longitude errors
+  fall from 0.667″, 0.703″ and 1.068″ to 0.136″, 0.361″ and 0.475″ respectively.
+
+- The OCaml rewrite reduces the London Moon longitude error
+  against JPL Horizons from 3.394″ to 0.676″. RMS falls from 2.734″ to 0.584″
+  across 123 independent dates. Lunar latitude and range also include additional
+  ELP/MPP02 terms. The 2026–2028 maximum NASA gamma error falls from 0.000364
+  to 0.000094 Earth radii and solar magnitude error from 0.0000257 to
+  0.0000234. Osculating lunar elements now remove the rotation of the equinox.
+- The rewrite extends the heliocentric Pluto correction into the twenty-second
+  century. At the 2198 chart epoch its geocentric longitude error against JPL
+  Horizons falls from 1957.296″ to 0.139″. Existing historical and modern
+  coefficients are unchanged.
+
+- The rewrite extends Pluto’s heliocentric model over the nineteenth century.
+  At the 1879 Ulm birth epoch, the apparent longitude error against JPL Horizons
+  falls from 46.803″ to 0.039″. Across 87 held-out historical epochs, the maximum
+  falls from 2014.237″ to 1.025″. The shared fitted-orbit tables were repacked
+  losslessly, shrinking the full natal import by 340 gzip bytes.
+
+- Natal charts in the rewrite use the geometric topocentric Sun for day/night,
+  actual lunar-point speeds for aspect phase, and the Houses polar fallback.
+  On four Swiss reference charts the maximum major-body longitude speed error
+  was 2.078″/day versus 678.677″/day on main. Maximum cusp errors were
+  0.426″ versus 3.405″. Before the lunar correction the maximum longitude error on these charts was 3.733″.
+
+- The JS rewrite now emits the same Unicode zodiac and aspect symbols as native
+  OCaml. A full zodiac position preserves the input side of a sign boundary
+  even when wrapping a negative longitude would round it up to that boundary.
+
+- The rewrite evaluates the planetary and lunar harmonic sums with a shared
+  OCaml kernel. Across 10,920 positions the maximum change from the previous
+  rewrite was 2.05e-10 arcseconds in longitude and 1.84e-7 arcseconds/day in
+  speed. The coefficients, TT input and station definitions are unchanged.
+
+- In the rewrite, the representable longitude immediately west of 0° now belongs to Pisces at 29.999999999999996° instead of Aries at 0°. Aspects and whole-sign house membership agree at that boundary. Mean and true south-node longitudes now agree exactly between named and catalogue calls.
+
+- Rewrite aspects classify applying motion at the instant of observation and retain
+  separations below 0.0001°. On 1,750 fixed-point cases, main disagreed with the
+  phase reference 500 times and by up to 0.340″ on separation. Native and JS
+  matched every case. Kite detection includes every qualifying opposing tail.
+
+- The rewrite now resolves ascendants immediately beside a polar singularity.
+  On 18 high-precision reference cases the previous rewrite rejected four and
+  missed by up to 3.226° on the rest. The maximum is now below 1e-11°.
+  A longitude immediately below zero also stays in the house preceding a zero cusp.
+
+- Rewrite house cusps follow polar orientation, including decreasing Campanus
+  and Regiomontanus rings. Against the polar cusp reference grid the largest
+  difference falls from 180° on main to below 0.000001″. Placidus and Koch
+  report Porphyry as the effective system at the polar circle and beyond.
+
+- Rewrite progression positions convert both birth and symbolic civil dates
+  from UT to TT before evaluating the ephemeris. Solar-arc placements retain
+  their natal angular separations.
+
+- In the rewrite, Chiron, Ceres, Pallas, Juno and Vesta use their fitted
+  ephemerides automatically from JD 2378497 to 2524594 TT inclusive. Across
+  2,800 held-out apparent positions the maximum angular error is 0.932″.
+  Outside that range they use the existing Keplerian approximation.
+
+- The OCaml preview reports instantaneous lunar longitude speed. Its maximum
+  error at the 12 Horizons ingresses falls from 553.600 to 2.934 arcseconds/day.
+  Lunar points honor the speed opt-out and include nutation in their speed when
+  the true equinox is requested.
+
+### Added
+
+- Full natal charts in the OCaml and JS previews, with a typed civil birth
+  input, UT/TT, 15 physical bodies, configurable lunar points and lots, seven
+  house systems, aspect indexes, patterns and chart summaries.
+
+- The rewrite exposes the full zodiac placement, formatting, sign and dignity
+  APIs. Time can resolve a UT/TT pair with a caller-supplied ΔT. Houses and
+  topocentric observation can reuse that instant. Houses exposes cusp widths,
+  and Aspects exposes reusable matchers, competing orb matches, midpoint,
+  separation and stable indexes by body and aspect type.
+
+- The rewrite exposes one Aspects module for native OCaml, ESM and CJS, with
+  TypeScript declarations, 14 aspect types and seven pattern detectors. Chart,
+  transit and progression calculations share its pair detection.
+
+- All seven house systems in the OCaml and JS previews, with a shared cusp
+  lookup for chart placements and transiting bodies in a natal chart.
+
+- The OCaml and JS previews share all-body TT epochs, obliquity and observer
+  geometry, lunar illumination, event searches, global and local eclipses,
+  house angles, chart snapshots, lots and progression placements. Searches
+  split at fitted small-body model boundaries.
+- Add an explicit osculating lunar orbit. The maximum node error across 61
+  ERFA samples is 21.31″, and the largest apogee difference across four Swiss
+  samples is 0.06669°. Existing lunar point functions retain their outputs.
+
+- Port the full 21-body ephemeris catalog, shared-epoch batch positions and
+  the five fitted small-body models to OCaml and the JavaScript preview.
+  Every body uses the same named and batch ephemeris APIs.
+
+- Add TT-typed apparent Sun and Mercury positions to the native OCaml and
+  JavaScript ephemeris preview. Both bodies can share an immutable Earth state at
+  one epoch.
+
+- Port the time module to native OCaml and a private Melange-built JavaScript preview.
+  Both APIs distinguish UT and TT Julian dates. The preview replays the time regression
+  suite and uses the existing USNO observations for cross-compiler verification.
+  The validation benchmark now compares main JS, rewrite JS and native OCaml on
+  valid dates and five error workloads, and checks a full Gregorian cycle.
+  It measures classification, reading diagnostic lengths and reading every character.
+  A matched native run reduced the original four-error case from 345 to 85 ns/call
+  by writing integer diagnostics directly in OCaml. On Node 24, paired runs ranged
+  from 5.0% faster to 2.9% slower than main JS on the same case.
+
 - Interactive browser chart (ASC-left, counter-clockwise wheel) with computed SVG houses, aspects and planetary positions, date playback,
   local-build loading, and a dependency-free Chrome/ffmpeg GIF recorder (`npm run demo:gif`).
 
@@ -15,6 +227,24 @@ All notable changes to this project are documented here, following
 
 - Update esbuild to 0.28.2 and remove redundant birth-data type checks; validation results
   and numerical output are unchanged.
+
+### Changed (output shift)
+
+- Native OCaml time diagnostics now retain the shortest decimal identifying the
+  supplied floating-point value. For example, the next float above 15 now prints
+  as `15.000000000000002` in a timezone error, matching JavaScript. Across
+  16,420 boundary and seeded inputs, mismatched diagnostics fell from 15,723 to zero.
+
+- The OCaml time preview evaluates IAU 1982 sidereal rotation in fractional turns.
+  Across 208 ERFA fixture dates the maximum meridian residual drops from
+  0.000504″ to 0.000000029″. At the Julian epoch, the calendar conversion now
+  preserves a 1 ns offset that previously rounded to zero. The last representable
+  JD before 0.5 decodes as 23:59 on the preceding day. JavaScript calendar
+  validation also rejects fractional or nonfinite year, month and day fields.
+
+- In the OCaml preview, elapsed hours advance from the supplied civil date across
+  the 1582 calendar reform. October 4 at hour 264 now gives JD 2299170.5
+  (October 25), ten days later than the TypeScript implementation.
 
 ### Documentation
 

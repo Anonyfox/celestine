@@ -1,0 +1,6 @@
+(library
+ (name celestine_zoneinfo)
+ (public_name celestine.zoneinfo)
+ (libraries celestine)
+ (melange.compile_flags (:standard -ppx %{bin:melppx}))
+ (modes :standard melange))

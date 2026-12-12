@@ -58,6 +58,16 @@ A tag without that trailer is a defect, and the ratchet fails it. Another bot's 
 approval. Codex (or any coding agent run on a brief) never adds approval tags or trailers; the
 maintainer adds them after review, only with the quote in hand, and explains the reason.
 
+## Mathematical changes on the OCaml rewrite
+
+Define each new or revised calculation in `formal/` before implementing it.
+State units, domain, boundary cases and arithmetic assumptions. Build the Lean
+proof of the formula or error bound, including any shortcut used in production.
+Check generated JS and native OCaml against that specification. For empirical
+models, measure agreement with observations separately and identify which
+observations were held out. Report any part of the executable or physical
+model that the proof does not cover.
+
 ## Optimization loop
 
 Measure before and after (precision arcsec, gzip bytes, median µs) and put both in the commit

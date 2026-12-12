@@ -1,0 +1,11 @@
+(library
+ (name validation_classifier)
+ (libraries celestine)
+ (modes :standard melange))
+
+(melange.emit
+ (target generated)
+ (alias validation_classifier_js)
+ (modules)
+ (libraries validation_classifier)
+ (module_systems esm))

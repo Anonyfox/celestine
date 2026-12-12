@@ -1,0 +1,51 @@
+--- a/ocaml/lib/delta_t.ml
++++ b/ocaml/lib/delta_t.ml
+@@ -2,12 +2,15 @@
+ 
+ let positive_part x = if x < 0. then 0. else x
+ 
+-let observed year =
++let segment year =
+   (* The caller bounds year to [first, final_year]. Each byte identifies
+      a segment with both endpoints in the equal-length knot arrays. *)
+   let bucket = int_of_float (ceil (year -. first)) in
+   let upper = Char.code (String.unsafe_get year_index bucket) - 48 in
+-  let i = if year <= Array.unsafe_get years upper then upper - 1 else upper in
++  if year <= Array.unsafe_get years upper then upper - 1 else upper
++
++let observed year =
++  let i = segment year in
+   let x = Array.unsafe_get years i and a = Array.unsafe_get seconds i in
+   let z = Array.unsafe_get years (i + 1) and b = Array.unsafe_get seconds (i + 1) in
+   a +. ((b -. a) *. (year -. x) /. (z -. x))
+--- a/ocaml/lib/time.ml
++++ b/ocaml/lib/time.ml
+@@ -28,10 +28,26 @@
+ let delta_t_at ut = Delta_t.model (2000. +. ((ut -. j2000) /. 365.25))
+ let to_tt ut = ut +. (delta_t_at ut /. 86400.)
+ 
+-let to_ut tt =
+-  let first = tt -. (delta_t_at tt /. 86400.) in
++let iterative_ut tt initial_year =
++  let first = tt -. (Delta_t.model initial_year /. 86400.) in
+   let second = tt -. (delta_t_at first /. 86400.) in
+   if first = second then second else tt -. (delta_t_at second /. 86400.)
++
++let to_ut tt =
++  let open Time_knots_data in
++  let year = 2000. +. ((tt -. j2000) /. 365.25) in
++  if year >= first && year <= final_year then begin
++    let i = Delta_t.segment year in
++    let x = Array.unsafe_get years i and z = Array.unsafe_get years (i + 1) in
++    let a = Array.unsafe_get seconds i and b = Array.unsafe_get seconds (i + 1) in
++    let left = j2000 +. ((x -. 2000.) *. 365.25) in
++    let elapsed = Delta_t.rounded_product ((tt -. left) *. 86400.) -. a in
++    let rise = b -. a in
++    let width = ((z -. x) *. 31557600.) +. rise in
++    if elapsed >= 0. && elapsed <= width then
++      tt -. ((a +. ((elapsed *. rise) /. width)) /. 86400.)
++    else iterative_ut tt year
++  end else iterative_ut tt year
+ 
+ let ut_to_tt ut year month = ut +. (delta_t year month /. 86400.)
+ let tt_to_ut tt year month = tt -. (delta_t year month /. 86400.)

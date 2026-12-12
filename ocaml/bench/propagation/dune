@@ -1,0 +1,76 @@
+(copy_files ../../lib/small_body_orbit.ml)
+
+(copy_files ../../lib/chebyshev.ml)
+
+(copy_files ../../lib/immutable_table.ml)
+
+(copy_files ../../lib/small_body_extensions.ml)
+
+(copy_files ../../lib/small_body_series.ml)
+
+(copy_files ../../lib/minor_planet.ml)
+
+(copy_files ../../lib/observation.ml)
+
+(copy_files ../../lib/precession.ml)
+
+(copy_files ../../lib/vsop.ml)
+
+(copy_files ../../lib/time_constants.ml)
+
+(copy_files ../../lib/angular_geometry.ml)
+
+(copy_files ../../lib/nutation.ml)
+
+(copy_files ../../lib/earth_series.ml)
+
+(copy_files ../../lib/harmonics.ml)
+
+(copy_files ../../lib/phase_grid.ml)
+
+(library
+ (name propagation_trial)
+ (modules
+  dynamics
+  seeds
+  queries
+  trial
+  fitted
+  small_body_orbit
+  chebyshev
+  immutable_table
+  small_body_extensions
+  small_body_series
+  minor_planet
+  observation
+  precession
+  vsop
+  time_constants
+  angular_geometry
+  nutation
+  earth_series
+  harmonics
+  phase_grid
+  time
+  frames
+  position)
+ (melange.compile_flags
+  (:standard -ppx %{bin:melppx}))
+ (libraries celestine)
+ (modes :standard melange))
+
+(executable
+ (name runner)
+ (modules runner)
+ (libraries propagation_trial celestine unix))
+
+(melange.emit
+ (target generated)
+ (modules entry)
+ (libraries propagation_trial celestine)
+ (module_systems esm))
+
+(test
+ (name equivalence)
+ (modules equivalence)
+ (libraries propagation_trial))

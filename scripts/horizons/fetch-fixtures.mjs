@@ -39,11 +39,20 @@ function nutation(jd) {
   );
 }
 const jd = (iso) => Date.parse(`${iso}T12:00:00Z`) / 86400000 + 2440587.5;
-async function query(id, dates, type) {
+async function query(
+  id,
+  dates,
+  type,
+  correction = 'LT+S',
+  center = '500@399',
+  observerQuantity = '31',
+) {
   if (dates.length > 50) {
     const chunks = [];
     for (let i = 0; i < dates.length; i += 50)
-      chunks.push(await query(id, dates.slice(i, i + 50), type));
+      chunks.push(
+        await query(id, dates.slice(i, i + 50), type, correction, center, observerQuantity),
+      );
     return {
       sources: [...new Set(chunks.flatMap((c) => c.sources))],
       rows: chunks.flatMap((c) => c.rows),
@@ -52,7 +61,7 @@ async function query(id, dates, type) {
   const params = {
     format: 'json',
     COMMAND: id,
-    CENTER: '500@399',
+    CENTER: center,
     EPHEM_TYPE: type,
     TLIST: dates.join('\n'),
     TLIST_TYPE: 'JD',
@@ -60,8 +69,13 @@ async function query(id, dates, type) {
     REF_SYSTEM: 'ICRF',
     TIME_TYPE: type === 'VECTORS' ? 'TDB' : 'TT',
     ...(type === 'VECTORS'
-      ? { REF_PLANE: 'FRAME', VEC_CORR: 'LT+S', OUT_UNITS: 'AU-D', VEC_TABLE: '1' }
-      : { QUANTITIES: '31', EXTRA_PREC: 'YES', APPARENT: 'AIRLESS' }),
+      ? { REF_PLANE: 'FRAME', VEC_CORR: correction, OUT_UNITS: 'AU-D', VEC_TABLE: '1' }
+      : {
+          QUANTITIES: observerQuantity,
+          ...(observerQuantity !== '31' ? { ANG_FORMAT: 'DEG', CAL_FORMAT: 'JD' } : {}),
+          EXTRA_PREC: 'YES',
+          APPARENT: 'AIRLESS',
+        }),
   };
   const url = new URL('https://ssd.jpl.nasa.gov/api/horizons.api');
   for (const [k, v] of Object.entries(params))
@@ -83,19 +97,56 @@ async function query(id, dates, type) {
       .map((s) => s.split(',').map((s) => s.trim())),
   };
 }
-for (const [name, id, count, start, end] of [
-  ['Mercury', '199', 101, 1800, 2200],
-  ['Pluto', '999', 85, 1885, 2099],
-  ['Sun', '10', 123, 1800, 2200],
-  ['Chiron', '2060;', 123, 1950, 2050],
-  ...['Moon', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].map((n, i) => [
-    n,
-    ['301', '299', '499', '599', '699', '799', '899'][i],
-    123,
-    n === 'Moon' ? 1900 : 1800,
-    n === 'Moon' ? 2100 : 2200,
-  ]),
-]) {
+const historical = process.argv.includes('--rewrite-pluto-history');
+const lunar = process.argv.includes('--rewrite-london-moon');
+const audit = process.argv.includes('--rewrite-accuracy');
+const barycentric = process.argv.includes('--rewrite-barycentric');
+const neptune = process.argv.includes('--rewrite-neptune-motion');
+const giants = process.argv.includes('--rewrite-giant-centres');
+if (giants) {
+  const { writeMeanDirections } = await import('../../ocaml/gen/giants/fixtures.mjs');
+  await writeMeanDirections({ query, rad, meanEcliptic });
+}
+if (neptune) {
+  const { writeNeptuneMotion } = await import('../../ocaml/gen/neptune/fixtures.mjs');
+  await writeNeptuneMotion({ query, rad, meanEcliptic, wrap });
+}
+if (barycentric) {
+  const { writeDiagnostics } = await import('../../ocaml/gen/barycentric/fixtures.mjs');
+  await writeDiagnostics({ query, rad, meanEcliptic });
+}
+if (audit) {
+  const { writeAudit } = await import('../../ocaml/gen/accuracy/fixtures.mjs');
+  await writeAudit({ jd, query, rad, meanEcliptic, wrap, nutation });
+}
+if (lunar) {
+  const { writeLondonMoon } = await import('../../ocaml/gen/moon/fixtures.mjs');
+  await writeLondonMoon({ query, rad, meanEcliptic, wrap, nutation });
+}
+if (historical) {
+  const { writeHistoricalPluto } = await import('../../ocaml/gen/pluto/fixtures.mjs');
+  await writeHistoricalPluto({ jd, query, rad, meanEcliptic, wrap, nutation });
+}
+for (const [name, id, count, start, end] of historical ||
+lunar ||
+audit ||
+barycentric ||
+neptune ||
+giants
+  ? []
+  : [
+      ['Mercury', '199', 101, 1800, 2200],
+      ['Pluto', '999', 85, 1885, 2099],
+      ['Sun', '10', 123, 1800, 2200],
+      ['Chiron', '2060;', 123, 1950, 2050],
+      ...['Moon', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].map((n, i) => [
+        n,
+        ['301', '299', '499', '599', '699', '799', '899'][i],
+        123,
+        n === 'Moon' ? 1900 : 1800,
+        n === 'Moon' ? 2100 : 2200,
+      ]),
+    ]) {
   if (process.env.HORIZONS_BODIES && !process.env.HORIZONS_BODIES.split(',').includes(name))
     continue;
   const dates = Array.from({ length: count }, (_, i) =>

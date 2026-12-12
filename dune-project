@@ -1,0 +1,13 @@
+(lang dune 3.23)
+(using melange 1.0)
+(name celestine)
+(generate_opam_files true)
+(authors "Anonyfox")
+(maintainers "Anonyfox <max@anonyfox.com>")
+(source (github Anonyfox/celestine))
+(package
+ (name celestine)
+ (synopsis "Pure astronomical and astrological calculations")
+ (description "Celestine provides calendar, Julian date, UT/TT, sidereal time, apparent planetary and lunar-point positions, and fitted small-body ephemerides for native OCaml and JavaScript.")
+ (license MIT)
+ (depends (ocaml (>= 5.3)) (melange (>= 6.0.0))))

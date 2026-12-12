@@ -44,3 +44,7 @@ coverage/
 
 # Local package/pack output (generated)
 pkg/
+
+# Dune build and install manifests
+_build/
+*.install
