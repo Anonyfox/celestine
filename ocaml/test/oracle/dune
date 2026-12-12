@@ -1,5 +1,0 @@
-; Stage O of module 3: the slow, faithful solver of Spec.Dynamics. Test-only, never shipped.
-(library
- (name celestine_oracle)
- (modules dynamics)
- (libraries celestine.inputs))

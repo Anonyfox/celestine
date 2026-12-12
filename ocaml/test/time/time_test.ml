@@ -66,8 +66,8 @@ let calendar () =
 
 let delta_t_exam () =
   let module D = Celestine_gen.Decimate in
-  let usno = D.read_record "../gen/inputs/usno_delta_t.tsv" in
-  let rows = D.read_spline "../gen/inputs/smh2016_table_s15.txt" in
+  let usno = D.read_record "../../gen/inputs/usno_delta_t.tsv" in
+  let rows = D.read_spline "../../gen/inputs/smh2016_table_s15.txt" in
   let xs, ys, join = D.combine ~first_year:1000.0 rows usno in
   (* the two published records where both exist but only one is used *)
   let ux, uy = usno in

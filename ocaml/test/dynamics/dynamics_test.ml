@@ -3,7 +3,7 @@
    solutions) over 1000–3000 (small bodies 1600–2500), reported per body and century band. *)
 module D = Celestine_oracle.Dynamics
 
-let sys = D.read "../gen/inputs/epoch_states.tsv"
+let sys = D.read "../../gen/inputs/epoch_states.tsv"
 let failures = ref 0
 
 let check name ok =
@@ -13,7 +13,7 @@ let check name ok =
   end
 
 let read_fixture name =
-  let ic = open_in (Printf.sprintf "fixtures/dynamics/%s.tsv" name) in
+  let ic = open_in (Printf.sprintf "../fixtures/dynamics/%s.tsv" name) in
   let rows = ref [] in
   (try
      while true do

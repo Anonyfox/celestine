@@ -9,3 +9,5 @@ rev = "v4.24.0"
 
 [[lean_lib]]
 name = "Spec"
+# every file under Spec/ is built, whether or not Spec.lean imports it
+globs = ["Spec", "Spec.+"]

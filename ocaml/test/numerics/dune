@@ -1,0 +1,3 @@
+(test
+ (name numerics_test)
+ (libraries celestine))

@@ -1,0 +1,5 @@
+; Stage O: slow, faithful solvers of the Spec physics. Used by tests and generators, never shipped.
+(library
+ (name celestine_oracle)
+ (modules dynamics)
+ (libraries celestine.inputs))
