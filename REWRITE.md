@@ -118,19 +118,21 @@ Composition only; no new math without a spec. Beat: `calculateChart`.
 Subpath package, `.d.ts`, compatibility layer for the production consumer contract in
 AGENTS.md, then main's full `npm run check` against the new build.
 
-## Decisions needed from Fox
+## Decisions (Fox, 2026-12-12)
 
-- **D1 Pluto.** No VSOP87 Pluto. Candidates: Chapront–Francou/Meeus periodic theory
-  (1885–2099, published), or a published numerical theory. Range vs size.
-- **D2 Chiron, Ceres, Pallas, Juno, Vesta.** No compact published analytic theory. Candidates:
-  published osculating elements + Keplerian two-body (cheap, degrees off over centuries), or
-  Keplerian + first-order secular/periodic perturbations from Jupiter/Saturn (formula-based,
-  proven, more CPU), or drop the arcsecond claim. Fitting our own tables is ruled out.
-- **D3 ΔT.** Earth rotation is observational by nature. Candidates: published piecewise
-  polynomials (Espenak–Meeus 2006) or the published Stephenson–Morrison–Hohenkerk 2016 spline,
-  verbatim. Main ships USNO observed knots.
-- **D4 Domain.** Precision claims over 1800–2200 (planets) and 1900–2100 (Moon) like main, or
-  wider at the cost of longer series.
+- **D1 Pluto:** Chapront–Francou periodic theory (as in Meeus), published terms verbatim,
+  valid 1885–2099. Outside that window (see D4) Pluto uses the D2 machinery (published
+  osculating elements + proven perturbation formulas); the switch must be continuous within
+  the proven bounds of both, or the rung asks Fox again.
+- **D2 Chiron, Ceres, Pallas, Juno, Vesta:** published osculating elements + Kepler +
+  first-order secular and periodic perturbations by Jupiter and Saturn, derived and bounded
+  in Lean. No fitted tables.
+- **D3 ΔT:** Stephenson–Morrison–Hohenkerk 2016 spline (with its published 2020 addendum if it
+  supersedes), coefficients verbatim from the paper, plus its published long-term parabola.
+- **D4 Domain:** precision claims and proven truncation bounds over **1000–3000 CE** for all
+  bodies with a full theory. Reference grids must cover that range (Horizons DE441 does);
+  main's narrower fixtures remain as extra checks. Bounds are stated per body and sub-range
+  where the theory itself is narrower (Pluto, Moon accuracy degrades with |T|).
 
 ## Parked (do not work on these during a rung)
 
