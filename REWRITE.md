@@ -54,7 +54,7 @@ Dense reference grids are added per rung (DoD item 3): committed fetch scripts p
 uniform-step grids over the module's whole domain plus station/perihelion neighbourhoods,
 stored under `ocaml/test/fixtures/`, never curated samples.
 
-### 1. Numerics (`Spec/Numerics`)
+### 1. Numerics (`Spec/Numerics`) — [x] done ([docs](ocaml/docs/numerics.md))
 Angle normalisation to [0,360) and (−180,180], deg/rad, Horner, Clenshaw/angle-addition
 recurrence for sin(kx), cos(kx) from one sin/cos pair (equality + roundoff bound), atan2-based
 longitude, unwrapping. Everything above builds on these. Bench: micro only, vs main helpers.
