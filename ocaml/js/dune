@@ -1,4 +1,5 @@
+; Thin JS bindings. Each <name>_js.ml is one public subpath entry.
 (melange.emit
  (target generated)
- (libraries celestine celestine.zoneinfo)
+ (libraries celestine)
  (module_systems esm))

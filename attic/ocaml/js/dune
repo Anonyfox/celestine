@@ -1,0 +1,4 @@
+(melange.emit
+ (target generated)
+ (libraries celestine celestine.zoneinfo)
+ (module_systems esm))

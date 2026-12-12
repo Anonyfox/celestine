@@ -1,6 +1,6 @@
 name = "celestine_formal"
-version = "0.1.0"
-defaultTargets = ["Principles", "Celestine"]
+version = "0.2.0"
+defaultTargets = ["Spec"]
 
 [[require]]
 name = "mathlib"
@@ -8,7 +8,4 @@ git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.24.0"
 
 [[lean_lib]]
-name = "Celestine"
-
-[[lean_lib]]
-name = "Principles"
+name = "Spec"

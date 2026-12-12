@@ -1,0 +1,111 @@
+// The rewrite gate: `npm run rewrite:check`. See REWRITE.md "Definition of done".
+// Steps: Lean spec builds with no sorry/axiom/admit; engine lint; native build + tests;
+// JS build + tests; size table; cold-per-call bench vs main (rewrite must be faster).
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { build } from 'esbuild';
+import { gzipSync } from 'fflate';
+import { entries } from '../../ocaml/js/entries.mjs';
+
+const root = resolve(import.meta.dirname, '../..');
+const skipBench = process.argv.includes('--no-bench');
+const problems = [];
+const env = { ...process.env, PATH: `${homedir()}/.elan/bin:${process.env.PATH}` };
+
+function step(title, cmd, args, cwd = root) {
+  process.stdout.write(`\n== ${title}\n`);
+  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', env });
+  if (r.status !== 0) {
+    console.error(`\nrewrite:check FAILED at: ${title}`);
+    process.exit(1);
+  }
+}
+
+function files(dir, ext) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...files(p, ext));
+    else if (p.endsWith(ext)) out.push(p);
+  }
+  return out;
+}
+
+// 1. Spec hygiene + build.
+for (const f of files(resolve(root, 'formal/Spec'), '.lean').concat(
+  resolve(root, 'formal/Spec.lean'),
+)) {
+  const src = readFileSync(f, 'utf8')
+    .replace(/\/-[\s\S]*?-\//g, '')
+    .replace(/--.*$/gm, '');
+  for (const bad of [/\bsorry\b/, /^\s*axiom\b/m, /\badmit\b/]) {
+    if (bad.test(src)) problems.push(`${relative(root, f)}: contains ${bad.source}`);
+  }
+}
+
+// 2. Engine lint: only published coefficients, no test data, no cross-call state, cites spec.
+const MAX_UNCITED_LITERALS = 64;
+for (const f of files(resolve(root, 'ocaml/lib'), '.ml')) {
+  const rel = relative(root, f);
+  const raw = readFileSync(f, 'utf8');
+  const code = raw.replace(/\(\*[\s\S]*?\*\)/g, '');
+  if (!/Spec\.[A-Z]\w*/.test(raw)) problems.push(`${rel}: no Spec.<Name> citation`);
+  if (/__fixtures__|ocaml\/test|fixtures/.test(raw)) problems.push(`${rel}: references test data`);
+  if (/\bHashtbl\b|\blazy\b|\bLazy\.|\bAtomic\b|\bWeak\b|\bEphemeron\b/.test(code)) {
+    problems.push(`${rel}: cache/lazy/atomic state is forbidden in the engine`);
+  }
+  if (/^let\s+\w+\s*(:\s*[^=]+)?=\s*ref\b/m.test(code))
+    problems.push(`${rel}: top-level mutable ref`);
+  const literals = (code.match(/(?<![\w.])-?\d+\.\d*(?:e[+-]?\d+)?/gi) ?? []).length;
+  if (literals > MAX_UNCITED_LITERALS && !/\(\* Published coefficients: .+\*\)/.test(raw)) {
+    problems.push(
+      `${rel}: ${literals} float literals without a "(* Published coefficients: <source> *)" header`,
+    );
+  }
+}
+
+if (problems.length) {
+  console.error(`rewrite:check FAILED (static):\n  ${problems.join('\n  ')}`);
+  process.exit(1);
+}
+
+step('Lean spec (lake build)', 'lake', ['build'], resolve(root, 'formal'));
+step('OCaml native build + tests', 'dune', ['build', '@all', '@runtest']);
+step('JS build', 'node', ['ocaml/js/build.mjs']);
+const jsTests = files(resolve(root, 'ocaml/js/test'), '.test.mjs');
+step('JS tests', 'node', ['--test', ...jsTests]);
+
+// 3. Size: minified + gzip-9 (fflate, mtime 0) of a consumer importing each entry whole.
+process.stdout.write(
+  '\n== Size (consumer import * from entry)\n| Entry | min bytes | gzip-9 bytes |\n|---|---:|---:|\n',
+);
+for (const name of Object.keys(entries)) {
+  const out = await build({
+    stdin: {
+      contents: `export * from ${JSON.stringify(`./ocaml/js/dist/${name}.js`)};`,
+      resolveDir: root,
+    },
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    platform: 'neutral',
+    write: false,
+  });
+  const bytes = out.outputFiles[0].contents;
+  console.log(`| ${name} | ${bytes.length} | ${gzipSync(bytes, { level: 9, mtime: 0 }).length} |`);
+}
+
+// 4. Speed vs main.
+if (!skipBench) {
+  try {
+    statSync(resolve(root, 'dist/index.js'));
+  } catch {
+    execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+  }
+  step('Cold-per-call bench vs main (rewrite must be faster)', 'node', [
+    'scripts/rewrite/bench.mjs',
+  ]);
+}
+console.log('\nrewrite:check OK');

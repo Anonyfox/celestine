@@ -162,7 +162,8 @@
     "check:ratchet": "node --test scripts/guard/*.test.mjs && node scripts/guard/ratchet.mjs",
     "check:precision": "node --import tsx --test src/ephemeris/horizons-fixtures.test.ts",
     "budgets:update": "npm run build && node scripts/guard/coverage.mjs --update && node scripts/guard/size.mjs --update && node scripts/guard/perf.mjs --update && node scripts/guard/api.mjs --update",
-    "check:consumer": "node scripts/guard/consumer.mjs"
+    "check:consumer": "node scripts/guard/consumer.mjs",
+    "rewrite:check": "node scripts/rewrite/check.mjs"
   },
   "keywords": [
     "astrology",

@@ -1,0 +1,37 @@
+(test
+ (name time_test)
+ (modules time_test)
+ (libraries celestine))
+
+(executable
+ (name fixture_reader)
+ (modules fixture_reader)
+ (libraries celestine))
+
+(executable
+ (name ephemeris_reader)
+ (modules ephemeris_reader)
+ (libraries celestine))
+
+(test
+ (name ephemeris_test)
+ (modules ephemeris_test)
+ (libraries celestine))
+(test (name astronomy_test) (modules astronomy_test) (libraries celestine))
+(executable (name houses_reader) (modules houses_reader) (libraries celestine))
+(test (name houses_test) (modules houses_test) (libraries celestine))
+(alias (name runtest) (deps houses_reader.exe))
+(test (name aspects_test) (modules aspects_test) (libraries celestine) (deps (glob_files aspects/*.tsv)))
+(executable (name aspects_reader) (modules aspects_reader) (libraries celestine))
+(test (name ownership_test) (modules ownership_test) (libraries celestine))
+(test (name natal_test) (modules natal_test) (libraries celestine))
+
+(test (name barycentric_domains) (modules barycentric_domains) (libraries celestine))
+
+(test (name event_timing_test) (modules event_timing_test) (libraries celestine))
+(test (name progressions_test) (modules progressions_test) (libraries celestine))
+(executable (name interval_reader) (modules interval_reader) (libraries celestine celestine.zoneinfo))
+(alias (name runtest) (deps interval_reader.exe))
+(test (name intervals_test) (modules intervals_test) (libraries celestine celestine.zoneinfo)
+ (deps (source_tree zoneinfo)))
+(test (name progressed_events_test) (modules progressed_events_test) (libraries celestine))

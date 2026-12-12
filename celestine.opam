@@ -2,7 +2,7 @@
 opam-version: "2.0"
 synopsis: "Pure astronomical and astrological calculations"
 description:
-  "Celestine provides calendar, Julian date, UT/TT, sidereal time, apparent planetary and lunar-point positions, and fitted small-body ephemerides for native OCaml and JavaScript."
+  "Celestine: a formally specified (Lean) astronomy and astrology engine for native OCaml and JavaScript (Melange). Published theories only, no fitted tables."
 maintainer: ["Anonyfox <max@anonyfox.com>"]
 authors: ["Anonyfox"]
 license: "MIT"
