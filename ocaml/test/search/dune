@@ -1,0 +1,4 @@
+; Module 11 search layer: synthetic functions with known events (no ephemeris, no fixtures).
+(test
+ (name search_test)
+ (libraries celestine))

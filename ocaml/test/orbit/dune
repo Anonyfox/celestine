@@ -1,0 +1,3 @@
+(test
+ (name orbit_test)
+ (libraries celestine.core))

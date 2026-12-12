@@ -2,7 +2,7 @@
 ; ocaml/lib/inputs. Never reads test fixtures. Outputs land in _build only.
 (library
  (name celestine_gen)
- (modules decimate fit naff earth_rotation_physics)
+ (modules decimate fit naff dict earth_rotation_physics)
  (libraries celestine.inputs))
 
 (executable
@@ -15,3 +15,13 @@
  (modules frames_gen)
  (ocamlopt_flags (:standard -O3))
  (libraries celestine_gen celestine_oracle))
+
+; module 4's derived precession, copied for the ephemeris derivation's date frame
+(rule
+ (copy ../lib/frames_data.ml frames_data.ml))
+
+(executable
+ (name ephemeris_gen)
+ (modules ephemeris_gen frames_data)
+ (ocamlopt_flags (:standard -O3))
+ (libraries celestine_gen celestine_oracle celestine.core))

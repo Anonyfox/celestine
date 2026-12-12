@@ -4,7 +4,7 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const internal = ['numerics'];
+export const internal = ['numerics', 'search'];
 export const entries = Object.fromEntries(
   readdirSync(resolve(import.meta.dirname, 'src'))
     .filter((f) => f.endsWith('.mjs'))

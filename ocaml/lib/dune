@@ -3,7 +3,7 @@
 (library
  (name celestine)
  (public_name celestine)
- (libraries celestine.inputs)
+ (libraries celestine.inputs celestine.core)
  (ocamlopt_flags (:standard -O3 -inline 200))
  (modes :standard melange))
 

@@ -1,0 +1,6 @@
+; Pure numeric kernels shared by the engine and the build-time generators (no generated data).
+(library
+ (name celestine_core)
+ (public_name celestine.core)
+ (ocamlopt_flags (:standard -O3 -inline 200))
+ (modes :standard melange))
