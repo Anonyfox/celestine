@@ -49,7 +49,7 @@ normDeg/signedDeg (exact-remainder runtime form), Horner, sin/cos multiples by r
 Extend here when a later module needs a shared kernel (Laplace-coefficient recurrences, minimax
 atan2, Estrin), not before.
 
-### 2. Time scales — [x] done, one known regression before 1657 ([docs](ocaml/docs/time.md))
+### 2. Time scales — [x] done ([docs](ocaml/docs/time.md))
 - P: proleptic calendar arithmetic (pure math). TT as the dynamical time. TDB−TT from the
   relativistic clock rate along Earth's orbit: dTDB/dTT − 1 = (U + v²/2)/c² − L_C. A first-order
   closed form from Earth's elliptic orbit, refined later from module 3's Earth. UT1 from Earth's
@@ -119,9 +119,9 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
 - **D1/D2 (superseded):** Pluto and the five small bodies are ordinary bodies of the module 3
   model. No separate theory, no fit.
 - **D3 ΔT (confirmed by Fox, 2026-12-12):** physics part derived (tides via lunar ṅ, J̇₂). The
-  core–mantle residual is a measured input. Open: the pre-1657 record (SMH 2016/2020) has to be
-  supplied by Fox, because automated downloads are refused. Until then, 1000–1657 is a regression
-  against main.
+  core–mantle residual is a measured input: SMH 2016 Table S15 (1000–1660.5) plus USNO.
+  Exam to add in module 6: the original eclipse timings (SMH Tables S01–S14) predicted with the
+  engine's own Moon.
 - **D4 Domain:** 1000–3000 CE for all claims and bounds.
 - **A1 open:** may the build ship generator-derived constants (deterministic from inputs,
   never hand-edited, counted in size), or must everything beyond the inputs be computed at

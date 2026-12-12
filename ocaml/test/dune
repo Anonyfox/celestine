@@ -7,4 +7,6 @@
  (name time_test)
  (modules time_test)
  (libraries celestine celestine_gen)
- (deps %{project_root}/ocaml/gen/inputs/usno_delta_t.tsv))
+ (deps
+  %{project_root}/ocaml/gen/inputs/usno_delta_t.tsv
+  %{project_root}/ocaml/gen/inputs/smh2016_table_s15.txt))

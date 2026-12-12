@@ -65,7 +65,19 @@ let calendar () =
 (* ---- ΔT ---- *)
 
 let delta_t_exam () =
-  let xs, ys = Celestine_gen.Decimate.read_record "../gen/inputs/usno_delta_t.tsv" in
+  let module D = Celestine_gen.Decimate in
+  let usno = D.read_record "../gen/inputs/usno_delta_t.tsv" in
+  let rows = D.read_spline "../gen/inputs/smh2016_table_s15.txt" in
+  let xs, ys, join = D.combine ~first_year:1000.0 rows usno in
+  (* the two published records where both exist but only one is used *)
+  let ux, uy = usno in
+  Array.iteri
+    (fun k x ->
+      let y = D.year_of_jd x in
+      if y < join then
+        Printf.printf "  1657–join: USNO %.1f s vs SMH %.2f s at %.1f (SMH used)\n" uy.(k)
+          (D.spline rows y) y)
+    ux;
   let worst = ref 0.0 in
   Array.iteri
     (fun k x ->
@@ -74,7 +86,8 @@ let delta_t_exam () =
       if e /. tol > !worst then worst := e /. tol;
       check (Printf.sprintf "record %.3f" x) (e <= tol +. 1e-9))
     xs;
-  Printf.printf "ΔT: %d USNO points, worst error / target = %.3f\n" (Array.length xs) !worst;
+  Printf.printf "ΔT: %d record points (SMH 1000–%.1f, USNO after), worst error / target = %.3f\n"
+    (Array.length xs) join !worst;
   (* inverse over 1000–3000 *)
   let worst = ref 0.0 in
   let t = ref 2086302.5 in
@@ -95,6 +108,7 @@ let delta_t_exam () =
       check (Printf.sprintf "join %.1f" x) (jump < 1e-4))
     [ x0; xn ];
   (* hold-out: rebuild the record up to 2000.0, predict 2000–2026 *)
+  let xs, ys = usno in
   let cut = 2451544.5 in
   let n = Array.fold_left (fun a x -> if x <= cut then a + 1 else a) 0 xs in
   let hx = Array.sub xs 0 n and hy = Array.sub ys 0 n in

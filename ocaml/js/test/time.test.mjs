@@ -57,17 +57,36 @@ test('consumer contract: hour 84, timezone, J2000, record shape', () => {
 
 const tolerance = (y) => (y < 1800 ? 1 : y < 1900 ? 0.6 : y < 1955 ? 0.15 : 0.05);
 
-test('ΔT: every USNO record point within its precision target', () => {
+const JOIN = 1660.5; // first USNO epoch agreeing with SMH within target (ocaml/gen/inputs/README.md)
+
+test('ΔT: every USNO record point from the join within its precision target', () => {
   const dir = resolve(root, 'src/time/__fixtures__/delta-t');
   const historic = JSON.parse(readFileSync(resolve(dir, 'historic_deltat.data.json'), 'utf8')).rows;
   const monthly = JSON.parse(readFileSync(resolve(dir, 'deltat.data.json'), 'utf8')).rows;
   let n = 0;
   for (const [y, dt] of historic.filter(([y]) => y < monthly[0][0]).concat(monthly)) {
+    if (y < JOIN) continue;
     const e = Math.abs(deltaTAt(2451545 + (y - 2000) * 365.25) - dt);
     assert.ok(e <= tolerance(y) + 1e-9, `${y}: ${e}`);
     n++;
   }
-  assert.equal(n, 1278);
+  assert.equal(n, 1271);
+});
+
+test('ΔT 1000–1660: annual SMH 2016 Table S15 values within 1 s', () => {
+  const rows = readFileSync(resolve(root, 'ocaml/gen/inputs/smh2016_table_s15.txt'), 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim().split(/\s+/).map(Number))
+    .filter((r) => r.length === 7 && r.every(Number.isFinite));
+  const spline = (y) => {
+    const [, k0, k1, a0, a1, a2, a3] = rows.find(([, k0, k1]) => k0 <= y && y <= k1);
+    const t = (y - k0) / (k1 - k0);
+    return a0 + t * (a1 + t * (a2 + t * a3));
+  };
+  for (let y = 1000; y < JOIN; y++) {
+    const e = Math.abs(deltaTAt(2451545 + (y - 2000) * 365.25) - spline(y));
+    assert.ok(e <= 1 + 1e-4, `${y}: ${e}`);
+  }
 });
 
 test('TT → UT → TT closes to an ulp over 1000–3000 (Spec.Time.inverse_two_steps)', () => {

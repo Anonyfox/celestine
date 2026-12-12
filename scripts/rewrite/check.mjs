@@ -127,8 +127,16 @@ for (const w of sizes) {
 
 // 4. Speed vs main.
 if (!skipBench) {
-  step('Cold-per-call bench vs main (rewrite must be faster)', 'node', [
-    'scripts/rewrite/bench.mjs',
-  ]);
+  // Timing is noisy on a busy machine: one retry, then fail (same policy as main's perf gate).
+  const run = () =>
+    spawnSync('node', ['scripts/rewrite/bench.mjs'], { cwd: root, stdio: 'inherit', env });
+  process.stdout.write('\n== Cold-per-call bench vs main (rewrite must be faster)\n');
+  if (run().status !== 0) {
+    process.stdout.write('\nretrying the bench once\n');
+    if (run().status !== 0) {
+      console.error('\nrewrite:check FAILED at: bench vs main');
+      process.exit(1);
+    }
+  }
 }
 console.log('\nrewrite:check OK');

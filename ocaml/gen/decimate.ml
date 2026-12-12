@@ -34,6 +34,51 @@ let thin (xs : float array) (ys : float array) =
   done;
   Array.of_list (List.rev !kept)
 
+(** Stephenson, Morrison & Hohenkerk 2016, Table S15: rows (K_i, K_i+1, a0..a3), evaluated as the
+    table's notes state: t = (Y − K_i)/(K_i+1 − K_i), ΔT = a0 + a1 t + a2 t² + a3 t³. *)
+let read_spline path =
+  let ic = open_in path in
+  let rows = ref [] in
+  (try
+     while true do
+       let line = input_line ic in
+       try
+         Scanf.sscanf line " %d %f %f %f %f %f %f" (fun _ k0 k1 a0 a1 a2 a3 ->
+             rows := (k0, k1, a0, a1, a2, a3) :: !rows)
+       with _ -> ()
+     done
+   with End_of_file -> close_in ic);
+  Array.of_list (List.rev !rows)
+
+let spline rows y =
+  let r = ref nan in
+  Array.iter
+    (fun (k0, k1, a0, a1, a2, a3) ->
+      if Float.is_nan !r && k0 <= y && y <= k1 then
+        let t = (y -. k0) /. (k1 -. k0) in
+        r := a0 +. (t *. (a1 +. (t *. (a2 +. (t *. a3))))))
+    rows;
+  !r
+
+(** The combined measured record: annual SMH samples from [first_year] until the first USNO epoch
+    where both agree within [tolerance]; USNO from there. Values on the generator's integer grids. *)
+let combine ~first_year rows (xs, ys) =
+  let jd_of_year y = 2451545.0 +. ((y -. 2000.0) *. 365.25) in
+  let n = Array.length xs in
+  let rec join i =
+    if i >= n then failwith "SMH and USNO never agree"
+    else
+      let y = year_of_jd xs.(i) in
+      if Float.abs (spline rows y -. ys.(i)) <= tolerance y then i else join (i + 1)
+  in
+  let j = join 0 in
+  let join_year = year_of_jd xs.(j) in
+  let years = List.init (int_of_float (Float.ceil (join_year -. first_year))) (fun k -> first_year +. float_of_int k) in
+  let years = List.filter (fun y -> y < join_year) years in
+  let sx = Array.of_list (List.map jd_of_year years) in
+  let sy = Array.of_list (List.map (fun y -> Float.round (spline rows y *. 1e4) /. 1e4) years) in
+  (Array.append sx (Array.sub xs j (n - j)), Array.append sy (Array.sub ys j (n - j)), join_year)
+
 (** Read "JD×8 <tab> ΔT×10⁴" lines, skipping '#' comments. *)
 let read_record path =
   let ic = open_in path in

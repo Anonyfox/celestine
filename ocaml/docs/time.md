@@ -24,10 +24,15 @@ Derived from the inputs: secular LOD growth 2.065 ms/cy (tides 2.535, rebound �
 not checked against the source). The gap most likely comes from the stated equal-lag assumption for
 the solar tide. It is reported, not tuned. Inside the record, the measured residual absorbs it.
 
-Inputs that are measurements of something no equation here produces: the USNO ΔT record 1657–2026
-(1,278 rows), thinned by `ocaml/gen/decimate.ml` to 86 knots with precision targets of 1.0 s
-(before 1800, where the record is published in whole seconds), 0.6 s (1800–1899), 0.15 s
+Inputs that are measurements of something no equation here produces ([sources](../gen/inputs/README.md)):
+- Stephenson, Morrison & Hohenkerk 2016, Table S15, sampled annually from 1000.0. This is a spline
+  through timed eclipse observations (CC BY 4.0).
+- The USNO record from 1660.5, the first USNO epoch agreeing with SMH within target.
+
+`ocaml/gen/decimate.ml` thins the 1,932 combined points to 106 knots with precision targets of 1.0 s
+(before 1800, where the records are published in whole seconds), 0.6 s (1800–1899), 0.15 s
 (1900–1954) and 0.05 s (from 1955). Those are about half of main's measured maximum error per era.
+The two records disagree by 1.2–5.2 s over 1657–1660, and SMH is used there.
 `residual_relaxation` (30 years) is a stated assumption.
 
 ## Tricks
@@ -41,15 +46,16 @@ Inputs that are measurements of something no equation here produces: the USNO Δ
 
 - Calendar: all 730,845 days from 1000-01-01 to 3000-12-31 exact against a day-by-day oracle, in
   both directions; hour 84, time zones and J2000 checked for the consumer contract.
-- ΔT: all 1,278 USNO points within their target (worst = 1.000 × target, by construction).
+- ΔT: all 1,271 USNO points from 1660.5 and all 661 annual SMH values from 1000 to 1660 within
+  their target (worst = 1.000 × target, by construction).
 - TT → UT1 → TT residual ≤ 4.7e-10 days (1 ulp) over 1000–3000.
 - Hold-out (record cut at 2000.0): predicting 2000–2026.7 is off by at most 16.0 s.
 
 | Year | ΔT (s) |
 |---|---:|
-| 1000 | 2495.4 |
-| 1400 | 625.3 |
-| 1600 | 140.3 |
+| 1000 | 1467.5 |
+| 1400 | 474.3 |
+| 1600 | 89.4 |
 | 1800 | 12.1 |
 | 1900 | −2.7 |
 | 2000 | 63.8 |
@@ -57,26 +63,24 @@ Inputs that are measurements of something no equation here produces: the USNO Δ
 | 2100 | 165.0 |
 | 3000 | 5115.5 |
 
-**Known regression:** before 1657 there is no measured record, so ΔT is physics plus relaxation.
-At 1000 CE that gives about 2,495 s, against about 1,570 s in the published eclipse-based
-reductions, which main follows. Fixing it needs the measured pre-1657 record as an input
-(Stephenson, Morrison & Hohenkerk 2016 / 2020 addendum). The publisher and the HM Nautical Almanac
-Office server both refuse automated downloads.
+**Next exam (module 6):** the same supplement's Tables S01–S14 hold the original timed eclipse
+observations (Babylonian, Chinese, Greek, Arab). Once the engine has its own Moon, predicting those
+timings tests ΔT before 1657 independently of the spline.
 
 ## Measured (`npm run rewrite:check`, arm64 macOS, Node 24, 2026-12-12)
 
 | Workload | main ns/call | rewrite ns/call | ratio |
 |---|---:|---:|---:|
-| toJulianDate | 7.2 | 6.2 | 0.867 |
-| fromJulianDate | 12.9 | 10.3 | 0.798 |
-| deltaTAt 1000–3000 | 20.2 | 11.6 | 0.571 |
-| deltaTAt 1657–2026 | 12.3 | 8.8 | 0.709 |
-| toTT | 20.2 | 11.5 | 0.570 |
-| toUT | 70.6 | 31.4 | 0.434 |
+| toJulianDate | 4.4 | 3.5 | 0.786 |
+| fromJulianDate | 13.7 | 11.0 | 0.798 |
+| deltaTAt 1000–3000 | 20.5 | 11.3 | 0.554 |
+| deltaTAt 1657–2026 | 13.3 | 10.0 | 0.752 |
+| toTT | 21.4 | 11.3 | 0.531 |
+| toUT | 67.4 | 27.7 | 0.419 |
 
-Size: the whole `celestine/time` bundle is 3,339 B min / 1,855 B gzip-9. Main's same surface is
-2,570 / 1,334 (1.38×). The growth comes from the record covering 1657–1800 at tighter targets and
-from the ΔT physics.
+Size: the whole `celestine/time` bundle is 3,666 B min / 2,029 B gzip-9. Main's same surface is
+2,570 / 1,334 (1.52×). The growth comes from the measured record (106 knots covering 1000–2026 at
+tighter targets, against main's 47 knots from 1800 plus fitted polynomials) and from the ΔT physics.
 
 Not yet ported from main's `time` namespace: sidereal time (module 4), plus `isLeapYear`,
 `daysInMonth`, validation, formatting and constants (compatibility layer, module 13).

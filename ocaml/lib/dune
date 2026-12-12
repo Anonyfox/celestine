@@ -9,8 +9,11 @@
 
 (rule
  (targets delta_t_record.ml)
- (deps ../gen/inputs/usno_delta_t.tsv)
+ (deps ../gen/inputs/usno_delta_t.tsv ../gen/inputs/smh2016_table_s15.txt)
  (action
   (with-stdout-to
    %{targets}
-   (run ../gen/delta_t_gen.exe %{deps}))))
+   (run
+    ../gen/delta_t_gen.exe
+    ../gen/inputs/usno_delta_t.tsv
+    ../gen/inputs/smh2016_table_s15.txt))))
