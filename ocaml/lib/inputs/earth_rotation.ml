@@ -43,3 +43,12 @@ let residual_relaxation = 30.0
 
 (* Source: assumption: equal tidal lag for solar and lunar tides (solar torque ∝ field²). *)
 let equal_tidal_lag = true
+
+(* Source: IERS Conventions 2010, Table 1.1: Earth's dynamical form factor J2 (zero-tide). *)
+let earth_j2 = 1.0826359e-3
+
+(* Source: LP150Q lunar gravity field with permanent tide, unnormalized, JPL D-32296 (Williams
+   et al. 2005), as used for the Moon's figure (Spec.Dynamics.Figure.locked). Reference radius km. *)
+let moon_j2 = 2.033542482111609e-4
+let moon_c22 = 2.240509900845084e-5
+let moon_radius = 1738.0

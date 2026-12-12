@@ -60,7 +60,7 @@ atan2, Estrin), not before.
 - Beat: `time.toJulianDate.x64`, `fromJulianDate`, `deltaT`. Exam: USNO/IERS ΔT, ERFA.
 - Lift: `attic/formal/Celestine/Calendar`, `DeltaTInverse`, `Principles/AstroTime`.
 
-### 3. Solar-system dynamics (the heart: P + O)
+### 3. Solar-system dynamics (the heart: P + O) — [x] done; Moon refinement open ([docs](ocaml/docs/dynamics.md))
 - P: N-body Newtonian gravity for the Sun, planets, Moon, Pluto and the five small bodies;
   first post-Newtonian terms; Earth J₂ and the Moon's figure; tidal dissipation producing the
   lunar secular acceleration. Inputs: DE440 GMs, barycentric states at one epoch, J₂, k₂, time
@@ -70,6 +70,10 @@ atan2, Estrin), not before.
 - Lift: `attic/formal/Principles/{Interactions,Taylor,System,Remainder,Sharing,Relativity,
   PostNewtonian,Binary,Quadrupole,Locked,Tide*}` and `attic/ocaml/bench/propagation`.
 - No public API yet; modules 4–7 build on it.
+- Result: all bodies except the Moon are within 0.11″ over 1900–2100 and within 1.4″ over
+  1000–3000. Moon: 7.2″ over 1900–2100, 113″ over 1000–3000.
+- **3b (open):** Moon physics still missing: lagged tidal response, libration and core, Earth
+  J₃/J₄. Needed before module 6 can promise the full 1000–3000 span.
 
 ### 4. Frames and Earth orientation
 - P: precession of the equator from the solar and lunar torque on an oblate Earth (input:

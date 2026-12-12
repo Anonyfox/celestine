@@ -6,3 +6,4 @@ See ../REWRITE.md for the ladder. Every Spec module is imported here so
 import Spec.Numerics
 import Spec.TimeCalendar
 import Spec.Time
+import Spec.Dynamics
