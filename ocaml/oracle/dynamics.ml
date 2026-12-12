@@ -1,10 +1,11 @@
-(* Oracle for Spec.Dynamics: fixed-step 8th-order Störmer–Cowell integration of the N-body system
+(* Oracle for Spec.Dynamics: fixed-step 10th-order Störmer–Cowell (compensated summation) integration of the N-body system
    from one epoch state, in AU, AU/day, TDB days, barycentric ICRF.
    Forces: Newton for every pair (Spec.Dynamics.pull, one reciprocal cube per pair:
    pair_reaction), solar 1PN (Spec.Dynamics.schwarzschild) on every other body, and the tidal
    along-track acceleration of the Moon about the Earth (Spec.Dynamics.tidal_along_track), and
    Earth's J2 field on the Moon and the Sun with its reaction on Earth and the torque turning the
-   spin axis k (Spec.Dynamics.quad, quad_torque). The axis starts at the ICRF pole (0, 0, 1). *)
+   spin axis k (Spec.Dynamics.quad, quad_torque), plus the axis' geodetic precession. The initial
+   axis is a parameter (default: the ICRF pole). *)
 
 module I = Celestine_inputs.Earth_rotation
 
@@ -217,11 +218,27 @@ let accelerations sys opts ~earth ~moon ~tide ~time p v k acc dk =
         acc.((3 * earth) + 1) <- acc.((3 * earth) + 1) -. (back *. ay);
         acc.((3 * earth) + 2) <- acc.((3 * earth) + 2) -. (back *. az);
         (* k̇ = 3 μ_b J2 (k·r)(r × k)/(c ω r⁵), Spec.Dynamics.quad_torque *)
-        let g = 3.0 *. sys.gm.(b) *. I.de440_earth_j2 *. kr *. w /. (I.earth_polar_moment *. spin) in
+        (* J2/(C/MR²) = H, the VLBI dynamical ellipticity (Spec.Dynamics.quad_torque) *)
+        let g = 3.0 *. sys.gm.(b) *. I.earth_dynamical_ellipticity *. kr *. w /. spin in
         dk.(0) <- dk.(0) +. (g *. ((y *. k2) -. (z *. k1)));
         dk.(1) <- dk.(1) +. (g *. ((z *. k0) -. (x *. k2)));
         dk.(2) <- dk.(2) +. (g *. ((x *. k1) -. (y *. k0))))
-      [ moon; 0 ]
+      [ moon; 0 ];
+    if opts.relativity then begin
+      (* geodetic (de Sitter) precession of the spin axis: k̇ += Ω × k, Ω = 3/2 μ☉ (r × v)/(c² r³)
+         for Earth's heliocentric r, v (Spec.Dynamics.geodetic_orthogonal) *)
+      let x = p.(3 * earth) -. p.(0) and y = p.((3 * earth) + 1) -. p.(1)
+      and z = p.((3 * earth) + 2) -. p.(2) in
+      let vx = v.(3 * earth) -. v.(0) and vy = v.((3 * earth) + 1) -. v.(1)
+      and vz = v.((3 * earth) + 2) -. v.(2) in
+      let r2 = (x *. x) +. (y *. y) +. (z *. z) in
+      let f = 1.5 *. sys.gm.(0) /. (c2 *. r2 *. Float.sqrt r2) in
+      let ox = f *. ((y *. vz) -. (z *. vy)) and oy = f *. ((z *. vx) -. (x *. vz))
+      and oz = f *. ((x *. vy) -. (y *. vx)) in
+      dk.(0) <- dk.(0) +. ((oy *. k2) -. (oz *. k1));
+      dk.(1) <- dk.(1) +. ((oz *. k0) -. (ox *. k2));
+      dk.(2) <- dk.(2) +. ((ox *. k1) -. (oy *. k0))
+    end
   end;
   if opts.figure && opts.cassini then begin
     (* Moon's figure in the Cassini orientation: J2 about the spin pole, C22 on the long axis
@@ -370,10 +387,10 @@ let accelerations sys opts ~earth ~moon ~tide ~time p v k acc dk =
     acc.((3 * earth) + 2) <- acc.((3 * earth) + 2) -. (fm *. s *. uz)
   end
 
-(* Störmer–Cowell weights: integrate the Lagrange basis through accelerations at s = 0, −1, …, −7
+(* Störmer–Cowell weights: integrate the Lagrange basis through accelerations at s = 0, −1, …, −(order−1)
    against the second-difference kernel (1 − |s|) on [−1, 1] (positions) and against 1 on [0, 1]
    (the velocity at the new step from the mean displacement). *)
-let order = 8
+let order = 10
 
 let weights moment =
   Array.init order (fun j ->
@@ -397,7 +414,7 @@ let velocity_weights = weights (fun k -> 1.0 /. float_of_int (k + 2))
 
 (** Integrate from the epoch state with step [h] (negative for backward) and call
     [visit step p v k] after every step until [steps] steps. [p], [v], [k] are live buffers. *)
-let integrate ?(opts = full) sys ~h ~steps visit =
+let integrate ?(opts = full) ?(axis = [| 0.0; 0.0; 1.0 |]) sys ~h ~steps visit =
   let n = Array.length sys.gm in
   let w = 3 * n in
   let earth = index sys "Earth" and moon = index sys "Moon" in
@@ -409,14 +426,15 @@ let integrate ?(opts = full) sys ~h ~steps visit =
       v.((3 * b) + k) <- sys.initial.((6 * b) + 3 + k)
     done
   done;
-  let k = [| 0.0; 0.0; 1.0 |] in
+  let k = Array.copy axis in
   let time = ref 0.0 in
   let accel p v k a dk = accelerations sys opts ~earth ~moon ~tide ~time:!time p v k a dk in
   let history = Array.init order (fun _ -> Array.make w 0.0) in
   let axis_history = Array.init order (fun _ -> Array.make 3 0.0) in
   let delta = Array.make w 0.0 in
+  let cdelta = Array.make w 0.0 and cpos = Array.make w 0.0 in
   visit 0 p v k;
-  (* startup: 7 steps of RK4 at h/8 *)
+  (* startup: order − 1 steps of RK4 at h/8 *)
   let k1 = Array.make w 0.0 and k2 = Array.make w 0.0 and k3 = Array.make w 0.0
   and k4 = Array.make w 0.0 in
   let q1 = Array.make w 0.0 and q2 = Array.make w 0.0 and q3 = Array.make w 0.0
@@ -484,9 +502,17 @@ let integrate ?(opts = full) sys ~h ~steps visit =
         dp := !dp +. (position_weights.(k) *. a);
         dv := !dv +. (velocity_weights.(k) *. a)
       done;
-      let d = delta.(i) +. (h *. h *. !dp) in
+      (* compensated (Kahan) summation of the increment and of the position: the barycentric
+         positions are ≈ 1 AU while the Earth–Moon separation is 0.0026 AU, so plain summation
+         accumulates a biased roundoff of ≈ 0.1″/century in the Moon's phase *)
+      let y = (h *. h *. !dp) -. cdelta.(i) in
+      let d = delta.(i) +. y in
+      cdelta.(i) <- (d -. delta.(i)) -. y;
       delta.(i) <- d;
-      p.(i) <- p.(i) +. d;
+      let y = d -. cpos.(i) in
+      let q = p.(i) +. y in
+      cpos.(i) <- (q -. p.(i)) -. y;
+      p.(i) <- q;
       v.(i) <- (d /. h) +. (h *. !dv)
     done;
     visit s p v k

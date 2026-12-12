@@ -131,7 +131,7 @@ let () =
     let tbl = Hashtbl.create 1024 in
     let m = D.index sys "Moon" in
     let every = int_of_float (16.0 /. Float.abs h) in
-    D.integrate sys ~h ~steps:(int_of_float (span /. Float.abs h)) (fun s p _ _ ->
+    D.integrate ~opts sys ~h ~steps:(int_of_float (span /. Float.abs h)) (fun s p _ _ ->
         if s mod every = 0 then
           Hashtbl.replace tbl (float_of_int s *. h)
             ( p.(3 * m) -. p.(3 * earth_i),
@@ -139,6 +139,11 @@ let () =
               p.((3 * m) + 2) -. p.((3 * earth_i) + 2) ));
     tbl
   in
+  if Sys.getenv_opt "ORACLE_THREEWAY" <> None then
+    List.iter (fun dir ->
+      let a = record (step *. dir) and b = record (step *. 0.5 *. dir) and c = record (step *. 0.25 *. dir) in
+      let cmp x y = let w = ref 0.0 in Hashtbl.iter (fun t v -> match Hashtbl.find_opt y t with Some u -> w := Float.max !w (angle v u) | None -> ()) x; !w in
+      Printf.printf "dir %+.0f: h vs h/4 %.3e″, h/2 vs h/4 %.3e″, h vs h/2 %.3e″\n" dir (cmp a c) (cmp b c) (cmp a b)) [ 1.0; -1.0 ];
   List.iter
     (fun dir ->
       let a = record (step *. dir) and b = record (step *. 0.5 *. dir) in

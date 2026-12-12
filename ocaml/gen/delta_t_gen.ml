@@ -18,5 +18,9 @@ let () =
      USNO from %.1f): %d of %d measured knots (Spec.Time.interp). Do not edit. *)\n\n"
     join (Array.length keep) (Array.length xs);
   (* integer-valued floats: eighths of a day from J2000, ten-thousandths of a second *)
+  let lit x = Printf.sprintf "%.17g" x in
+  Printf.printf "let spin_acceleration = %s\nlet delta_t_accel = %s\n\n"
+    (lit Celestine_gen.Earth_rotation_physics.spin_acceleration)
+    (lit Celestine_gen.Earth_rotation_physics.delta_t_accel);
   emit "eighths" (Array.map (fun x -> (x -. 2451545.0) *. 8.0) xs);
   emit "tenthousandths" (Array.map (fun y -> Float.round (y *. 1e4)) ys)

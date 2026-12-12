@@ -1,0 +1,5 @@
+; Module 4 exam: derived frames against ERFA (IAU 2006 precession, IAU 2000B nutation, GMST06, ERA00)
+(test
+ (name frames_test)
+ (libraries celestine)
+ (deps %{project_root}/ocaml/test/fixtures/erfa/nut00b.tsv))

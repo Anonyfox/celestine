@@ -77,7 +77,7 @@ atan2, Estrin), not before.
 - 3c (parked): physical libration dynamics and the lunar core, if module 6's error budget needs
   them beyond 2500.
 
-### 4. Frames and Earth orientation
+### 4. Frames and Earth orientation — [x] done ([docs](ocaml/docs/frames.md))
 - P: precession of the equator from the solar and lunar torque on an oblate Earth (input:
   dynamical ellipticity H); precession of the ecliptic from module 3's Earth orbit; nutation as
   the forced response to the lunar and solar arguments from module 3 (rigid Earth first, then
@@ -104,7 +104,7 @@ from module 3. One sin/cos each for D, l, l′, F; multiples by rotation. Beat: 
 Mean node and apogee = the secular part of module 6 (derived, not copied). True node and apogee
 = the osculating elements of the Moon's state (lift `attic/formal/Principles/LunarAxes`).
 
-### 8. Zodiac · 9. Houses · 10. Aspects
+### 8. Zodiac · 9. Houses · 10. Aspects — Houses [x] done ([docs](ocaml/docs/houses.md))
 Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
 (Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.
 
@@ -148,6 +148,9 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | Estrin polynomial evaluation (ILP) | Estrin 1960 | todo | all | candidate |
 
 ## Parked (do not work on these during a rung)
+
+- Non-rigid Earth nutation (fluid core / free core nutation transfer function): ≤ 0.19″ in Δψ,
+  true-equinox outputs only.
 
 - Solar spin, Lense–Thirring and other effects below the model error that O measures.
   Add them only when the exam shows they are needed.

@@ -22,7 +22,9 @@ barycentric ICRF axes. Inputs: DE440 μ and one barycentric state per body at JD
    `a = −(3μ⊕J₂R²/(2r⁵)) ((1 − 5(k·r)²/r²) r + 2(k·r) k)` with `k` the unit spin axis; Earth feels
    the reaction. The torque of that reaction turns the axis: `k̇ = 3 μ J₂ (k·r)(r × k)/(c ω r⁵)`
    (`quad_torque`), with `c = C/(M R²)` and `ω` the spin rate, so precession and nutation are
-   outputs of the model, not inputs. `k̇ ⊥ k` keeps `|k| = 1` (`axis_rate_orthogonal`).
+   outputs of the model, not inputs. `k̇ ⊥ k` keeps `|k| = 1` (`axis_rate_orthogonal`). In the
+   oracle `J₂/(C/MR²)` is the measured dynamical ellipticity H, and the axis also has the
+   geodetic precession `Ω × k` (`geodetic_orthogonal`).
 
 5. **Full 1PN (Einstein–Infeld–Hoffmann, Park et al. 2021 eq. 27)** from every major source j on
    every body i, replacing item 2 (which is its single stationary-source limit, `eih_schwarzschild`):
@@ -156,6 +158,10 @@ theorem quad_torque (K w q : ℝ) (k r : Fin 3 → ℝ) :
     cross_self, smul_zero, zero_add, smul_smul]
   congr 1
   ring
+
+/-- Geodetic (de Sitter) precession of the spin axis, `k̇ = Ω × k` with
+`Ω = 3/2 μ☉ (r × v)/(c² r³)` for Earth's heliocentric `r`, `v`: also perpendicular to `k`. -/
+theorem geodetic_orthogonal (Ω k : Fin 3 → ℝ) : k ⬝ᵥ crossProduct Ω k = 0 := dot_cross_self Ω k
 
 /-- The axis rate is perpendicular to the axis, so the axis stays a unit vector. -/
 theorem axis_rate_orthogonal (s : ℝ) (k r : Fin 3 → ℝ) : k ⬝ᵥ (s • crossProduct r k) = 0 := by

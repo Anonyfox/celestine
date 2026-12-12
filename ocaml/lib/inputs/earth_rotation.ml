@@ -87,3 +87,13 @@ let de440_moon_c22 = 2.2380850528171017e-05
 (* Source: DE440 header (as above): lunar degree-2 Love number K2M and its time lag TAUM (days). *)
 let de440_moon_k2 = 0.02419
 let de440_moon_tide_lag = 0.14519388258636395
+
+(* Source: IERS Conventions 2010, Table 1.1: dynamical flattening of the Earth H = (C − A)/C,
+   from VLBI precession (MHB2000). Used in the torque turning the spin axis. *)
+let earth_dynamical_ellipticity = 3.273795e-3
+
+(* Source: IERS Conventions 2010, eq. 5.21 / Table 5.? frame bias of the J2000 mean pole and mean
+   equinox relative to the ICRF: ξ0, η0 (pole offsets) and dα0 (equinox offset), arcsec. *)
+let frame_bias_xi0 = -0.0166170
+let frame_bias_eta0 = -0.0068192
+let frame_bias_dalpha0 = -0.01460

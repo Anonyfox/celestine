@@ -17,3 +17,12 @@
     ../gen/delta_t_gen.exe
     ../gen/inputs/usno_delta_t.tsv
     ../gen/inputs/smh2016_table_s15.txt))))
+
+; Module 4: precession, obliquity, nutation and sidereal time derived from the oracle (≈2 min).
+(rule
+ (targets frames_data.ml)
+ (deps ../gen/inputs/epoch_states.tsv)
+ (action
+  (with-stdout-to
+   %{targets}
+   (run ../gen/frames_gen.exe ../gen/inputs/epoch_states.tsv 1000))))

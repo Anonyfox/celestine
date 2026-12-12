@@ -40,3 +40,19 @@ export declare function deltaTAt(jdUT: number): number;
 export declare function toTT(jdUT: number): number;
 /** TT Julian Date → UT1 Julian Date (proven two-step inverse of {@link toTT}). */
 export declare function toUT(jdTT: number): number;
+/** Greenwich mean sidereal time (degrees) at a UT1 Julian Date (IAU 2006-consistent, derived). */
+export declare function greenwichMeanSiderealTime(jd: number): number;
+/** GMST (degrees) at 0h UT of the civil day containing `jd`. */
+export declare function greenwichMeanSiderealTimeAt0h(jd: number): number;
+/** Sidereal rotation rate, degrees per UT1 hour. */
+export declare function gmstRatePerHour(): number;
+/** Local sidereal time (degrees) from a Greenwich sidereal time and an east longitude (degrees). */
+export declare function localSiderealTime(gmst: number, longitude: number): number;
+/** Earth Rotation Angle (degrees) at a UT1 Julian Date. */
+export declare function earthRotationAngle(jd: number): number;
+/** Greenwich apparent sidereal time (degrees) at a UT1 Julian Date. */
+export declare function greenwichApparentSiderealTime(jd: number): number;
+/** Nutation in longitude and obliquity (degrees) at a TT Julian Date. */
+export declare function nutation(jd: number): { longitude: number; obliquity: number };
+/** True obliquity of the ecliptic (degrees) at a TT Julian Date. */
+export declare function trueObliquity(jd: number): number;
