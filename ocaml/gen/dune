@@ -1,0 +1,11 @@
+; Build-time generators: derive shipped constants deterministically from ocaml/gen/inputs and
+; ocaml/lib/inputs. Never reads test fixtures. Outputs land in _build only.
+(library
+ (name celestine_gen)
+ (modules decimate)
+ (libraries celestine.inputs))
+
+(executable
+ (name delta_t_gen)
+ (modules delta_t_gen)
+ (libraries celestine_gen))

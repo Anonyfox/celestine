@@ -1,4 +1,4 @@
-; Thin JS bindings. Each <name>_js.ml is one public subpath entry.
+; Melange output of the engine; hand-written entry bindings live in ocaml/js/src (entries.mjs).
 (melange.emit
  (target generated)
  (libraries celestine)

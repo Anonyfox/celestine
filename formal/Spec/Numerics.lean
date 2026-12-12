@@ -135,4 +135,34 @@ theorem sinCos_add (a b : ℝ) :
     sin (a + b) = sin a * cos b + cos a * sin b ∧ cos (a + b) = cos a * cos b - sin a * sin b :=
   ⟨sin_add a b, cos_add a b⟩
 
+/-- Division by a constant as multiplication by its reciprocal rounded up: for an integer `n` and
+`d > 0`, any `x` with `|x − n/d| < 1/d` that does not fall below `n/d` when `d ∣ n` has the exact
+floor. In binary64, `x = fl(n · R)` with `R = succ(fl(1/d)) ≥ 1/d` meets both conditions for
+`0 ≤ n < 2^51` (the product overshoots `n/d` by at most `n/d · 2^-51 < 1/d`, and rounding is
+monotone, so an exact integer quotient is never undershot). -/
+theorem floor_div_of_near (n d : ℤ) (hd : 0 < d) (x : ℝ)
+    (hnear : |x - (n : ℝ) / d| < 1 / d) (hexact : n % d = 0 → (n : ℝ) / d ≤ x) :
+    ⌊x⌋ = n / d := by
+  have hdR : (0 : ℝ) < d := by exact_mod_cast hd
+  set q := n / d
+  set r := n % d
+  have hn : (n : ℝ) = d * q + r := by exact_mod_cast (Int.mul_ediv_add_emod n d).symm
+  have hr0 : 0 ≤ r := Int.emod_nonneg n hd.ne'
+  have hrd : r < d := Int.emod_lt_of_pos n hd
+  have hq : (n : ℝ) / d = q + r / d := by rw [hn]; field_simp
+  obtain ⟨hl, hu⟩ := abs_lt.mp hnear
+  rw [Int.floor_eq_iff]
+  have hrd' : (r : ℝ) + 1 ≤ d := by exact_mod_cast hrd
+  have upper : x < q + 1 := by
+    have : (r : ℝ) / d + 1 / d ≤ 1 := by rw [← add_div, div_le_one hdR]; linarith
+    linarith
+  refine ⟨?_, upper⟩
+  by_cases h0 : r = 0
+  · have := hexact h0
+    rw [hq, h0] at this
+    simpa using this
+  · have h1 : (1 : ℝ) ≤ r := by exact_mod_cast (show 1 ≤ r by omega)
+    have : (1 : ℝ) / d ≤ r / d := div_le_div_of_nonneg_right h1 hdR.le
+    linarith
+
 end Spec.Numerics

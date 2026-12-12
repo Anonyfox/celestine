@@ -102,6 +102,11 @@ behind it is not.
   analysis, Markley's Kepler solver, Laplace-coefficient recurrences, Brown/Hill lunar theory,
   Kinoshita nutation) and record each one in the module doc with its source and the Lean theorem
   that admits it.
+- Packaging stays simple: one public subpath per domain module (`celestine/time`, …), each one
+  self-contained bundle (ESM + CJS + `.d.ts`). No extra subpaths, internal sub-imports, chunk
+  graphs or other packaging tricks to make size numbers look better (Fox, 2026-12-12: "DO NOT
+  cheat or complicate again by this sub sub import stuffs"). Size is reported against main;
+  modest growth is accepted. Shrink it through the math and data, not through the packaging.
 - Breaking API changes are welcome when they make the library clearer or safer. The production
   consumer contract below is preserved by a thin compatibility layer at cutover.
 

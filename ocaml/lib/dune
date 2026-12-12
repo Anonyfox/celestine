@@ -1,6 +1,16 @@
-; The engine. One module per formal/Spec/<Module>.lean. No test data, no fitted tables.
+; The engine. One module per formal/Spec/<Module>.lean. Numbers come from celestine.inputs or
+; from generator rules below; never from test data.
 (library
  (name celestine)
  (public_name celestine)
+ (libraries celestine.inputs)
  (ocamlopt_flags (:standard -O3 -inline 200))
  (modes :standard melange))
+
+(rule
+ (targets delta_t_record.ml)
+ (deps ../gen/inputs/usno_delta_t.tsv)
+ (action
+  (with-stdout-to
+   %{targets}
+   (run ../gen/delta_t_gen.exe %{deps}))))

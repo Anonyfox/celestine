@@ -1,0 +1,5 @@
+; Irreducible inputs only: physical constants, epoch states, assumptions, each with its source.
+(library
+ (name celestine_inputs)
+ (public_name celestine.inputs)
+ (modes :standard melange))

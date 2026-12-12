@@ -25,21 +25,35 @@ function rng(seed) {
 }
 
 let sink = 0;
-function consume(r) {
-  if (typeof r === 'number') sink += r;
-  else if (r && typeof r === 'object') sink += 1;
-}
 
-/** ns per call over one pass of all inputs, repeated until >= 20 ms. */
-function time(fn, inputs) {
-  let reps = 1;
-  for (;;) {
-    const t0 = process.hrtime.bigint();
-    for (let k = 0; k < reps; k++) for (let i = 0; i < inputs.length; i++) consume(fn(inputs[i]));
-    const ns = Number(process.hrtime.bigint() - t0);
-    if (ns >= 20e6) return ns / (reps * inputs.length);
-    reps *= 2;
-  }
+/**
+ * A timing loop of its own for each participant, so every call site stays monomorphic as in a
+ * real consumer (a shared loop would measure megamorphic dispatch instead of the function).
+ * Returns ns per call over one pass of all inputs, repeated until >= 20 ms.
+ */
+function timer() {
+  const loop = new Function(
+    'fn',
+    'inputs',
+    'reps',
+    `let acc = 0;
+     for (let k = 0; k < reps; k++)
+       for (let i = 0; i < inputs.length; i++) {
+         const r = fn(inputs[i]);
+         acc += typeof r === 'number' ? r : r === undefined ? 0 : 1;
+       }
+     return acc;`,
+  );
+  return (fn, inputs) => {
+    let reps = 1;
+    for (;;) {
+      const t0 = process.hrtime.bigint();
+      sink += loop(fn, inputs, reps);
+      const ns = Number(process.hrtime.bigint() - t0);
+      if (ns >= 20e6) return ns / (reps * inputs.length);
+      reps *= 2;
+    }
+  };
 }
 
 const median = (xs) => {
@@ -70,8 +84,11 @@ for (const w of selected) {
   const inputs = w.inputs(rng(0x5eed));
   const a = w.main(main);
   const b = w.rewrite(dist);
+  const timeA = timer();
+  const timeB = timer();
+  const time = (fn, xs) => (fn === a ? timeA : timeB)(fn, xs);
   time(a, inputs);
-  time(b, inputs); // warm-up of the JIT only; inputs differ per call so no result reuse helps
+  time(b, inputs); // JIT warm-up only; inputs differ per call so no result reuse helps
   const ta = [];
   const tb = [];
   const ratios = [];

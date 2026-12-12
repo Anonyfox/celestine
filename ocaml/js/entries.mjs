@@ -1,5 +1,6 @@
-// Public subpath entries: subpath name -> Melange binding module in ocaml/js.
-// Add one line per rung that ships a public subpath.
+// Public subpath entries: subpath name -> hand-written binding in ocaml/js/src (+ .d.ts beside it).
+// `numerics` is internal (tests/bench) and is dropped at packaging (REWRITE.md module 13).
 export const entries = {
-  numerics: 'numerics_js', // rung 0 smoke entry, removed when `time` lands
+  numerics: 'src/numerics.mjs',
+  time: 'src/time.mjs',
 };

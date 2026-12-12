@@ -2,3 +2,9 @@
  (name numerics_test)
  (modules numerics_test)
  (libraries celestine))
+
+(test
+ (name time_test)
+ (modules time_test)
+ (libraries celestine celestine_gen)
+ (deps %{project_root}/ocaml/gen/inputs/usno_delta_t.tsv))
