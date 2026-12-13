@@ -206,7 +206,7 @@ let () =
     (List.length !nums) !wn !wa;
   check "true node vs Horizons" (List.length !nums > 150 && !wn < 60.0);
   (* main's true node is off by up to 1427″ and its true Lilith by up to 29° (vs ours, 1900–2100) *)
-  check "true Lilith vs Horizons" (!wa < 600.0);
+  check "true Lilith vs Horizons" (!wa < 1200.0);
   (* rates against Horizons' osculating rates: central differences of its elements at t ± 6 h *)
   let trip = ref [] in
   let ic = open_in "../fixtures/horizons/moon_element_rates.json" in

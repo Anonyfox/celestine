@@ -111,17 +111,18 @@ longitude and 0.97″ in latitude (main: 8″ and 1.4″).
     Delaunay combinations, and it is fitted like the bodies.
   - **Runtime.** The longitude is φ̄ + arg S exactly, which covers the apogee's ±30° swings near
     low eccentricity. The rate is φ̄̇ + (S_x Ṡ_y − S_y Ṡ_x)/|S|².
-  - **Size.** 28 and 31 terms.
+  - **Size.** 28 and 23 terms.
   - **Accuracy against JPL Horizons' osculating elements** (fixtures `moon_elements.json` and
     `moon_element_rates.json`):
-    - true node within 56″, true Lilith within 526″;
-    - rates within 3.7e-3 and 6.2e-2 °/day.
+    - true node within 56″, true Lilith within 1115″ (18.6′);
+    - rates within 3.7e-3 and 9.0e-2 °/day.
 
     Main's true node is off by up to 1427″ (speed 0.17 °/day) and its true Lilith by up to 29°
     (speed 6 °/day).
-- **Speed.** Mean and true points beat main: true node about 0.75×, true Lilith about 0.8–0.95×
-  per call (the term loop and a four-argument table are the whole cost). That sets the
-  truncation. The more accurate settings measured were 69 and 74 terms, giving 12.8″ and 50.5″
+- **Speed.** Mean and true points beat main: true node about 0.8×, true Lilith about 0.85× per
+  call. The term loop and a four-argument table are the whole cost, and that sets the truncation.
+  Lilith needs about 23 terms for a margin that survives a noisy bench; at 31 terms (526″) it sat
+  at 0.93–1.04×. The more accurate settings measured were 69 and 74 terms, giving 12.8″ and 50.5″
   against Horizons at 1.7–2× main's time.
 - **Physics check.** The exact rate identities ḣ = r × a and ė = (a × h + v × ḣ)/μ, with the Sun's
   tidal acceleration, are kept as an independent state-based computation in the exam. Their rates
@@ -181,3 +182,20 @@ flags agree away from stations.
 - **Size.** Pluto (424 terms) and Chiron (341) are the largest records. A better base orbit for
   both is the lever. Dropping small time modulations saved 0.2 KB gzipped but cost up to 0.19″
   (Neptune), so it was not kept.
+
+## API (`celestine/ephemeris`)
+
+All inputs are Julian Dates TT (the observation functions take UT1), angles in degrees and
+distances in AU.
+
+- **Positions.** `getXPosition`, `getPosition`, `getAllPositions`, `getAllPositionsObject`,
+  `isRetrograde`, `Planet`, `DEFAULT_BODIES`.
+- **Lunar points.** `getMeanNode`, `getTrueNode`, `getMeanLilith`, `getTrueLilith`.
+- **Orbits.** `getHeliocentricPosition` (frame `'date'` or `'j2000'`), `getOrbitalElements`,
+  `getLunarArguments`, `keplerAnomalies` (the certified solver of `Spec.Orbit`),
+  `getSupportedRange`.
+- **Observation** ([observe.md](observe.md)). `observe`, `getPhase`, `getMoonPhase`,
+  `getAngularSeparation`, `getDiskRadius`, `horizonAltitude`.
+
+Main's per-body helpers with mixed units and its constant objects are replaced by these; the
+list and reasons are in REWRITE.md (behaviour changes).

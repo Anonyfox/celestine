@@ -672,7 +672,7 @@ let () =
     let (are, aim) = rotated (fun j -> ex.(j)) (fun j -> ey.(j)) varpi in
     let zero = [| 0; 0; 0; 0; 0 |] in
     let (nx, ny, nq, nal, nev) = series "true node" zero nre nim (0.0898 *. 9.0 *. arcsec) in
-    let (ax, ay, aq, aal, aev) = series "true apogee" zero are aim (0.0549 *. 120.0 *. arcsec) in
+    let (ax, ay, aq, aal, aev) = series "true apogee" zero are aim (0.0549 *. 170.0 *. arcsec) in
     let wn = ref 0.0 and wa = ref 0.0 and jn = ref 0 and ja = ref 0 and wn2 = ref 0.0 and wa2 = ref 0.0 in
     for j = 0 to ns - 1 do
       let node = omega.(j) +. Float.atan2 (nev ny j) (nev nx j) and node0 = Float.atan2 kx.(j) (-.ky.(j)) in

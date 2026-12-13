@@ -371,3 +371,56 @@ let body_names = [| "Sun"; "Moon"; "Mercury"; "Venus"; "Mars"; "Jupiter"; "Satur
                     "Chiron"; "Ceres"; "Pallas"; "Juno"; "Vesta" |]
 let position_at (i : int) jd speed nutation = position ~speed ~nutation (Array.unsafe_get bodies i) jd
 let positions_at (is : int array) jd speed nutation = positions ~speed ~nutation (Array.map (fun i -> Array.unsafe_get bodies i) is) jd
+
+
+(* ---- orbital helpers ---- *)
+
+(** Physical body for heliocentric helpers: index into [bodies], or −1 for Earth (whose series is
+    the Sun's entry). *)
+let helio_body i = if i < 0 then Sun else Array.unsafe_get bodies i
+
+(** Mean elements of a body's base orbit at T ([Spec.Orbit]), mean ecliptic and equinox of J2000:
+    [| a (AU); e; i °; Ω °; ϖ °; λ °; n °/day |], angles in [0, 360). *)
+let mean_elements (b : body) t =
+  let d = data b in
+  let v i = let c = d.el.(i) in let s = ref 0.0 in for j = Array.length c - 1 downto 0 do s := (!s *. t) +. c.(j) done; !s in
+  let a = v 0 and h = v 1 and k = v 2 and p = v 3 and q = v 4 and l = v 5 in
+  [| a; Float.sqrt ((h *. h) +. (k *. k)); 2.0 *. Float.atan (Float.sqrt ((p *. p) +. (q *. q))) *. rad_to_deg;
+     Numerics.norm_deg (Float.atan2 p q *. rad_to_deg); Numerics.norm_deg (Float.atan2 h k *. rad_to_deg);
+     Numerics.norm_deg (l *. rad_to_deg); Float.sqrt (d.mu /. (a *. a *. a)) *. rad_to_deg |]
+
+(** Heliocentric geometric position [| longitude °; latitude °; distance AU |] of a physical body at
+    T, in the mean ecliptic and equinox of date ([date]) or of J2000. *)
+let heliocentric ~date (b : body) t =
+  let s = Array.make 6 0.0 in
+  Ephemeris_eval.state (data b) t s;
+  let x, y, z =
+    if date then
+      let (m, _) = date_frame t in
+      ((m.(0) *. s.(0)) +. (m.(1) *. s.(1)) +. (m.(2) *. s.(2)), (m.(3) *. s.(0)) +. (m.(4) *. s.(1)) +. (m.(5) *. s.(2)),
+       (m.(6) *. s.(0)) +. (m.(7) *. s.(1)) +. (m.(8) *. s.(2)))
+    else (s.(0), s.(1), s.(2)) in
+  [| Numerics.norm_deg (Float.atan2 y x *. rad_to_deg); Float.atan2 z (Float.sqrt ((x *. x) +. (y *. y))) *. rad_to_deg;
+     Float.sqrt ((x *. x) +. (y *. y) +. (z *. z)) |]
+
+(** Kepler's equation E − e sin E = M by the certified solver of [Spec.Orbit] (its equinoctial form
+    with h = 0, k = e), with the true anomaly ν = 2 atan2(√(1+e) sin(E/2), √(1−e) cos(E/2)) and the
+    radius ratio r/a = 1 − e cos E: [| E °; ν °; r/a |]. *)
+let kepler_anomalies m_deg e =
+  let ea = Celestine_core.Orbit.eccentric_longitude (m_deg /. rad_to_deg) 0.0 e 8 in
+  let h = ea /. 2.0 in
+  [| ea *. rad_to_deg;
+     2.0 *. Float.atan2 (Float.sqrt (1.0 +. e) *. Float.sin h) (Float.sqrt (1.0 -. e) *. Float.cos h) *. rad_to_deg;
+     1.0 -. (e *. Float.cos ea) |]
+
+(** The Moon's mean arguments of module 4 (degrees in [0, 360), mean ecliptic and equinox of date):
+    [| L = F + Ω; D; l′; l; F; Ω; ϖ = F + Ω − l |]. *)
+let lunar_arguments t =
+  let v c = let s = ref 0.0 in for j = Array.length c - 1 downto 0 do s := (!s *. t) +. Array.unsafe_get c j done; !s /. 3600.0 in
+  let f = v Frames_data.arg_f and o = v Frames_data.arg_om and l = v Frames_data.arg_l in
+  Array.map Numerics.norm_deg [| f +. o; v Frames_data.arg_d; v Frames_data.arg_lp; l; f; o; f +. o -. l |]
+
+let mean_elements_at (i : int) jd = mean_elements (helio_body i) (centuries jd)
+let heliocentric_at (i : int) date jd = heliocentric ~date (helio_body i) (centuries jd)
+let lunar_arguments_at jd = lunar_arguments (centuries jd)
+let domain_at (i : int) = let lo, hi = domain (helio_body i) in [| j2000 +. lo; j2000 +. hi |]

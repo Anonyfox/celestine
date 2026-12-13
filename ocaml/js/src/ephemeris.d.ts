@@ -100,20 +100,10 @@ export interface LilithPosition {
 export declare function getMeanNode(jd: number): LunarNodePosition;
 /** True node: the ascending node of the Moon's osculating geocentric orbit, exact rate. */
 export declare function getTrueNode(jd: number): LunarNodePosition;
-/** As in main: the true node. */
-export declare function getNorthNode(jd: number): LunarNodePosition;
-export declare function getMeanNodeLongitude(jd: number): number;
-export declare function getTrueNodeLongitude(jd: number): number;
-/** As in main: the true south node. */
-export declare function getSouthNodeLongitude(jd: number): number;
 /** Mean Lilith: mean apogee ϖ + 180°, ϖ = F + Ω − l from module 4's Delaunay polynomials. */
 export declare function getMeanLilith(jd: number): LilithPosition;
 /** True Lilith: the apogee of the Moon's osculating geocentric orbit, exact rate. */
 export declare function getTrueLilith(jd: number): LilithPosition;
-/** As in main: mean Lilith. */
-export declare function getLilith(jd: number): LilithPosition;
-export declare function getMeanLilithLongitude(jd: number): number;
-export declare function getTrueLilithLongitude(jd: number): number;
 
 /** An observer: geodetic latitude and east longitude in degrees, height above the WGS84 ellipsoid in metres. */
 export interface Observer {
@@ -152,3 +142,58 @@ export declare function getDiskRadius(body: Planet, jdUT: number, observer?: Obs
 /** Geometric centre altitude (degrees) marking a horizon event at a topocentric distance (AU):
  * rise/set of the upper limb with 34′ refraction, the Sun's centre at −6°, −12°, −18°, or a given altitude. */
 export declare function horizonAltitude(body: Planet, horizon: Horizon, distance: number): number;
+
+/** A heliocentric body: the planets, Earth, Pluto and the small bodies. */
+export type HeliocentricBody = Exclude<Planet, 'Sun' | 'Moon' | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'> | 'Earth';
+export interface HeliocentricPosition {
+  /** Ecliptic longitude in degrees [0, 360). */
+  longitude: number;
+  /** Ecliptic latitude in degrees. */
+  latitude: number;
+  /** Distance from the Sun in AU. */
+  distance: number;
+}
+/** Heliocentric geometric position in the mean ecliptic and equinox of date (default) or of J2000. */
+export declare function getHeliocentricPosition(
+  body: HeliocentricBody,
+  jd: number,
+  options?: { frame?: 'date' | 'j2000' },
+): HeliocentricPosition;
+/** Mean orbital elements in this model (mean ecliptic and equinox of J2000). */
+export interface OrbitalElements {
+  semiMajorAxis: number;
+  eccentricity: number;
+  inclination: number;
+  ascendingNode: number;
+  longitudeOfPerihelion: number;
+  argumentOfPerihelion: number;
+  meanLongitude: number;
+  meanAnomaly: number;
+  /** Degrees per day. */
+  meanDailyMotion: number;
+  /** Days. */
+  period: number;
+  /** Days between oppositions or conjunctions seen from Earth (Infinity for Earth). */
+  synodicPeriod: number;
+  perihelionDistance: number;
+  aphelionDistance: number;
+}
+export declare function getOrbitalElements(body: HeliocentricBody, jd: number): OrbitalElements;
+/** The Moon's mean arguments (degrees, mean ecliptic and equinox of date). */
+export interface LunarArguments {
+  meanLongitude: number;
+  elongation: number;
+  sunMeanAnomaly: number;
+  moonMeanAnomaly: number;
+  argumentOfLatitude: number;
+  ascendingNode: number;
+  perigee: number;
+}
+export declare function getLunarArguments(jd: number): LunarArguments;
+/** Kepler's equation: eccentric and true anomaly (degrees) and radius / semi-major axis. */
+export declare function keplerAnomalies(
+  meanAnomaly: number,
+  eccentricity: number,
+): { eccentricAnomaly: number; trueAnomaly: number; radiusRatio: number };
+/** The modelled Julian Date span (TT) of a body; positions outside it are NaN. */
+export declare function getSupportedRange(body: Planet | 'Earth'): { start: number; end: number };

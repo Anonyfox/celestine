@@ -89,9 +89,8 @@ test('lunar points: shapes, mean points as main, true points within main\'s own 
     // which is within 37″ and 280″ of JPL Horizons' osculating elements (OCaml exam)
     assert.ok(Math.abs(w(tn.northNode - main.getTrueNode(jd).northNode)) < 0.5, `true node ${jd}`);
     assert.ok(Math.abs(w(tl.longitude - main.getTrueLilith(jd).longitude)) < 35, `true Lilith ${jd}`);
-    assert.equal(e.getTrueNodeLongitude(jd), tn.northNode);
-    assert.equal(e.getNorthNode(jd).northNode, tn.northNode);
-    assert.equal(e.getLilith(jd).longitude, ml.longitude);
+    assert.equal(e.getPosition('TrueNorthNode', jd).longitude, tn.northNode);
+    assert.equal(e.getPosition('Lilith', jd).longitude, ml.longitude);
     assert.equal(e.getPosition('TrueLilith', jd).longitude, tl.longitude);
     assert.equal(e.getPosition('NorthNode', jd).latitude, 0);
   }
@@ -121,4 +120,56 @@ test('observation: places, phases, separations, disks and horizons behave (accur
   assert.throws(() => e.getPhase('Sun', 2451545), RangeError);
   assert.throws(() => e.observe('Moon', 2451545, { latitude: 'x', longitude: 0 }), TypeError);
   assert.throws(() => e.horizonAltitude('Sun', 'dusk', 1), RangeError);
+});
+
+test('orbits and arguments: agree with main where it overlaps, one consistent API', needMain, () => {
+  const r = rng(17);
+  const R = 180 / Math.PI;
+  const w = (x) => x - 360 * Math.round(x / 360);
+  const vsop = { Mercury: 'mercury', Venus: 'venus', Mars: 'mars', Jupiter: 'jupiter', Saturn: 'saturn', Uranus: 'uranus', Neptune: 'neptune' };
+  for (let k = 0; k < 200; k++) {
+    const jd = 2378497 + r() * 146097;
+    const tau = (jd - 2451545) / 365250;
+    for (const [b, n] of Object.entries(vsop)) {
+      const h = e.getHeliocentricPosition(b, jd);
+      // main: raw VSOP87D sums in radians (ecliptic of date), our longitudes in [0, 360). Tolerances:
+      // main's truncated VSOP87D (its budgets reach 4.9″ for Neptune) plus the IAU 1976 vs derived
+      // precession of its frame (≈ 0.3″/century); ours are examined against Horizons in OCaml
+      assert.ok(Math.abs(w(h.longitude - main[`${n}HeliocentricLongitude`](tau) * R)) * 3600 < 5.5, `${b} longitude ${jd}`);
+      assert.ok(Math.abs(h.latitude - main[`${n}HeliocentricLatitude`](tau) * R) * 3600 < 3, `${b} latitude ${jd}`);
+      // main's truncated VSOP87D distances are off by up to 1.5e-5 (ours: 9e-7 vs Horizons)
+      assert.ok(Math.abs(h.distance / main[`${n}HeliocentricDistance`](tau) - 1) < 3e-5, `${b} distance ${jd}`);
+    }
+    const la = e.getLunarArguments(jd);
+    const T = (jd - 2451545) / 36525;
+    assert.ok(Math.abs(w(la.elongation - main.moonMeanElongation(T))) * 3600 < 60);
+    assert.ok(Math.abs(w(la.ascendingNode - main.moonMeanAscendingNode(T))) * 3600 < 60);
+    const ka = e.keplerAnomalies(r() * 360, r() * 0.95);
+  }
+  for (const b of ['Mercury', 'Venus', 'Mars', 'Jupiter']) {
+    const ours = e.getOrbitalElements(b, 2451545), m = main[`${b.toUpperCase()}_ORBITAL_ELEMENTS`];
+    assert.ok(Math.abs(ours.semiMajorAxis / m.semiMajorAxis - 1) < 1e-3 && Math.abs(ours.eccentricity - m.eccentricity) < 2e-3);
+    assert.ok(Math.abs(w(ours.longitudeOfPerihelion - m.perihelion)) < 0.5 && Math.abs(ours.period / m.orbitalPeriod - 1) < 1e-3);
+  }
+});
+
+test('orbits and arguments: identities and validation', () => {
+  const r = rng(19);
+  const D = Math.PI / 180;
+  for (let k = 0; k < 500; k++) {
+    const M = r() * 720 - 360, ecc = r() * 0.97;
+    const { eccentricAnomaly: E, trueAnomaly: v, radiusRatio: q } = e.keplerAnomalies(M, ecc);
+    assert.ok(Math.abs(E - (ecc * Math.sin(E * D)) / D - M) < 1e-9, `Kepler ${M} ${ecc}`);
+    assert.ok(Math.abs(q - (1 - ecc * Math.cos(E * D))) < 1e-15);
+    assert.ok(Math.abs(Math.cos(v * D) - (Math.cos(E * D) - ecc) / (1 - ecc * Math.cos(E * D))) < 1e-12);
+  }
+  const el = e.getOrbitalElements('Earth', 2451545);
+  assert.ok(Math.abs(el.period - 365.256) < 0.01 && el.synodicPeriod === Infinity);
+  assert.ok(Math.abs(e.getHeliocentricPosition('Earth', 2451545).distance - 0.9833) < 1e-3);
+  assert.throws(() => e.getHeliocentricPosition('Sun', 2451545), RangeError);
+  assert.throws(() => e.getOrbitalElements('Moon', 2451545), RangeError);
+  assert.throws(() => e.getHeliocentricPosition('Mars', 2451545, { frame: 'icrs' }), RangeError);
+  assert.throws(() => e.keplerAnomalies(10, 1), RangeError);
+  const rg = e.getSupportedRange('Mars');
+  assert.ok(Number.isNaN(e.getMarsPosition(rg.start - 1).longitude) && Number.isFinite(e.getMarsPosition(rg.start + 1).longitude));
 });

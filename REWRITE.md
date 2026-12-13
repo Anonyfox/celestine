@@ -171,6 +171,26 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
   aberration are always applied (as in main, whose `includeAberration`/`includeLightTime`
   options are ignored); those two options are dropped.
 
+- Ephemeris API (DX: one convention, Julian Dates TT, degrees, AU, one function per concept;
+  Fox 2026-12-13: breaking changes are approved where they make the library better):
+  - `getHeliocentricPosition(body, jd, { frame })` replaces the 42 `xHeliocentric{Longitude,
+    Latitude,Distance}` functions (main mixed τ in millennia and Julian Dates, radians and degrees,
+    unnormalised VSOP sums); `'Earth'` is accepted.
+  - `getOrbitalElements(body, jd)` (one shape, this model's mean elements) replaces the 15
+    `X_ORBITAL_ELEMENTS` constant objects with differing keys.
+  - `getLunarArguments(jd)` replaces the 11 Moon helpers and the 8 Sun helpers in T with raw
+    angles; the Sun's quantities come from `getSunPosition` and `getOrbitalElements('Earth')`.
+  - `keplerAnomalies(meanAnomaly, eccentricity)` replaces `solveKepler`, `eccentricToTrue`,
+    `meanToTrue`, `radiusVector` (whose argument orders differed).
+  - `getSupportedRange(body)` replaces `MIN/MAX_JULIAN_DATE` (main's test span, not a model
+    span); unit constants (`DEG_TO_RAD`, …) leave the ephemeris.
+  - Lunar points: `getMeanNode`, `getTrueNode`, `getMeanLilith`, `getTrueLilith` only. Main's
+    `getNorthNode` returned the true node while `Planet.NorthNode` is the mean node; it and the
+    `*Longitude` getters (a field of the result) are dropped, as are the `*_CHARACTERISTICS`
+    constants.
+  - `getSign` / `getDegreeInSign` live in `celestine/zodiac`; the lots move to the chart
+    (module 12), where the ascendant is.
+
 ## Parked (do not work on these during a rung)
 
 - Non-rigid Earth nutation (fluid core / free core nutation transfer function): ≤ 0.19″ in Δψ,
