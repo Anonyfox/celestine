@@ -1,0 +1,6 @@
+; Module 5 exam: apparent positions vs JPL Horizons (main's fixtures, copied verbatim) and the
+; light-time step vs exact evaluation.
+(test
+ (name ephemeris_test)
+ (libraries celestine)
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json)))

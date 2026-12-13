@@ -85,12 +85,11 @@ atan2, Estrin), not before.
   velocity; light time. Sidereal time = ERA + accumulated precession.
 - Exam: ERFA precession, nutation and sidereal values. The IAU series are *checks*, not inputs.
 
-### 5. Sun, planets, Pluto, small bodies (D + F)
-- D: a random-access form of module 3's solution. Candidates to evaluate *against the oracle*:
-  secular (Laplace–Lagrange) plus periodic perturbation series in the mean longitudes, with
-  Laplace coefficients from recurrences, or a frequency decomposition of the oracle solution in
-  the fundamental frequencies. The cut is driven by the error budget against O, never against
-  Horizons.
+### 5. Sun, planets, Pluto, small bodies (D + F) — [x] done ([docs](ocaml/docs/ephemeris.md))
+- D: mean Kepler orbit + orbit-frame series (ρ, ℓ, β) whose arguments come from first-order
+  perturbation theory and residual lines, amplitudes by least squares against the oracle. Every
+  body beats main against Horizons; faster on every workload; 1.6× main's size (open: Pluto and
+  Chiron base orbits).
 - F: one sin/cos per fundamental argument; analytic velocity; retrograde flag from the sign of
   x·ẏ − y·ẋ (main uses three evaluations and a finite difference, `precision.ts:348`).
 - Beat: `getMercuryPosition`, `getPlutoPosition`, `ephemeris.getAllPositions` (ten bodies), precise
@@ -158,6 +157,14 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 - Houses: no cardinal snapping and fully converged Placidus. Main differs by up to 8.8e-4°.
 - Sidereal time: IAU 2006-consistent GMST derived from the model (main: IAU 1982 formula; about
   0.1″ apart at present).
+- Ephemeris frame of date: the precession derived from the model (≈ IAU 2006). Main's VSOP87D
+  and its Horizons fixtures use IAU 1976 precession and the IAU 1980 obliquity, whose
+  general-precession rate is ≈ 0.30″/century faster: ecliptic longitudes differ by ≈ 0.3″ × |T|
+  (0.6″ in 1800, 3″ in 1000 CE). The exam undoes the fixtures' documented IAU 1976 rotation.
+- Ephemeris span: NaN outside 1000–3000 CE (Sun, planets, Pluto, Moon) and 1600–2500 CE (Chiron,
+  Ceres, Pallas, Juno, Vesta; ≈ 1–5′, Chiron ≈ 20′, where main's Kepler orbits are degrees off). Main evaluates its truncated theories at any date. Light time and
+  aberration are always applied (as in main, whose `includeAberration`/`includeLightTime`
+  options are ignored); those two options are dropped.
 
 ## Parked (do not work on these during a rung)
 

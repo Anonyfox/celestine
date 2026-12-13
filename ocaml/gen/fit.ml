@@ -35,7 +35,7 @@ let cholesky_solve n (a : float array) (b : float array) =
 
 (** Least squares: [basis t out] fills [out] (length m) with basis values at sample [t];
     returns coefficients minimising Σ (y − Σ cⱼ φⱼ)². *)
-let least_squares m (basis : float -> float array -> unit) (ts : float array) (ys : float array) =
+let least_squares ?(ridge = 0.0) m (basis : float -> float array -> unit) (ts : float array) (ys : float array) =
   let a = Array.make (m * m) 0.0 and b = Array.make m 0.0 in
   let phi = Array.make m 0.0 in
   Array.iteri
@@ -55,6 +55,11 @@ let least_squares m (basis : float -> float array -> unit) (ts : float array) (y
       a.((i * m) + j) <- a.((j * m) + i)
     done
   done;
+  if ridge > 0.0 then begin
+    let tr = ref 0.0 in
+    for i = 0 to m - 1 do tr := !tr +. a.((i * m) + i) done;
+    for i = 0 to m - 1 do a.((i * m) + i) <- a.((i * m) + i) +. (ridge *. !tr /. float_of_int m) done
+  end;
   cholesky_solve m a b
 
 (** Legendre polynomials P₀..P_d at u into [out] from offset [o]. *)
@@ -133,3 +138,36 @@ let unwrap (a : float array) =
     d := 0.0
   done;
   out
+
+(** Least squares for several right-hand sides sharing one basis: the normal matrix is built
+    once. [ridge] regularises only the columns from [ridge_from] on (scaled by their mean diagonal),
+    so polynomial columns, e.g. a mean longitude's large linear term, are never shrunk. *)
+let least_squares_multi ?(ridge = 0.0) ?(ridge_from = 0) m (basis : float -> float array -> unit)
+    (ts : float array) (yss : float array array) =
+  let a = Array.make (m * m) 0.0 in
+  let nr = Array.length yss in
+  let b = Array.init nr (fun _ -> Array.make m 0.0) in
+  let phi = Array.make m 0.0 in
+  Array.iteri
+    (fun s t ->
+      basis t phi;
+      for i = 0 to m - 1 do
+        let pi = phi.(i) in
+        for r = 0 to nr - 1 do b.(r).(i) <- b.(r).(i) +. (pi *. yss.(r).(s)) done;
+        for j = 0 to i do
+          a.((i * m) + j) <- a.((i * m) + j) +. (pi *. phi.(j))
+        done
+      done)
+    ts;
+  for i = 0 to m - 1 do
+    for j = i + 1 to m - 1 do
+      a.((i * m) + j) <- a.((j * m) + i)
+    done
+  done;
+  if ridge > 0.0 && ridge_from < m then begin
+    let tr = ref 0.0 in
+    for i = ridge_from to m - 1 do tr := !tr +. a.((i * m) + i) done;
+    let d = ridge *. !tr /. float_of_int (m - ridge_from) in
+    for i = ridge_from to m - 1 do a.((i * m) + i) <- a.((i * m) + i) +. d done
+  end;
+  Array.map (fun bb -> cholesky_solve m a bb) b

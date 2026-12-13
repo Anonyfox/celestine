@@ -2,7 +2,7 @@
 ; ocaml/lib/inputs. Never reads test fixtures. Outputs land in _build only.
 (library
  (name celestine_gen)
- (modules decimate fit naff dict earth_rotation_physics)
+ (modules decimate fit naff earth_rotation_physics)
  (libraries celestine.inputs))
 
 (executable
@@ -24,4 +24,4 @@
  (name ephemeris_gen)
  (modules ephemeris_gen frames_data)
  (ocamlopt_flags (:standard -O3))
- (libraries celestine_gen celestine_oracle celestine.core))
+ (libraries unix celestine_gen celestine_oracle celestine.core))

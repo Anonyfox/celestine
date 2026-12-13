@@ -1,0 +1,54 @@
+import { many, pairs } from './_helpers.mjs';
+
+// 1000–3000 CE in TT (the rewrite's planetary span); main's VSOP87 theories accept any date
+const jd = (r) => 2086310.5 + r() * 730000;
+const one = (name) => ({
+  name: `ephemeris.get${name}Position`,
+  inputs: (rand) => many(rand, jd),
+  main: (m) => m.ephemeris[`get${name}Position`],
+  rewrite: (d) => d.ephemeris[`get${name}Position`],
+});
+const noSpeed = (name) => ({
+  name: `ephemeris.get${name}Position (includeSpeed: false)`,
+  inputs: (rand) => many(rand, jd),
+  main: (m) => {
+    const f = m.ephemeris[`get${name}Position`];
+    const o = { includeSpeed: false };
+    return (x) => f(x, o);
+  },
+  rewrite: (d) => {
+    const f = d.ephemeris[`get${name}Position`];
+    const o = { includeSpeed: false };
+    return (x) => f(x, o);
+  },
+});
+const PLANETS = ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
+
+export const workloads = [
+  ...['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].map(one),
+  ...['Sun', 'Mars', 'Saturn'].map(noSpeed),
+  {
+    name: 'ephemeris.getAllPositions (Sun … Pluto)',
+    inputs: (rand) => many(rand, jd),
+    main: (m) => {
+      const f = m.ephemeris.getAllPositions;
+      return (x) => f(x, PLANETS);
+    },
+    rewrite: (d) => {
+      const f = d.ephemeris.getAllPositions;
+      return (x) => f(x, PLANETS);
+    },
+  },
+];
+
+export const sizes = [
+  { name: 'ephemeris: getMarsPosition', ...pairs('getMarsPosition', 'ephemeris/index.js', 'ephemeris') },
+  {
+    name: 'ephemeris: shared surface',
+    ...pairs(
+      'getSunPosition, getMercuryPosition, getVenusPosition, getMarsPosition, getJupiterPosition, getSaturnPosition, getUranusPosition, getNeptunePosition, getPlutoPosition, getChironPosition, getCeresPosition, getPallasPosition, getJunoPosition, getVestaPosition, getPosition, getAllPositions, getAllPositionsObject, isRetrograde',
+      'ephemeris/index.js',
+      'ephemeris',
+    ),
+  },
+];

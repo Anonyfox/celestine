@@ -34,71 +34,82 @@ let state (b : body) t (out : float array) =
   done;
   let k = Array.make 6 0.0 in
   Celestine_core.Orbit.state b.mu el.(0) el.(1) el.(2) el.(3) el.(4) el.(5) 4 k;
-  (* Kepler velocity is n ∂K/∂λ; the mean longitude actually advances at λ̇ (frame precession and
-     long-period terms included), the other elements' rates are below 1e-6 of it *)
+  (* Kepler velocity: n ∂K/∂λ scaled to the actual λ̇ (long-period terms included) *)
   let n = Float.sqrt (b.mu /. (el.(0) *. el.(0) *. el.(0))) in
   let scale = eld.(5) /. n in
   for i = 3 to 5 do Array.unsafe_set k i (Array.unsafe_get k i *. scale) done;
-  (* arguments: e^{i j θ} for j = 0..kmax, and θ̇ *)
+  (* the slow elements a, h, k, p, q drift too (most at the span's ends): their part of K̇ as a
+     one-day forward difference at fixed λ *)
+  let k2 = Array.make 6 0.0 in
+  Celestine_core.Orbit.state b.mu (el.(0) +. eld.(0)) (el.(1) +. eld.(1)) (el.(2) +. eld.(2)) (el.(3) +. eld.(3))
+    (el.(4) +. eld.(4)) el.(5) 4 k2;
+  for i = 0 to 2 do Array.unsafe_set k (i + 3) (Array.unsafe_get k (i + 3) +. Array.unsafe_get k2 i -. Array.unsafe_get k i) done;
+  (* arguments: e^{i j θ} for j = 0..kmax_a (pairs cos, sin), and θ̇ *)
   let na = Array.length b.args in
-  let km = b.kmax in
-  let stride = 2 * (km + 1) in
-  let e = Array.make (na * stride) 0.0 in
+  let off = Array.make (na + 1) 0 in
+  for a = 0 to na - 1 do Array.unsafe_set off (a + 1) (Array.unsafe_get off a + (2 * (Array.unsafe_get b.kmax a + 1))) done;
+  let e = Array.make (Array.unsafe_get off na) 0.0 in
   let rate = Array.make na 0.0 in
   for a = 0 to na - 1 do
-    poly_dpoly (Array.unsafe_get b.args a) t pd;
-    Array.unsafe_set rate a (Array.unsafe_get pd 1 /. day_per_century);
-    let o = a * stride in
-    Array.unsafe_set e o 1.0;
-    Array.unsafe_set e (o + 1) 0.0;
-    Numerics.sin_cos_into (Array.unsafe_get pd 0) e (o + 2);
-    (* sin_cos_into writes (sin, cos); store as (cos, sin) pairs *)
-    let s1 = Array.unsafe_get e (o + 2) and c1 = Array.unsafe_get e (o + 3) in
-    Array.unsafe_set e (o + 2) c1;
-    Array.unsafe_set e (o + 3) s1;
-    for j = 2 to km do
-      let pc = Array.unsafe_get e (o + (2 * j) - 2) and ps = Array.unsafe_get e (o + (2 * j) - 1) in
-      Array.unsafe_set e (o + (2 * j)) ((pc *. c1) -. (ps *. s1));
-      Array.unsafe_set e (o + (2 * j) + 1) ((ps *. c1) +. (pc *. s1))
-    done
+    let km = Array.unsafe_get b.kmax a in
+    if km > 0 then begin
+      poly_dpoly (Array.unsafe_get b.args a) t pd;
+      Array.unsafe_set rate a (Array.unsafe_get pd 1 /. day_per_century);
+      let o = Array.unsafe_get off a in
+      Array.unsafe_set e o 1.0;
+      Numerics.sin_cos_into (Array.unsafe_get pd 0) e (o + 2);
+      (* sin_cos_into writes (sin, cos); store as (cos, sin) pairs *)
+      let s1 = Array.unsafe_get e (o + 2) and c1 = Array.unsafe_get e (o + 3) in
+      Array.unsafe_set e (o + 2) c1;
+      Array.unsafe_set e (o + 3) s1;
+      for j = 2 to km do
+        let pc = Array.unsafe_get e (o + (2 * j) - 2) and ps = Array.unsafe_get e (o + (2 * j) - 1) in
+        Array.unsafe_set e (o + (2 * j)) ((pc *. c1) -. (ps *. s1));
+        Array.unsafe_set e (o + (2 * j) + 1) ((ps *. c1) +. (pc *. s1))
+      done
+    end
   done;
-  (* components ρ, λ, β and their time derivatives *)
+  (* components ρ, λ, β and their time derivatives; terms summed in units of q with u = T/10 *)
+  let u = t /. 10.0 in
   let cv = Array.make 3 0.0 and cd = Array.make 3 0.0 in
   for ci = 0 to 2 do
     let c = Array.unsafe_get b.comps ci in
     poly_dpoly c.poly t pd;
-    let v = ref (Array.unsafe_get pd 0) and d = ref (Array.unsafe_get pd 1 /. day_per_century) in
-    let nt = Array.length c.order in
-    let q = ref 0 in
-    for term = 0 to nt - 1 do
-      (* z = Π e^{i k_a θ_a} *)
+    let sv = ref 0.0 and sdu = ref 0.0 and sth = ref 0.0 in
+    let tm = c.terms and cf = c.coef in
+    let len = Array.length tm in
+    let p = ref 0 and q = ref 0 in
+    while !p < len do
+      let hdr = Array.unsafe_get tm !p in
+      let ord = hdr land 7 and cnt = hdr lsr 3 in
+      (* z = Π e^{i m_a θ_a}, θ̇ = Σ m_a θ̇_a *)
       let zr = ref 1.0 and zi = ref 0.0 and th = ref 0.0 in
-      let base = term * na in
-      for a = 0 to na - 1 do
-        let m = Array.unsafe_get c.mult (base + a) in
-        if m <> 0 then begin
-          let o = (a * stride) + (2 * abs m) in
-          let er = Array.unsafe_get e o and ei = if m > 0 then Array.unsafe_get e (o + 1) else -.Array.unsafe_get e (o + 1) in
-          let nr = (!zr *. er) -. (!zi *. ei) in
-          zi := (!zr *. ei) +. (!zi *. er);
-          zr := nr;
-          th := !th +. (float_of_int m *. Array.unsafe_get rate a)
-        end
+      for x = !p + 1 to !p + cnt do
+        let ent = Array.unsafe_get tm x in
+        let a = ent lsr 6 and m = (ent land 63) - 32 in
+        let o = Array.unsafe_get off a + (2 * abs m) in
+        let er = Array.unsafe_get e o and ei = if m > 0 then Array.unsafe_get e (o + 1) else -.Array.unsafe_get e (o + 1) in
+        let nr = (!zr *. er) -. (!zi *. ei) in
+        zi := (!zr *. ei) +. (!zi *. er);
+        zr := nr;
+        th := !th +. (float_of_int m *. Array.unsafe_get rate a)
       done;
-      (* P_c, P_s and their T-derivatives *)
-      let ord = Array.unsafe_get c.order term in
+      p := !p + cnt + 1;
+      (* P_c, P_s in u and their u-derivatives *)
       let pc = ref 0.0 and ps = ref 0.0 and dpc = ref 0.0 and dps = ref 0.0 in
+      let q0 = !q in
       for o = ord downto 0 do
-        let cc = Array.unsafe_get c.coef (!q + (2 * o)) and cs = Array.unsafe_get c.coef (!q + (2 * o) + 1) in
-        dpc := !dpc *. t +. !pc; pc := !pc *. t +. cc;
-        dps := !dps *. t +. !ps; ps := !ps *. t +. cs
+        let cc = float_of_int (Array.unsafe_get cf (q0 + (2 * o))) and cs = float_of_int (Array.unsafe_get cf (q0 + (2 * o) + 1)) in
+        dpc := (!dpc *. u) +. !pc; pc := (!pc *. u) +. cc;
+        dps := (!dps *. u) +. !ps; ps := (!ps *. u) +. cs
       done;
-      q := !q + (2 * (ord + 1));
-      v := !v +. (!pc *. !zr) +. (!ps *. !zi);
-      d := !d +. (((!dpc *. !zr) +. (!dps *. !zi)) /. day_per_century) +. (!th *. ((!ps *. !zr) -. (!pc *. !zi)))
+      q := q0 + (2 * (ord + 1));
+      sv := !sv +. ((!pc *. !zr) +. (!ps *. !zi));
+      sdu := !sdu +. ((!dpc *. !zr) +. (!dps *. !zi));
+      sth := !sth +. (!th *. ((!ps *. !zr) -. (!pc *. !zi)))
     done;
-    Array.unsafe_set cv ci !v;
-    Array.unsafe_set cd ci !d
+    Array.unsafe_set cv ci (Array.unsafe_get pd 0 +. (c.q *. !sv));
+    Array.unsafe_set cd ci ((Array.unsafe_get pd 1 /. day_per_century) +. (c.q *. ((!sdu /. (10.0 *. day_per_century)) +. !sth)))
   done;
   (* local frame of K and its rotation *)
   let kx = k.(0) and ky = k.(1) and kz = k.(2) and vx = k.(3) and vy = k.(4) and vz = k.(5) in
