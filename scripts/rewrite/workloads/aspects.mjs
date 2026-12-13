@@ -144,15 +144,6 @@ export const workloads = [
 ];
 
 export const sizes = [
-  { name: 'aspects: findAllAspects', ...pairs('findAllAspects', 'aspects/index.js', 'aspects') },
-  {
-    name: 'aspects: calculateAspects + patterns',
-    ...pairs(
-      'calculateAspects, detectGrandTrine, detectTSquare, detectGrandCross',
-      'aspects/index.js',
-      'aspects',
-    ),
-  },
   {
     name: 'aspects: shared surface',
     ...pairs(

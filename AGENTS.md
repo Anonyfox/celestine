@@ -107,6 +107,9 @@ behind it is not.
   graphs or other packaging tricks to make size numbers look better (Fox, 2026-12-12: "DO NOT
   cheat or complicate again by this sub sub import stuffs"). Size is reported against main;
   modest growth is accepted. Shrink it through the math and data, not through the packaging.
+  Size is measured per whole public subpath only (one row per module); single-function import
+  slices are neither measured nor optimized (Fox, 2026-12-13). Up to 2× main per subpath is
+  accepted as long as the accuracy and speed gains hold; never trade those for bytes.
 - Breaking API changes are welcome when they make the library clearer or safer. The production
   consumer contract below is preserved by a thin compatibility layer at cutover.
 

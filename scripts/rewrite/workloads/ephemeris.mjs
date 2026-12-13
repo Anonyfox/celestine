@@ -42,7 +42,6 @@ export const workloads = [
 ];
 
 export const sizes = [
-  { name: 'ephemeris: getMarsPosition', ...pairs('getMarsPosition', 'ephemeris/index.js', 'ephemeris') },
   {
     name: 'ephemeris: shared surface',
     ...pairs(

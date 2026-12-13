@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { many, pairs } from './_helpers.mjs';
+import { many } from './_helpers.mjs';
 
 // main's internal 13-term nutation in longitude (not exported publicly; same build)
 const mainNutation = await import(
@@ -33,10 +33,4 @@ export const workloads = [
     : []),
 ];
 
-export const sizes = [
-  {
-    name: 'time: greenwichMeanSiderealTime',
-    ...pairs('greenwichMeanSiderealTime', 'time/index.js', 'time'),
-  },
-  { name: 'houses: meanObliquity', ...pairs('meanObliquity', 'houses/index.js', 'houses') },
-];
+export const sizes = [];

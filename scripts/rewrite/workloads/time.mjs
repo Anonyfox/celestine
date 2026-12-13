@@ -49,10 +49,6 @@ export const workloads = [
 ];
 
 export const sizes = [
-  { name: 'time: toJulianDate', ...pairs('toJulianDate', 'time/index.js', 'time') },
-  { name: 'time: fromJulianDate', ...pairs('fromJulianDate', 'time/index.js', 'time') },
-  { name: 'time: deltaTAt', ...pairs('deltaTAt', 'time/index.js', 'time') },
-  { name: 'time: toTT + toUT', ...pairs('toTT, toUT', 'time/index.js', 'time') },
   {
     name: 'time: shared surface',
     ...pairs(

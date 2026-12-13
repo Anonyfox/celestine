@@ -65,11 +65,6 @@ export const workloads = [
 ];
 
 export const sizes = [
-  { name: 'zodiac: eclipticToZodiac', ...pairs('eclipticToZodiac', 'zodiac/index.js', 'zodiac') },
-  {
-    name: 'zodiac: getPlanetaryDignity',
-    ...pairs('getPlanetaryDignity', 'zodiac/index.js', 'zodiac'),
-  },
   {
     name: 'zodiac: shared surface',
     ...pairs(

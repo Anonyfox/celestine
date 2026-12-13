@@ -80,12 +80,5 @@ export const workloads = [
 const all =
   'calculateAngles, calculateAscendant, calculateMidheaven, campanusHouses, equalHouses, kochHouses, placidusHouses, porphyryHouses, regiomontanusHouses, wholeSignHouses';
 export const sizes = [
-  { name: 'houses: calculateAngles', ...pairs('calculateAngles', 'houses/index.js', 'houses') },
-  { name: 'houses: placidusHouses', ...pairs('placidusHouses', 'houses/index.js', 'houses') },
-  { name: 'houses: kochHouses', ...pairs('kochHouses', 'houses/index.js', 'houses') },
-  {
-    name: 'houses: regiomontanusHouses',
-    ...pairs('regiomontanusHouses', 'houses/index.js', 'houses'),
-  },
   { name: 'houses: shared surface', ...pairs(all, 'houses/index.js', 'houses') },
 ];
