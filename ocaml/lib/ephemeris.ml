@@ -366,6 +366,40 @@ let with_sun b jd =
       [| x; y; z; sx; sy; sz |]
   end
 
+(** Apparent geocentric state of a physical body at a TT Julian Date in the mean ecliptic and
+    equinox of date: [| x; y; z; ẋ; ẏ; ż |] (AU, AU/day), light time and annual aberration applied
+    as in [one], rotated (M g, M ġ + Ṁ g). NaN outside the body's span. For topocentric rates. *)
+let state_of_date b jd =
+  if not (in_domain (domain b) jd) then [| Float.nan; Float.nan; Float.nan; Float.nan; Float.nan; Float.nan |]
+  else begin
+    let t = centuries jd in
+    let (m, md) = date_frame t in
+    let g = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+    (match b with
+     | Moon ->
+       Ephemeris_eval.state Ephemeris_data.moon t g;
+       let tau = Float.sqrt ((g.(0) *. g.(0)) +. (g.(1) *. g.(1)) +. (g.(2) *. g.(2))) /. c_au_day in
+       g.(0) <- g.(0) -. (tau *. g.(3)); g.(1) <- g.(1) -. (tau *. g.(4)); g.(2) <- g.(2) -. (tau *. g.(5))
+     | _ ->
+       let e = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+       earth_state t e;
+       if b = Sun then begin
+         let dist = Float.sqrt ((e.(0) *. e.(0)) +. (e.(1) *. e.(1)) +. (e.(2) *. e.(2))) in
+         let k = dist /. c_au_day and r3 = dist *. dist *. dist in
+         for i = 0 to 2 do
+           g.(i) <- -.e.(i) +. (k *. e.(i + 3));
+           g.(i + 3) <- -.e.(i + 3) +. (k *. (-.gm_sun *. e.(i) /. r3))
+         done
+       end else begin
+         let (_, x, y, z, xd, yd, zd) = geocentric (data b) t e in
+         g.(0) <- x; g.(1) <- y; g.(2) <- z; g.(3) <- xd; g.(4) <- yd; g.(5) <- zd
+       end);
+    let r i = (m.(3 * i) *. g.(0)) +. (m.((3 * i) + 1) *. g.(1)) +. (m.((3 * i) + 2) *. g.(2)) in
+    let rd i = (m.(3 * i) *. g.(3)) +. (m.((3 * i) + 1) *. g.(4)) +. (m.((3 * i) + 2) *. g.(5))
+               +. (md.(3 * i) *. g.(0)) +. (md.((3 * i) + 1) *. g.(1)) +. (md.((3 * i) + 2) *. g.(2)) in
+    [| r 0; r 1; r 2; rd 0; rd 1; rd 2 |]
+  end
+
 let no_frame = ([||], [||])
 
 (** Position of a body at a TT Julian Date (NaN fields outside the body's domain). *)

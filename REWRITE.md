@@ -112,15 +112,18 @@ the foundation of rise/set, eclipses and phases (module 11). Exam: Horizons obse
 Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
 (Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.
 
-### 11. Events — [ ] in progress ([docs](ocaml/docs/events.md))
+### 11. Events — [x] done ([docs](ocaml/docs/events.md))
 Crossings with the proven skip-interval enclosure (lift `Principles/Skip`, `Chord`,
 `Longitude`); stations = zeros of x·ẏ − y·ẋ; seasons, ingresses, phases, aspect times,
 void-of-course, transit passes, eclipses from the D-forms. Beat: `findStationPoints.180days`.
 - [x] A: stations, ingresses, lunar phases, `getMoonPhase`, seasons, aspect times, void of course
   (`celestine/events`). Exam: USNO and Horizons. Every row beats main, and every search is faster.
-- [ ] B: rise, set, transit, twilight.
-- [ ] C: eclipses, global and local.
-- [ ] D: transit passes, ascendant signs, local-day helpers.
+- [x] B: rise, set, culminations, twilights (`findRiseSet`, `findCulminations`; new, main has
+  none). Exam: Horizons (0.43 s) and USNO (minute rounding).
+- [x] C: eclipses, global and local, in the NASA Canon's definitions. Exam: NASA catalogue and
+  century counts, the Canon applied to Horizons; every row beats main.
+- [x] D: ascendant signs, signs during, transit passes, local-day bounds. `searchTransitPasses`
+  and `chartToNatalPoints` move to module 12 (they read charts and the transit orbs).
 
 ### 12. Chart, transits, progressions, retrograde progress
 Composition only. Beat: `calculateChart`.
@@ -209,6 +212,15 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
   - windows outside a body's modelled span throw instead of returning events from extrapolated
     theories;
   - `increasing` is defined at 0° and 180° (main: always false there).
+  - rise, set, culmination and twilight searches are new (`findRiseSet`, `findCulminations`);
+  - `findAscendantSigns(startJD, endJD, observer, opts)` takes an observer object; with
+    `includeNutation` it uses apparent sidereal time and the true obliquity (main shifted a
+    mean-frame ascendant by Δψ);
+  - `findTransitPasses` returns `{ enterJD, leaveJD, exact: [{ jd, jdUT }], durationDays,
+    retrograde, clipped }` (no calendar strings); `localDayToUT` becomes `localDayBounds`, which
+    returns TT bounds for the searches as well as UT;
+  - eclipse events from `findEclipses` are taken as they are by the local functions (no second
+    search); a Julian Date still resolves to the nearest eclipse.
 
 ## Parked (do not work on these during a rung)
 

@@ -26,3 +26,14 @@ let radius_uranus_km = 25559.0
 let radius_neptune_km = 24764.0
 let radius_pluto_km = 1188.3
 
+
+(* Source: eclipse shadow conventions of NASA's Five Millennium Canons (Espenak & Meeus 2006,
+   NASA/TP-2006-214141, sec. 1.3 and 2.3; 2009, NASA/TP-2009-214172), the reference for global
+   eclipse types and magnitudes. The Moon's radius in Earth equatorial radii: k = 0.2725076 for
+   the penumbra (mean radius, IAU 1982) and 0.272281 for the umbra (smaller, for the lunar valleys);
+   the Sun's radius 696 000 km (959.63″ at 1 au); Earth's shadow enlarged by 1% of the lunar
+   parallax for the atmosphere: R = 1.01 π☾ ∓ s☉ + π☉. *)
+let eclipse_k_penumbra = 0.2725076
+let eclipse_k_umbra = 0.272281
+let eclipse_sun_radius_km = 696000.0
+let eclipse_shadow_enlargement = 1.01

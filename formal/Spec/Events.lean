@@ -73,4 +73,61 @@ theorem difference_bound {f g : ℝ} {Mf Mg : ℝ} (hf : |f| ≤ Mf) (hg : |g| �
   calc |f - g| ≤ |f| + |g| := abs_sub _ _
     _ ≤ Mf + Mg := add_le_add hf hg
 
+/-- A trigonometric series' second derivative is bounded by Σ |Aᵢ| ωᵢ² (the nutation in
+    longitude's contribution to λ″ in the true equinox). -/
+theorem series_accel_bound {ι : Type*} (s : Finset ι) (A w φ : ι → ℝ) (t : ℝ) :
+    |∑ i ∈ s, A i * w i ^ 2 * Real.cos (w i * t + φ i)| ≤ ∑ i ∈ s, |A i| * w i ^ 2 := by
+  refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
+  rw [abs_mul, abs_mul, abs_of_nonneg (sq_nonneg (w i))]
+  exact mul_le_of_le_one_right (mul_nonneg (abs_nonneg _) (sq_nonneg _)) (Real.abs_cos_le_one _)
+
+/-! ## Rise, set and culmination (phase B)
+
+A horizon event is a crossing of s = sin(altitude) = u·d̂ (u the zenith, d the topocentric
+direction) with sin h₀. For a direction fixed in the equatorial frame, s = sin φ sin δ +
+cos φ cos δ cos H with the hour angle H = H₀ + θ̇ t, so s′ = −b θ̇ sin H and s″ = −b θ̇² cos H with
+b = cos φ cos δ: |s″| ≤ θ̇² (`rotation_accel_bound`). The body's own motion and parallax add
+little; the engine takes 1.25× the maximum measured on the model. sin(altitude) rather than the
+altitude keeps s smooth through the zenith, where the altitude itself has a corner. -/
+
+/-- The rotating part of sin(altitude) and its derivative. -/
+theorem altitude_rotation_deriv (a b w H0 t : ℝ) :
+    HasDerivAt (fun t => a + b * Real.cos (H0 + w * t)) (-(b * Real.sin (H0 + w * t) * w)) t := by
+  have h1 : HasDerivAt (fun t => H0 + w * t) w t := by
+    simpa using ((hasDerivAt_id t).const_mul w).const_add H0
+  have h3 := ((h1.cos).const_mul b).const_add a
+  convert h3 using 1
+  ring
+
+/-- Its second derivative: −b θ̇² cos H. -/
+theorem altitude_rotation_deriv2 (b w H0 t : ℝ) :
+    HasDerivAt (fun t => -(b * Real.sin (H0 + w * t) * w)) (-(b * w ^ 2 * Real.cos (H0 + w * t))) t := by
+  have h1 : HasDerivAt (fun t => H0 + w * t) w t := by
+    simpa using ((hasDerivAt_id t).const_mul w).const_add H0
+  have h3 := (((h1.sin).const_mul b).mul_const w).neg
+  convert h3 using 1
+  ring
+
+/-- The curvature bound of the rotation: |b θ̇² cos H| ≤ |b| θ̇² (≤ θ̇² since |b| ≤ 1). -/
+theorem rotation_accel_bound (b w x : ℝ) : |b * w ^ 2 * Real.cos x| ≤ |b| * w ^ 2 := by
+  rw [abs_mul, abs_mul, abs_of_nonneg (sq_nonneg w)]
+  exact mul_le_of_le_one_right (mul_nonneg (abs_nonneg b) (sq_nonneg w)) (Real.abs_cos_le_one x)
+
+/-! ## Ascendant signs (phase D)
+
+With θ the local sidereal time, the ascendant's longitude λ = atan2(cos θ, −(sin θ cos ε +
+tan φ sin ε)) has dλ/dθ = (cos ε + tan φ sin ε sin θ)/(x² + y²). Below the polar circles
+(|tan φ| tan ε < 1) the numerator is positive for every θ (`ascendant_monotone`): the ascendant
+moves forward through every sign once per sidereal day, so each sign cusp rises exactly once,
+at θ = α − acos(−tan φ tan δ). -/
+
+/-- The numerator of dλ/dθ is positive when |tan φ| sin ε < cos ε. -/
+theorem ascendant_monotone (c s a θ : ℝ) (hs : 0 ≤ s) (h : |a| * s < c) :
+    0 < c + a * s * Real.sin θ := by
+  have hb : |a * s * Real.sin θ| ≤ |a| * s := by
+    rw [abs_mul, abs_mul, abs_of_nonneg hs]
+    exact mul_le_of_le_one_right (mul_nonneg (abs_nonneg a) hs) (Real.abs_sin_le_one θ)
+  have := neg_abs_le (a * s * Real.sin θ)
+  linarith
+
 end Spec.Events

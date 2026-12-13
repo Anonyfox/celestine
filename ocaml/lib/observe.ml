@@ -21,6 +21,7 @@ type site = {
   cphi : float;
   o : float array;
   eps : float;
+  dpsi : float;  (** nutation in longitude, radians *)
 }
 
 let au_km = I.au_m /. 1000.0
@@ -38,7 +39,7 @@ let site_of tt theta (n : float array) eps_a (ob : observer) =
   let ct = Float.cos theta and st = Float.sin theta in
   let w = I.earth_rotation_rad_s *. 86400.0 in
   let o = [| rxy *. ct; rxy *. st; rz; -.w *. rxy *. st; w *. rxy *. ct; 0.0 |] in
-  { tt; theta; sphi; cphi; o; eps = (eps_a +. n.(1)) *. deg }
+  { tt; theta; sphi; cphi; o; eps = (eps_a +. n.(1)) *. deg; dpsi = n.(0) *. deg }
 
 let site_with ~tt ~theta (ob : observer) =
   site_of tt theta (Ephemeris.nutation_at tt) (Frames.mean_obliquity_t (Ephemeris.centuries tt)) ob
@@ -104,6 +105,25 @@ let place s (p : Ephemeris.position) =
     azimuth = Numerics.norm_deg (Float.atan2 east north /. deg);
     altitude = Float.atan2 up (Float.sqrt ((east *. east) +. (north *. north))) /. deg;
     hour_angle = (if ha > 180.0 then ha -. 360.0 else ha); distance = r }
+
+(** Topocentric apparent state in the true equator and equinox of date: [| d; ḋ |] (AU, AU/day)
+    from the geocentric state of date ([Ephemeris.state_of_date]): nutation in longitude and the
+    true obliquity (their rates, ≈ 1e-7 rad/day, are left out), minus the observer (o, ω × o), with
+    diurnal aberration |d| ȯ/c and its rate −|d| ω² o_xy/c. *)
+let topocentric_state s b =
+  let g = Ephemeris.state_of_date b s.tt in
+  let cp = Float.cos s.dpsi and sp = Float.sin s.dpsi and ce = Float.cos s.eps and se = Float.sin s.eps in
+  let eq x y z =
+    let x1 = (x *. cp) -. (y *. sp) and y1 = (x *. sp) +. (y *. cp) in
+    (x1, (y1 *. ce) -. (z *. se), (y1 *. se) +. (z *. ce)) in
+  let (gx, gy, gz) = eq g.(0) g.(1) g.(2) and (vx, vy, vz) = eq g.(3) g.(4) g.(5) in
+  let o = s.o in
+  let dx = gx -. o.(0) and dy = gy -. o.(1) and dz = gz -. o.(2) in
+  let r = Float.sqrt ((dx *. dx) +. (dy *. dy) +. (dz *. dz)) in
+  let k = r /. Ephemeris.c_au_day in
+  let w = I.earth_rotation_rad_s *. 86400.0 in
+  [| dx +. (k *. o.(3)); dy +. (k *. o.(4)); dz +. (k *. o.(5));
+     vx -. o.(3) -. (k *. w *. w *. o.(0)); vy -. o.(4) -. (k *. w *. w *. o.(1)); vz -. o.(5); r |]
 
 (** Apparent geocentric position of date (true equinox) at the site's TT. *)
 let apparent s b = Ephemeris.position ~speed:false ~nutation:true b s.tt
