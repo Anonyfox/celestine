@@ -1,6 +1,7 @@
-/** Supported bodies (the Moon, lunar nodes and Lilith join with modules 6–7). */
+/** Supported bodies and lunar points (main's names; True* are the osculating points). */
 export declare const Planet: {
   readonly Sun: 'Sun';
+  readonly Moon: 'Moon';
   readonly Mercury: 'Mercury';
   readonly Venus: 'Venus';
   readonly Mars: 'Mars';
@@ -9,6 +10,12 @@ export declare const Planet: {
   readonly Uranus: 'Uranus';
   readonly Neptune: 'Neptune';
   readonly Pluto: 'Pluto';
+  readonly NorthNode: 'NorthNode';
+  readonly SouthNode: 'SouthNode';
+  readonly TrueNorthNode: 'TrueNorthNode';
+  readonly TrueSouthNode: 'TrueSouthNode';
+  readonly Lilith: 'Lilith';
+  readonly TrueLilith: 'TrueLilith';
   readonly Chiron: 'Chiron';
   readonly Ceres: 'Ceres';
   readonly Pallas: 'Pallas';
@@ -22,7 +29,7 @@ export declare const DEFAULT_BODIES: readonly Planet[];
 /**
  * Geocentric apparent position (light time and annual aberration applied) in the mean ecliptic
  * and equinox of date, or the true equinox with `includeNutation`. Every field is NaN outside the
- * body's span: 1000–3000 CE (Sun, planets, Pluto), 1600–2500 CE (Chiron, Ceres, Pallas, Juno, Vesta).
+ * body's span: 1000–3000 CE (Sun, Moon, planets, Pluto), 1600–2500 CE (Chiron, Ceres, Pallas, Juno, Vesta).
  */
 export interface PlanetPosition {
   /** Ecliptic longitude, degrees [0, 360). */
@@ -48,6 +55,8 @@ export type PlanetPositions = Map<Planet, PlanetPosition>;
 
 /** @param jd Julian Date, TT. */
 export declare function getSunPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
+/** Apparent geocentric Moon (distance in AU). */
+export declare function getMoonPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getMercuryPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getVenusPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getMarsPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
@@ -73,3 +82,35 @@ export declare function getAllPositionsObject(
   options?: EphemerisOptions,
 ): Record<string, PlanetPosition>;
 export declare function isRetrograde(body: Planet, jd: number, options?: EphemerisOptions): boolean;
+
+/** Lunar nodes: longitudes (degrees, mean ecliptic and equinox of date), rate (degrees/day). */
+export interface LunarNodePosition {
+  northNode: number;
+  southNode: number;
+  speed: number;
+  isRetrograde: boolean;
+}
+/** Black Moon Lilith (lunar apogee): longitude (degrees), rate (degrees/day). */
+export interface LilithPosition {
+  longitude: number;
+  speed: number;
+  isRetrograde: boolean;
+}
+/** Mean node: module 4's Delaunay polynomial Ω, derived from the oracle. */
+export declare function getMeanNode(jd: number): LunarNodePosition;
+/** True node: the ascending node of the Moon's osculating geocentric orbit, exact rate. */
+export declare function getTrueNode(jd: number): LunarNodePosition;
+/** As in main: the true node. */
+export declare function getNorthNode(jd: number): LunarNodePosition;
+export declare function getMeanNodeLongitude(jd: number): number;
+export declare function getTrueNodeLongitude(jd: number): number;
+/** As in main: the true south node. */
+export declare function getSouthNodeLongitude(jd: number): number;
+/** Mean Lilith: mean apogee ϖ + 180°, ϖ = F + Ω − l from module 4's Delaunay polynomials. */
+export declare function getMeanLilith(jd: number): LilithPosition;
+/** True Lilith: the apogee of the Moon's osculating geocentric orbit, exact rate. */
+export declare function getTrueLilith(jd: number): LilithPosition;
+/** As in main: mean Lilith. */
+export declare function getLilith(jd: number): LilithPosition;
+export declare function getMeanLilithLongitude(jd: number): number;
+export declare function getTrueLilithLongitude(jd: number): number;

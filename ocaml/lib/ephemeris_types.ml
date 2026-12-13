@@ -15,3 +15,17 @@ type body = { mu : float; el : float array array; args : float array array; kmax
 (** A series of components alone (the nutation in longitude): argument polynomials (rad), highest
     multiple per argument, components. *)
 type nut = { n_args : float array array; n_kmax : int array; n_comps : comp array }
+
+(** A planar vector series (x, y) whose components share one term list: the true lunar node (orbit
+    normal's ecliptic components) and apogee (eccentricity vector). Terms as in [comp]; [cx], [cy]
+    the integer coefficients of x and y per term, both in units of [q]. *)
+type vec2 = {
+  v_args : float array array;
+  v_kmax : int array;
+  v_px : float array;
+  v_py : float array;
+  v_q : float;
+  v_terms : int array;
+  v_cx : int array;
+  v_cy : int array;
+}

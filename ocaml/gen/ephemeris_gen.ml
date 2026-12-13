@@ -38,7 +38,7 @@ let to_ecliptic =
   let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
   fun v -> r3 (-.s) (r1 p (r3 g v))
 
-type kind = Planet | Small
+type kind = Planet | Small | Lunar
 
 (* bodies: oracle name, emitted name, cadence (days), heliocentric limits in arcsec (longitude,
    latitude), kind, perturbers. Limits: main's demonstrated geocentric precision (budgets.json)
@@ -62,6 +62,8 @@ let bodies =
     ("Neptune-system", "neptune", 20.0, (4.75, 0.37), Planet, outer_perts);
     ("Pluto-system", "pluto", 40.0, (3.3, 0.36), Planet, outer_perts);
     ("Chiron", "chiron", 20.0, (3000.0, 3000.0), Small, outer_perts);
+    (* the Moon, geocentric: a quarter of main's precision (8″/1.4″, Meeus) as the limit *)
+    ("Moon", "moon", 1.0, (2.0, 0.35), Lunar, [ "Venus"; "Earth"; "Mars-system"; "Jupiter-system"; "Saturn-system" ]);
     ("asteroid-1", "ceres", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
     ("asteroid-2", "pallas", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
     ("asteroid-3", "juno", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
@@ -156,7 +158,8 @@ let () =
   let only = match Sys.getenv_opt "EPH_ONLY" with Some l -> Some (String.split_on_char ',' l) | None -> None in
   let gm name = if name = "Earth" then sys.D.gm.(D.index sys "Earth") +. sys.D.gm.(D.index sys "Moon") else sys.D.gm.(D.index sys name) in
   let gsun = sys.D.gm.(0) in
-  let mu_of name = gsun +. gm name in
+  (* the Moon orbits Earth: μ = G(M⊕ + M☾); everything else the Sun *)
+  let mu_of name = if name = "Moon" then gm "Earth" else gsun +. gm name in
   let h = 0.0625 in
   let steps = int_of_float (years *. 365.25 /. h) in
   (* sampled heliocentric J2000-ecliptic states: every body and every perturber *)
@@ -164,13 +167,13 @@ let () =
   let cad name = match List.find_opt (fun (n, _, _, _, _, _) -> n = name) bodies with Some (_, _, c, _, _, _) -> c | None -> 10.0 in
   let store = Hashtbl.create 32 in
   List.iter (fun n -> Hashtbl.replace store n (ref [])) names;
-  let idx = List.map (fun n -> (n, D.index sys n, int_of_float (cad n /. h))) names in
+  let idx = List.map (fun n -> (n, D.index sys n, (if n = "Moon" then D.index sys "Earth" else 0), int_of_float (cad n /. h))) names in
   let visit dir s p v _ =
     if not (s = 0 && dir < 0.0) then
-      List.iter (fun (n, b, per) ->
+      List.iter (fun (n, b, c, per) ->
         if s mod per = 0 then begin
-          let x, y, z = to_ecliptic (p.(3 * b) -. p.(0), p.((3 * b) + 1) -. p.(1), p.((3 * b) + 2) -. p.(2)) in
-          let vx, vy, vz = to_ecliptic (v.(3 * b) -. v.(0), v.((3 * b) + 1) -. v.(1), v.((3 * b) + 2) -. v.(2)) in
+          let x, y, z = to_ecliptic (p.(3 * b) -. p.(3 * c), p.((3 * b) + 1) -. p.((3 * c) + 1), p.((3 * b) + 2) -. p.((3 * c) + 2)) in
+          let vx, vy, vz = to_ecliptic (v.(3 * b) -. v.(3 * c), v.((3 * b) + 1) -. v.((3 * c) + 1), v.((3 * b) + 2) -. v.((3 * c) + 2)) in
           let acc = Hashtbl.find store n in
           acc := (float_of_int s *. h *. dir, [| x; y; z; vx; vy; vz |]) :: !acc
         end) idx in
@@ -209,9 +212,18 @@ let () =
     let lam = F.unwrap (Array.map (fun e -> e.(5)) els) in
     let deg = if fst (span_of n) > -.years *. 365.25 then small_deg else deg in
     let sc = uscale n in
+    let fit ys = F.least_squares (deg + 1) (fun t o -> F.legendre deg (t /. sc) o 0) ts ys in
+    if n = "Moon" then begin
+      (* the Moon's base orbit: a circle in the J2000 ecliptic at the mean distance and mean
+         longitude, so ρ, ℓ, β are the classical lunar series in distance, longitude, latitude *)
+      let lon = F.unwrap (Array.map (fun (_, s) -> Float.atan2 s.(1) s.(0)) r) in
+      let dist = Array.map (fun (_, s) -> Float.sqrt ((s.(0) *. s.(0)) +. (s.(1) *. s.(1)) +. (s.(2) *. s.(2)))) r in
+      let a0 = Array.fold_left ( +. ) 0.0 dist /. float_of_int (Array.length dist) in
+      let zero = Array.make (deg + 1) 0.0 in
+      Hashtbl.replace means n [| Array.init (deg + 1) (fun i -> if i = 0 then a0 else 0.0); zero; zero; zero; zero; fit lon |]
+    end else
     Hashtbl.replace means n (Array.init 6 (fun e ->
-      F.least_squares (deg + 1) (fun t o -> F.legendre deg (t /. sc) o 0) ts
-        (if e = 5 then lam else Array.map (fun x -> x.(e)) els)))) names;
+      fit (if e = 5 then lam else Array.map (fun x -> x.(e)) els)))) names;
   let mean n = Hashtbl.find means n in
   let nmean n = let c = (mean n).(5) and sc = uscale n in (leg_eval c (1.0 /. sc) -. leg_eval c (-1.0 /. sc)) /. 2.0 in
   let el_at n u = Array.map (fun c -> leg_eval c u) (mean n) in
@@ -231,11 +243,12 @@ let () =
     let mu = mu_of name in
     let perts = List.filter (fun p -> p <> name) perts in
     (* arguments: self λ, perturbers' λ, lunar (Earth) — power polynomials in T (rad) *)
-    let arg_names = Array.of_list ((name :: perts) @ (if name = "Earth" then Array.to_list (Array.map fst lunar) else [])) in
+    let lunar_args = name = "Earth" || kind = Lunar in
+    let arg_names = Array.of_list ((name :: perts) @ (if lunar_args then Array.to_list (Array.map fst lunar) else [])) in
     let mod2pi c = let c = Array.copy c in c.(0) <- c.(0) -. (2.0 *. Float.pi *. Float.round (c.(0) /. (2.0 *. Float.pi))); c in
     let arg_polys = Array.of_list
       ((List.map (fun n -> let c = (mean n).(5) in mod2pi (F.legendre_to_power (Array.length c - 1) (uscale n /. 36525.0) c)) (name :: perts))
-       @ (if name = "Earth" then Array.to_list (Array.map (fun (_, c) -> Array.map (fun x -> x *. arcsec) c) lunar) else [])) in
+       @ (if lunar_args then Array.to_list (Array.map (fun (_, c) -> Array.map (fun x -> x *. arcsec) c) lunar) else [])) in
     let na = Array.length arg_polys in
     let argtab = Array.map (fun c -> Array.map (fun t -> horner c (t /. 36525.0)) ts) arg_polys in
     (* average rates over the sampled span: what a spectral line's frequency measures (the slope at
@@ -268,6 +281,7 @@ let () =
     let frac = match out with
       | "mercury" | "venus" | "earth" | "mars" | "jupiter" | "saturn" -> frac
       | "pluto" -> 0.07
+      | "moon" -> 0.05
       | _ -> Float.max frac 0.1 in
     let tol = [| frac *. lim_lon *. arcsec; frac *. lim_lon *. arcsec; frac *. lim_lat *. arcsec |] in
     let tmin = Array.fold_left Float.min infinity tol in
@@ -284,6 +298,7 @@ let () =
       end in
     let e0 = el_at name 0.0 in
     let ecc = Float.sqrt ((e0.(1) *. e0.(1)) +. (e0.(2) *. e0.(2))) in
+    if kind <> Lunar then begin
     for j = 1 to 4 do let v = Array.make na 0 in v.(0) <- j; add v infinity done;
     List.iteri (fun pi p ->
       let terms = theory ~n:64 ~mu_i:mu ~ei:e0 ~ni:(nmean name) ~gk:(gm p) ~mu_k:(mu_of p) ~ek:(el_at p 0.0) ~nk:(nmean p) in
@@ -291,7 +306,8 @@ let () =
         for j = -2 to 2 do
           let sz = if abs j = 2 then s *. ecc else s in
           if sz > 2.0 *. tol.(0) then begin let v = Array.make na 0 in v.(0) <- ps + j; v.(pi + 1) <- qs; add v sz end
-        done) terms) perts;
+        done) terms) perts
+    end;
     (* at most max_seeds theory seeds, the largest (the identification rounds add what is missing) *)
     let max_seeds = if kind = Small || name = "Pluto-system" then 150 else 300 in
     if Hashtbl.length args > max_seeds then begin
@@ -299,10 +315,11 @@ let () =
       Hashtbl.reset args;
       List.iteri (fun i (v, s) -> if i < max_seeds then Hashtbl.replace args v s) l
     end;
-    if name = "Earth" then begin
+    if lunar_args then begin
       let id = 1 + List.length perts in
+      let order = if kind = Lunar then 4 else 3 in
       for kd = -4 to 4 do for kl = -3 to 3 do for klp = -2 to 2 do for kf = -2 to 2 do
-        if abs kd + abs kl + abs klp + abs kf <= 3 then begin
+        if abs kd + abs kl + abs klp + abs kf <= order then begin
           let v = Array.make na 0 in v.(id) <- kd; v.(id + 1) <- kl; v.(id + 2) <- klp; v.(id + 3) <- kf; add v (2.0 *. tmin) end
       done done done done
     end;
@@ -311,14 +328,19 @@ let () =
     let vname v = String.concat "" (List.filter (fun s -> s <> "") (Array.to_list (Array.mapi (fun a m ->
       if m = 0 then "" else Printf.sprintf "%+d%s" m (short arg_names.(a))) v))) in
     (* joint least squares of the three components on a shared basis: Legendre polynomial, then
-       per argument cos, sin (and u cos, u sin when the term is large) *)
-    let solve ?(only : (int array * bool) array option) () =
+       per argument uᵏ cos, uᵏ sin for k = 0 … the term's modulation degree: 1 above mod_thr; for
+       the Moon's largest inequalities (≥ 10×, ≥ 100× mod_thr) 2 and 3, since over 2000 years
+       their amplitudes and phases drift by more than a linear term follows *)
+    let mdeg s =
+      if kind = Lunar then (if s > 100.0 *. mod_thr then 3 else if s > 10.0 *. mod_thr then 2 else if s > mod_thr then 1 else 0)
+      else if s > mod_thr then 1 else 0 in
+    let solve ?(only : (int array * int) array option) () =
       let al = match only with
         | Some a -> a
-        | None -> Hashtbl.fold (fun v s acc -> (v, s > mod_thr) :: acc) args [] |> List.sort compare |> Array.of_list in
+        | None -> Hashtbl.fold (fun v s acc -> (v, mdeg s) :: acc) args [] |> List.sort compare |> Array.of_list in
       let col = Array.make (Array.length al) 0 in
       let m = ref (deg + 1) in
-      Array.iteri (fun a (_, md) -> col.(a) <- !m; m := !m + (if md then 4 else 2)) al;
+      Array.iteri (fun a (_, md) -> col.(a) <- !m; m := !m + (2 * (md + 1))) al;
       let m = !m in
       let basis x o =
         let j = int_of_float x in
@@ -327,13 +349,21 @@ let () =
         Array.iteri (fun a (v, md) ->
           let th = theta v j in
           let c = cos th and s = sin th and b = col.(a) in
-          o.(b) <- c; o.(b + 1) <- s;
-          if md then (o.(b + 2) <- u *. c; o.(b + 3) <- u *. s)) al in
+          let uk = ref 1.0 in
+          for k = 0 to md do
+            o.(b + (2 * k)) <- !uk *. c; o.(b + (2 * k) + 1) <- !uk *. s; uk := !uk *. u
+          done) al in
       (al, col, m, basis) in
+    (* the Moon's 730 000 daily samples: least squares on a fixed pseudo-random 60 000 of them
+       (irregular, so no aliasing); residual spectra still use the whole uniform grid *)
+    let fitset =
+      if kind <> Lunar then Array.init ns Fun.id
+      else Array.of_list (List.filter (fun j -> ((j * 2654435761) land 0xfffff) < 0xfffff * 60000 / ns) (List.init ns Fun.id)) in
     let fitall (al, col, m, basis) ys =
       let t1 = Unix.gettimeofday () in
-      let c = F.least_squares_multi ~ridge:1e-8 ~ridge_from:(deg + 1) m basis (Array.init ns float_of_int) ys in
-      log "ephemeris: %s solve %d columns × %d samples: %.1f s" out m ns (Unix.gettimeofday () -. t1);
+      let c = F.least_squares_multi ~ridge:1e-8 ~ridge_from:(deg + 1) m basis (Array.map float_of_int fitset)
+        (Array.map (fun y -> Array.map (fun j -> y.(j)) fitset) ys) in
+      log "ephemeris: %s solve %d columns × %d samples: %.1f s" out m (Array.length fitset) (Unix.gettimeofday () -. t1);
       (al, col, m, basis, c) in
     let resid (_, _, m, basis, coefs) ys =
       let o = Array.make m 0.0 in
@@ -343,8 +373,9 @@ let () =
     let impact (al, col, _, _, coefs) a c =
       let b = col.(a) and md = snd al.(a) in
       let cf = coefs.(c) in
-      Float.sqrt ((cf.(b) ** 2.0) +. (cf.(b + 1) ** 2.0))
-      +. (if md then Float.sqrt ((cf.(b + 2) ** 2.0) +. (cf.(b + 3) ** 2.0)) else 0.0) in
+      let s = ref 0.0 in
+      for k = 0 to md do s := !s +. Float.sqrt ((cf.(b + (2 * k)) ** 2.0) +. (cf.(b + (2 * k) + 1) ** 2.0)) done;
+      !s in
     let prune fit =
       let (al, _, _, _, _) = fit in
       Array.iteri (fun a (v, _) ->
@@ -355,11 +386,16 @@ let () =
     let fit = ref (prune (fitall (solve ()) res)) in
     let resolution = 2.0 *. Float.pi /. (ts.(ns - 1) -. ts.(0)) in
     let others = Array.init na Fun.id |> Array.to_list |> List.filter (fun a -> a > 0) in
+    (* the Moon's spectrum is dense: more rounds, and half a frequency bin to match (neighbouring
+       lines shift a peak estimate by a fraction of a bin) *)
+    let rounds = if kind = Lunar then 6 else rounds in
+    let npeaks = if kind = Lunar then 16 else 6 in
+    let window = if kind = Lunar then 0.5 else 0.25 in
     for round = 1 to rounds do
       let rr = resid !fit res in
       let found = ref 0 in
       Array.iteri (fun c rc ->
-        let peaks, _ = N.spectrum_peaks ~dt:(ts.(1) -. ts.(0)) rc ~count:6 in
+        let peaks, _ = N.spectrum_peaks ~dt:(ts.(1) -. ts.(0)) rc ~count:npeaks in
         List.iter (fun (nu, amp) ->
           if amp > tol.(c) then begin
             let best = ref (max_int, 1e9, [||]) in
@@ -367,7 +403,7 @@ let () =
             let consider v =
               let d = Float.abs (freq v -. nu) in
               if d < fst !nearest then nearest := (d, Array.copy v);
-              if d < 0.25 *. resolution then begin
+              if d < window *. resolution then begin
                 let o = Array.fold_left (fun n x -> n + abs x) 0 v in
                 let (bo, bd, _) = !best in
                 if o < bo || (o = bo && d < bd) then best := (o, d, Array.copy v)
@@ -384,13 +420,37 @@ let () =
                     done; v.(k2) <- 0 end) others
                 done; v.(k1) <- 0) others
             done;
+            (* lunar inequalities: Delaunay combinations up to order 8 *)
+            if lunar_args then begin
+              let id = 1 + List.length perts in
+              let v = Array.make na 0 in
+              for kd = -6 to 6 do for kl = -4 to 4 do for klp = -3 to 3 do for kf = -4 to 4 do
+                if abs kd + abs kl + abs klp + abs kf <= 8 then begin
+                  v.(id) <- kd; v.(id + 1) <- kl; v.(id + 2) <- klp; v.(id + 3) <- kf; consider v end
+              done done done done;
+              (* planetary near-commensurabilities a λ_P1 + b λ_P2 (|a|, |b| ≤ 20, period over 30
+                 years), each with low-order Delaunay arguments: the great Venus term 18♀ − 16⊕ − l *)
+              if kind = Lunar then begin
+                let v = Array.make na 0 in
+                List.iter (fun k1 -> List.iter (fun k2 -> if k2 > k1 && k2 < id then
+                  for a = 1 to 20 do for b = -20 to 20 do
+                    if b <> 0 then begin
+                      v.(k1) <- a; v.(k2) <- b;
+                      for kd = -2 to 2 do for kl = -2 to 2 do for klp = -1 to 1 do for kf = -2 to 2 do
+                        if abs kd + abs kl + abs klp + abs kf <= 2 then begin
+                          v.(id) <- kd; v.(id + 1) <- kl; v.(id + 2) <- klp; v.(id + 3) <- kf; consider v end
+                      done done done done;
+                      v.(k1) <- 0; v.(k2) <- 0
+                    end done done) others) (List.filter (fun k -> k < id) others)
+              end
+            end;
             let cur = Hashtbl.fold (fun v e acc -> (v, e) :: acc) args [] in
             let slow = List.filter (fun (v, _) -> freq v < 2.0 *. Float.pi /. (100.0 *. 365.25)) cur in
             List.iter (fun (va, _) -> List.iter (fun (vs, _) ->
               consider (Array.map2 ( + ) va vs); consider (Array.map2 ( - ) va vs)) slow) cur;
             let (bo, bd, v) = !best in
             log "ephemeris: %s round %d peak %.2f d %.4f″ in %s: %s" out round (2.0 *. Float.pi /. nu) (amp /. arcsec) [| "ρ"; "ℓ"; "β" |].(c)
-              (if bo = max_int then Printf.sprintf "unidentified (nearest %s off %.1e, limit %.1e, ν %.3e)" (vname (snd !nearest)) (fst !nearest) (0.25 *. resolution) nu else Printf.sprintf "%s (off %.1e%s)" (vname v) bd (if Hashtbl.mem args (canon v) then ", present" else ""));
+              (if bo = max_int then Printf.sprintf "unidentified (nearest %s off %.1e, limit %.1e, ν %.3e)" (vname (snd !nearest)) (fst !nearest) (window *. resolution) nu else Printf.sprintf "%s (off %.1e%s)" (vname v) bd (if Hashtbl.mem args (canon v) then ", present" else ""));
             if bo < max_int && not (Hashtbl.mem args (canon v)) then begin
               add v amp; incr found;
               blog "  %s round %d: line %.1f d %.4f″ in %s ≈ %s" out round (2.0 *. Float.pi /. nu) (amp /. arcsec) [| "ρ"; "ℓ"; "β" |].(c) (vname v)
@@ -411,7 +471,7 @@ let () =
       let poly = F.legendre_to_power deg 10.0 (Array.sub cf 0 (deg + 1)) in
       let terms = Array.mapi (fun a (v, md) ->
         let b = col.(a) in
-        let w = if md then 4 else 2 in
+        let w = 2 * (md + 1) in
         (v, Array.init w (fun x -> Float.to_int (Float.round (cf.(b + x) /. q))))) al in
       (poly, q, terms)) comps in
     (* the shipped representation, re-measured on every sample (heliocentric angle and Δr/r) *)
@@ -424,9 +484,11 @@ let () =
         Array.iter (fun (v, ints) ->
           let th = theta v j in
           let cs = cos th and sn = sin th in
-          x := !x +. (q *. ((float_of_int ints.(0) *. cs) +. (float_of_int ints.(1) *. sn)));
-          if Array.length ints = 4 then
-            x := !x +. (q *. tc /. 10.0 *. ((float_of_int ints.(2) *. cs) +. (float_of_int ints.(3) *. sn)))) terms;
+          let uk = ref 1.0 in
+          for k = 0 to (Array.length ints / 2) - 1 do
+            x := !x +. (q *. !uk *. ((float_of_int ints.(2 * k) *. cs) +. (float_of_int ints.((2 * k) + 1) *. sn)));
+            uk := !uk *. tc /. 10.0
+          done) terms;
         !x in
       let rho = ev 0 and l = ev 1 and b = ev 2 in
       let f = frames.(j) in
@@ -476,10 +538,185 @@ let () =
       (String.concat ";" (Array.to_list (Array.map (fun j -> parr 1e-11 arg_polys.(j)) kept)))
       (iarr (Array.map (fun j -> used.(j)) kept)) (comp_rec qcomps.(0)) (comp_rec qcomps.(1)) (comp_rec qcomps.(2));
     (Buffer.contents buf, Buffer.contents ebuf) in
+  (* The true (osculating) lunar node and apogee as series of the two vectors that define them, in
+     the mean ecliptic and equinox of date: the orbit normal's ecliptic components
+     (k_x, k_y) = sin i (sin Ω, −cos Ω) and the eccentricity vector (e_x, e_y), from the oracle's
+     geocentric Moon (h = r × v, e = (v × h)/μ − r̂, Spec.Moon). Arguments: Ω + θ for k and
+     ϖ + θ = (F + Ω − l) + θ for e, θ a Delaunay combination; amplitudes by least squares on the
+     Moon's daily samples; residual lines identified within the same families. The runtime takes
+     the longitudes by atan2 and the rates from the series' derivative. *)
+  let derive_points () =
+    let tstart = Unix.gettimeofday () in
+    let r = Hashtbl.find rows "Moon" in
+    let ts = Array.map fst r in
+    let ns = Array.length ts in
+    let mu = mu_of "Moon" in
+    (* J2000 ecliptic → ICRF → mean ecliptic and equinox of date (module 4's angles) *)
+    let g0 = Frames_data.fw_gamma.(0) *. arcsec and p0 = Frames_data.fw_phi.(0) *. arcsec and s0 = Frames_data.fw_psi.(0) *. arcsec in
+    let r3 a (x, y, z) = ((cos a *. x) +. (sin a *. y), (-.sin a *. x) +. (cos a *. y), z) in
+    let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
+    let to_date t v =
+      let tc = t /. 36525.0 in
+      let g = horner Frames_data.fw_gamma tc *. arcsec and p = horner Frames_data.fw_phi tc *. arcsec
+      and q = horner Frames_data.fw_psi tc *. arcsec in
+      r3 (-.q) (r1 p (r3 g (r3 (-.g0) (r1 (-.p0) (r3 s0 v))))) in
+    let kx = Array.make ns 0.0 and ky = Array.make ns 0.0 and ex = Array.make ns 0.0 and ey = Array.make ns 0.0 in
+    Array.iteri (fun j (t, st) ->
+      let rx = st.(0) and ry = st.(1) and rz = st.(2) and vx = st.(3) and vy = st.(4) and vz = st.(5) in
+      let hx = (ry *. vz) -. (rz *. vy) and hy = (rz *. vx) -. (rx *. vz) and hz = (rx *. vy) -. (ry *. vx) in
+      let hn = Float.sqrt ((hx *. hx) +. (hy *. hy) +. (hz *. hz)) in
+      let rn = Float.sqrt ((rx *. rx) +. (ry *. ry) +. (rz *. rz)) in
+      let cx = (vy *. hz) -. (vz *. hy) and cy = (vz *. hx) -. (vx *. hz) and cz = (vx *. hy) -. (vy *. hx) in
+      let (a, b, _) = to_date t (hx /. hn, hy /. hn, hz /. hn) in
+      let (c, d, _) = to_date t ((cx /. mu) -. (rx /. rn), (cy /. mu) -. (ry /. rn), (cz /. mu) -. (rz /. rn)) in
+      kx.(j) <- a; ky.(j) <- b; ex.(j) <- c; ey.(j) <- d) r;
+    let polys = [| Frames_data.arg_d; Frames_data.arg_l; Frames_data.arg_lp; Frames_data.arg_f; Frames_data.arg_om |] in
+    let polys = Array.map (Array.map (fun x -> x *. arcsec)) polys in
+    let argtab = Array.map (fun c -> Array.map (fun t -> horner c (t /. 36525.0)) ts) polys in
+    let rates = Array.map (fun c -> (horner c (ts.(ns - 1) /. 36525.0) -. horner c (ts.(0) /. 36525.0)) /. (ts.(ns - 1) -. ts.(0))) polys in
+    let us = Array.map (fun t -> t /. 365250.0) ts in
+    let fitset = Array.of_list (List.filter (fun j -> ((j * 2654435761) land 0xfffff) < 0xfffff * 60000 / ns) (List.init ns Fun.id)) in
+    let resolution = 2.0 *. Float.pi /. (ts.(ns - 1) -. ts.(0)) in
+    let theta v j = let s = ref 0.0 in Array.iteri (fun a m -> if m <> 0 then s := !s +. (float_of_int m *. argtab.(a).(j))) v; !s in
+    let freq v = let s = ref 0.0 in Array.iteri (fun a m -> if m <> 0 then s := !s +. (float_of_int m *. rates.(a))) v; Float.abs !s in
+    (* one vector: family base (Ω or ϖ), targets (x, y), tolerance on the vector *)
+    let series name (base : int array) (xs : float array) (ys : float array) tol =
+      (* value: the term's size (its modulation degree grows with it, as for the Moon) *)
+      let args = Hashtbl.create 512 in
+      let add ?(size = 0.0) v = if Array.exists (fun x -> x <> 0) v then
+        Hashtbl.replace args (Array.copy v) (Float.max size (Option.value (Hashtbl.find_opt args v) ~default:0.0)) in
+      let mdeg s = if s > 3000.0 *. tol then 3 else if s > 300.0 *. tol then 2 else if s > 30.0 *. tol then 1 else 0 in
+      let comb kd kl klp kf = Array.mapi (fun a b -> b + (match a with 0 -> kd | 1 -> kl | 2 -> klp | 3 -> kf | _ -> 0)) base in
+      for kd = -4 to 4 do for kl = -3 to 3 do for klp = -2 to 2 do for kf = -2 to 2 do
+        if abs kd + abs kl + abs klp + abs kf <= 3 then add ~size:(if (kd, kl, klp, kf) = (0, 0, 0, 0) then infinity else 0.0) (comb kd kl klp kf)
+      done done done done;
+      let deg = 4 in
+      let fit () =
+        let al = Hashtbl.fold (fun v s acc -> (v, mdeg s) :: acc) args [] |> List.sort compare |> Array.of_list in
+        let col = Array.make (Array.length al) 0 in
+        let m = ref (deg + 1) in
+        Array.iteri (fun a (_, md) -> col.(a) <- !m; m := !m + (2 * (md + 1))) al;
+        let m = !m in
+        let basis x o =
+          let j = int_of_float x in
+          let u = us.(j) in
+          F.legendre deg u o 0;
+          Array.iteri (fun a (v, md) ->
+            let th = theta v j in
+            let c = cos th and s = sin th and b = col.(a) in
+            let uk = ref 1.0 in
+            for k = 0 to md do o.(b + (2 * k)) <- !uk *. c; o.(b + (2 * k) + 1) <- !uk *. s; uk := !uk *. u done) al in
+        let c = F.least_squares_multi ~ridge:1e-8 ~ridge_from:(deg + 1) m basis (Array.map float_of_int fitset)
+          [| Array.map (fun j -> xs.(j)) fitset; Array.map (fun j -> ys.(j)) fitset |] in
+        (al, col, m, basis, c) in
+      let impact (al, col, _, _, c) a =
+        let b = col.(a) and md = snd al.(a) in
+        Array.fold_left (fun acc cf ->
+          let s = ref 0.0 in
+          for k = 0 to md do s := !s +. Float.sqrt ((cf.(b + (2 * k)) ** 2.0) +. (cf.(b + (2 * k) + 1) ** 2.0)) done;
+          Float.max acc !s) 0.0 c in
+      let prune f = let (al, _, _, _, _) = f in
+        Array.iteri (fun a (v, _) -> let i = impact f a in if i < tol then Hashtbl.remove args v else Hashtbl.replace args v i) al; fit () in
+      let f = ref (prune (fit ())) in
+      for round = 1 to 4 do
+        let (_, _, m, basis, c) = !f in
+        let o = Array.make m 0.0 in
+        let res = Array.init 2 (fun k -> let y = if k = 0 then xs else ys in Array.init ns (fun j ->
+          basis (float_of_int j) o; let s = ref 0.0 in Array.iteri (fun b x -> s := !s +. (x *. o.(b))) c.(k); y.(j) -. !s)) in
+        let found = ref 0 in
+        Array.iter (fun rc ->
+          let peaks, _ = N.spectrum_peaks ~dt:(ts.(1) -. ts.(0)) rc ~count:10 in
+          List.iter (fun (nu, amp) ->
+            if amp > tol then begin
+              let best = ref (max_int, [||]) in
+              for kd = -6 to 6 do for kl = -4 to 4 do for klp = -3 to 3 do for kf = -4 to 4 do
+                if abs kd + abs kl + abs klp + abs kf <= 7 then begin
+                  let v = comb kd kl klp kf in
+                  if Float.abs (freq v -. nu) < 0.5 *. resolution then begin
+                    let o = abs kd + abs kl + abs klp + abs kf in
+                    if o < fst !best then best := (o, v) end end
+              done done done done;
+              if fst !best < max_int && not (Hashtbl.mem args (snd !best)) then (add (snd !best); incr found)
+            end) peaks) res;
+        log "ephemeris: %s round %d: %d lines added" name round !found;
+        if !found > 0 then f := prune (fit ())
+      done;
+      (* quantized emission and its own check: the longitude from atan2 of the series *)
+      let (al, col, _, _, c) = !f in
+      let q = tol /. 8.0 in
+      let comp k =
+        let cf = c.(k) in
+        let poly = F.legendre_to_power deg 10.0 (Array.sub cf 0 (deg + 1)) in
+        let terms = Array.mapi (fun a (v, md) -> (v, Array.init (2 * (md + 1)) (fun x -> Float.to_int (Float.round (cf.(col.(a) + x) /. q))))) al in
+        (poly, terms) in
+      let cx = comp 0 and cy = comp 1 in
+      let ev (poly, terms) j =
+        let tc = ts.(j) /. 36525.0 in
+        let x = ref (horner poly tc) in
+        Array.iter (fun (v, i) -> let th = theta v j in let cs = cos th and sn = sin th in
+          let uk = ref 1.0 in
+          for k = 0 to (Array.length i / 2) - 1 do
+            x := !x +. (q *. !uk *. ((float_of_int i.(2 * k) *. cs) +. (float_of_int i.((2 * k) + 1) *. sn))); uk := !uk *. tc /. 10.0
+          done) terms;
+        !x in
+      (cx, cy, q, al, ev) in
+    (* each vector in its own mean frame: S = z e^{−iφ̄}, φ̄ the mean node Ω̄ or the mean perigee
+       ϖ̄ = F + Ω − l (module 4), z = −k_y + i k_x (node) or e_x + i e_y (perigee). S varies slowly;
+       its terms are Delaunay combinations only, and the longitude is φ̄ + arg S exactly. *)
+    let mean_of c = Array.map (fun t -> horner c (t /. 36525.0)) ts in
+    let omega = mean_of polys.(4) in
+    let varpi = Array.map2 ( +. ) (mean_of polys.(3)) (Array.map2 ( -. ) omega (mean_of polys.(1))) in
+    let rotated zr zi phi = (Array.init ns (fun j -> (zr j *. cos phi.(j)) +. (zi j *. sin phi.(j))),
+                             Array.init ns (fun j -> (zi j *. cos phi.(j)) -. (zr j *. sin phi.(j)))) in
+    let (nre, nim) = rotated (fun j -> -.ky.(j)) (fun j -> kx.(j)) omega in
+    let (are, aim) = rotated (fun j -> ex.(j)) (fun j -> ey.(j)) varpi in
+    let zero = [| 0; 0; 0; 0; 0 |] in
+    let (nx, ny, nq, nal, nev) = series "true node" zero nre nim (0.0898 *. 9.0 *. arcsec) in
+    let (ax, ay, aq, aal, aev) = series "true apogee" zero are aim (0.0549 *. 120.0 *. arcsec) in
+    let wn = ref 0.0 and wa = ref 0.0 and jn = ref 0 and ja = ref 0 and wn2 = ref 0.0 and wa2 = ref 0.0 in
+    for j = 0 to ns - 1 do
+      let node = omega.(j) +. Float.atan2 (nev ny j) (nev nx j) and node0 = Float.atan2 kx.(j) (-.ky.(j)) in
+      let apo = varpi.(j) +. Float.atan2 (aev ay j) (aev ax j) +. Float.pi and apo0 = Float.atan2 (-.ey.(j)) (-.ex.(j)) in
+      let en = Float.abs (wrap (node -. node0)) and ea = Float.abs (wrap (apo -. apo0)) in
+      if en > !wn then (wn := en; jn := j);
+      if ea > !wa then (wa := ea; ja := j);
+      if Float.abs ts.(j) < 73050.0 then (wn2 := Float.max !wn2 en; wa2 := Float.max !wa2 ea)
+    done;
+    let yr j = 2000.0 +. (ts.(j) /. 365.25) in
+    log "ephemeris: true node %d terms, max %.2f″ (year %.0f; 1800–2200 %.2f″); true apogee %d terms, max %.2f″ (year %.0f; 1800–2200 %.2f″) vs the oracle's osculating values; %.0f s"
+      (Array.length nal) (!wn /. arcsec) (yr !jn) (!wn2 /. arcsec) (Array.length aal) (!wa /. arcsec) (yr !ja) (!wa2 /. arcsec)
+      (Unix.gettimeofday () -. tstart);
+    let lit x = Printf.sprintf "%.17g" x in
+    let iarr a = "[|" ^ String.concat ";" (Array.to_list (Array.map string_of_int a)) ^ "|]" in
+    let rec_of q (poly, terms) =
+      let hdr = List.concat_map (fun (v, ints) ->
+        let nz = List.filter (fun (_, x) -> x <> 0) (List.mapi (fun j x -> (j, x)) (Array.to_list v)) in
+        ((Array.length ints / 2) - 1 + (8 * List.length nz)) :: List.map (fun (j, x) -> (j * 64) + x + 32) nz) (Array.to_list terms) in
+      Printf.sprintf "{ poly = [|%s|]; q = %s; terms = %s; coef = %s }" (String.concat ";" (Array.to_list (Array.map lit poly)))
+        (lit q) (iarr (Array.of_list hdr)) (iarr (Array.concat (List.map snd (Array.to_list terms)))) in
+    let kmax al = Array.init 5 (fun a -> Array.fold_left (fun m (v, _) -> max m (abs v.(a))) 0 al) in
+    let args = "[|" ^ String.concat ";" (Array.to_list (Array.map (fun c -> "[|" ^ String.concat ";" (Array.to_list (Array.map lit c)) ^ "|]") polys)) ^ "|]" in
+    ignore rec_of;
+    (* one term list, x and y coefficients per term (the series are fitted jointly on the same args) *)
+    let vec name q al (px, tx) (py, ty) =
+      let hdr = List.concat_map (fun ((v, _), (_, ints)) ->
+        let nz = List.filter (fun (_, x) -> x <> 0) (List.mapi (fun j x -> (j, x)) (Array.to_list v)) in
+        ((Array.length ints / 2) - 1 + (8 * List.length nz)) :: List.map (fun (j, x) -> (j * 64) + x + 32) nz)
+        (List.combine (Array.to_list al) (Array.to_list tx)) in
+      let flat t = Array.concat (List.map snd (Array.to_list t)) in
+      let parr a = "[|" ^ String.concat ";" (Array.to_list (Array.map lit a)) ^ "|]" in
+      Printf.sprintf "let %s : Ephemeris_types.vec2 = {\n  v_args = %s;\n  v_kmax = %s;\n  v_px = %s;\n  v_py = %s;\n  v_q = %s;\n  v_terms = %s;\n  v_cx = %s;\n  v_cy = %s;\n}\n\n"
+        name args (iarr (kmax al)) (parr px) (parr py) (lit q) (iarr (Array.of_list hdr)) (iarr (flat tx)) (iarr (flat ty)) in
+    vec "moon_node" nq nal nx ny ^ vec "moon_apse" aq aal ax ay in
   let chosen = match only with None -> bodies | Some l -> List.filter (fun (_, o, _, _, _, _) -> List.mem o l) bodies in
   let ds = List.map (fun b -> Domain.spawn (fun () -> derive b)) chosen in
   print_string "(* Generated by ocaml/gen/ephemeris_gen.ml from the oracle of Spec.Dynamics (Spec.Ephemeris).\n   Do not edit. Heliocentric, mean ecliptic and equinox of J2000; see ephemeris_types.ml. *)\n\n";
+  let pts = match only with
+    | None -> Some (Domain.spawn derive_points)
+    | Some l when List.mem "moon" l || List.mem "points" l -> Some (Domain.spawn derive_points)
+    | Some _ -> None in
   List.iter (fun d -> let (l, e) = Domain.join d in prerr_string l; print_string e) ds;
+  Option.iter (fun d -> print_string (Domain.join d)) pts;
   (* the nutation in longitude (module 4's series) in the same component format, so one evaluator
      serves both: Δψ = Σ (c₀ + c₁T) sin θ + c₂ cos θ (arcsec), θ over l, l′, F, D, Ω; degrees,
      quantized to 1e-6″ *)

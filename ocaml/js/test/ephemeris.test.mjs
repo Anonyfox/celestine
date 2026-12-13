@@ -25,12 +25,12 @@ function rng(seed) {
   };
 }
 const wrap = (x) => x - 360 * Math.round(x / 360);
-const PLANETS = ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
+const PLANETS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 
 test('agrees with main over 1800–2200 (main precision + frame difference)', needMain, () => {
   const r = rng(5);
   // main's budgets (″) plus the precession-rate difference at 2 centuries and margin
-  const tol = { Sun: 1, Mercury: 2, Venus: 2, Mars: 2.5, Jupiter: 3, Saturn: 3, Uranus: 5, Neptune: 6, Pluto: 5 };
+  const tol = { Sun: 1, Moon: 11, Mercury: 2, Venus: 2, Mars: 2.5, Jupiter: 3, Saturn: 3, Uranus: 5, Neptune: 6, Pluto: 5 };
   for (let k = 0; k < 400; k++) {
     const jd = 2378497 + r() * 146097;
     for (const b of PLANETS) {
@@ -41,7 +41,7 @@ test('agrees with main over 1800–2200 (main precision + frame difference)', ne
       const dl = Math.abs(wrap(w.longitude - m.longitude)) * 3600;
       const db = Math.abs(w.latitude - m.latitude) * 3600;
       assert.ok(dl < tol[b] && db < tol[b], `${b} at ${jd}: Δλ ${dl.toFixed(3)}″ Δβ ${db.toFixed(3)}″`);
-      assert.ok(Math.abs(w.distance - m.distance) / m.distance < 1e-5, `${b} distance at ${jd}`);
+      assert.ok(Math.abs(w.distance - m.distance) / m.distance < (b === 'Moon' ? 3e-4 : 1e-5), `${b} distance at ${jd}`);
       if (Math.abs(m.longitudeSpeed) > 1e-3) assert.equal(w.isRetrograde, m.isRetrograde, `${b} retrograde at ${jd}`);
     }
   }
@@ -73,4 +73,27 @@ test('options, spans and errors', () => {
   assert.throws(() => e.getAllPositions(jd, ['Vulcan']), RangeError);
   assert.throws(() => e.getSunPosition(Number.NaN), TypeError);
   assert.equal(e.Planet.Mars, 'Mars');
+});
+
+test('lunar points: shapes, mean points as main, true points within main\'s own error', needMain, () => {
+  const r = rng(7);
+  const w = (x) => x - 360 * Math.round(x / 360);
+  for (let k = 0; k < 300; k++) {
+    const jd = 2415020 + r() * 73050;
+    const mn = e.getMeanNode(jd), tn = e.getTrueNode(jd), ml = e.getMeanLilith(jd), tl = e.getTrueLilith(jd);
+    assert.ok(Math.abs(w(mn.southNode - mn.northNode - 180)) < 1e-9);
+    assert.ok(mn.isRetrograde && mn.speed < 0);
+    assert.ok(Math.abs(w(mn.northNode - main.getMeanNode(jd).northNode)) * 3600 < 5, `mean node ${jd}`);
+    assert.ok(Math.abs(w(ml.longitude - main.getMeanLilith(jd).longitude)) * 3600 < 10, `mean Lilith ${jd}`);
+    // main's true points are series approximations: up to 24′ (node) and 29° (Lilith) off ours,
+    // which is within 37″ and 280″ of JPL Horizons' osculating elements (OCaml exam)
+    assert.ok(Math.abs(w(tn.northNode - main.getTrueNode(jd).northNode)) < 0.5, `true node ${jd}`);
+    assert.ok(Math.abs(w(tl.longitude - main.getTrueLilith(jd).longitude)) < 35, `true Lilith ${jd}`);
+    assert.equal(e.getTrueNodeLongitude(jd), tn.northNode);
+    assert.equal(e.getNorthNode(jd).northNode, tn.northNode);
+    assert.equal(e.getLilith(jd).longitude, ml.longitude);
+    assert.equal(e.getPosition('TrueLilith', jd).longitude, tl.longitude);
+    assert.equal(e.getPosition('NorthNode', jd).latitude, 0);
+  }
+  assert.deepEqual([...e.DEFAULT_BODIES], [...main.DEFAULT_BODIES]);
 });

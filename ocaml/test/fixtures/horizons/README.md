@@ -121,3 +121,18 @@ arcsecond accuracy claim.
 
 Fixtures are test-only. Package `files` remains `dist`, `README.md`, and `LICENSE`;
 the runtime entry imports neither tests nor JSON fixtures.
+
+## `moon_elements.json` (rewrite, module 7)
+
+Osculating geocentric elements of the Moon from the Horizons API (EPHEM_TYPE=ELEMENTS, center
+500@399, REF_PLANE=ECLIPTIC, REF_SYSTEM=ICRF, TDB), 1900–2100 every 397 days, retrieved
+2026-12-13. Horizons' Keplerian GM (Earth + Moon) is recorded with the rows. The node (OM) and the
+perigee direction (OM, IN, W) are the reference for the rewrite's true node and true Lilith, which
+it computes as the same osculating quantities in the mean ecliptic and equinox of J2000.
+
+## `moon_element_rates.json` (rewrite, module 7)
+
+The same osculating elements at 40 epochs 1900–2100 (every 1826.17 days from JD 2415031.3), each
+at t − 6 h, t and t + 6 h (Horizons TLIST, two requests), retrieved 2026-12-13. Central differences
+of the node and the perigee direction give Horizons' osculating rates, the reference for the
+rewrite's analytic true-node and true-Lilith rates.

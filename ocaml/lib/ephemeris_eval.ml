@@ -26,22 +26,32 @@ let[@inline] poly_dpoly (c : float array) t (out : float array) =
     [args] (rad, highest multiple [kmax]) at T, into [cv], [cd]. One fast sincos per argument;
     multiples by rotation ([Spec.Numerics.sinCosMul]); each term by complex products
     ([Spec.Frames.combination]). Bodies (ρ, ℓ, β) and the nutation in longitude share it. *)
-let components (args : float array array) (kmax : int array) (comps : comp array) t (cv : float array) (cd : float array) =
-  let pd = Array.make 2 0.0 in
-  (* arguments: e^{i j θ} for j = 0..kmax_a (pairs cos, sin), and θ̇ *)
+(** Per-argument stride of an argument table: the multiples e^{i j θ} for j = 0..max kmax as
+    (cos, sin) pairs, then the rate θ̇. *)
+let stride (kmax : int array) =
+  let m = ref 0 in
+  Array.iter (fun k -> if k > !m then m := k) kmax;
+  (2 * (!m + 1)) + 1
+
+(** Argument table at T in one array: from [a · s] the multiples of argument a, at [a · s + s − 1]
+    its rate (rad/day). One fast sincos per argument, multiples by rotation
+    ([Spec.Numerics.sinCosMul]). *)
+let arg_table (args : float array array) (kmax : int array) s t =
   let na = Array.length args in
-  let off = Array.make (na + 1) 0 in
-  for a = 0 to na - 1 do Array.unsafe_set off (a + 1) (Array.unsafe_get off a + (2 * (Array.unsafe_get kmax a + 1))) done;
-  let e = Array.make (Array.unsafe_get off na) 0.0 in
-  let rate = Array.make na 0.0 in
+  let e = Array.make (na * s) 0.0 in
   for a = 0 to na - 1 do
     let km = Array.unsafe_get kmax a in
     if km > 0 then begin
-      poly_dpoly (Array.unsafe_get args a) t pd;
-      Array.unsafe_set rate a (Array.unsafe_get pd 1 /. day_per_century);
-      let o = Array.unsafe_get off a in
+      let c = Array.unsafe_get args a in
+      let v = ref 0.0 and d = ref 0.0 in
+      for i = Array.length c - 1 downto 0 do
+        d := (!d *. t) +. !v;
+        v := (!v *. t) +. Array.unsafe_get c i
+      done;
+      let o = a * s in
+      Array.unsafe_set e (o + s - 1) (!d /. day_per_century);
       Array.unsafe_set e o 1.0;
-      Numerics.sin_cos_into (Array.unsafe_get pd 0) e (o + 2);
+      Numerics.sin_cos_into !v e (o + 2);
       (* sin_cos_into writes (sin, cos); store as (cos, sin) pairs *)
       let s1 = Array.unsafe_get e (o + 2) and c1 = Array.unsafe_get e (o + 3) in
       Array.unsafe_set e (o + 2) c1;
@@ -53,6 +63,16 @@ let components (args : float array array) (kmax : int array) (comps : comp array
       done
     end
   done;
+  e
+
+(** Values and T-derivatives (per day) of a set of series components sharing argument polynomials
+    [args] (rad, highest multiple [kmax]) at T, into [cv], [cd]. One fast sincos per argument;
+    multiples by rotation ([Spec.Numerics.sinCosMul]); each term by complex products
+    ([Spec.Frames.combination]). Bodies (ρ, ℓ, β) and the nutation in longitude share it. *)
+let components (args : float array array) (kmax : int array) (comps : comp array) t (cv : float array) (cd : float array) =
+  let pd = Array.make 2 0.0 in
+  let st = stride kmax in
+  let e = arg_table args kmax st t in
   (* components ρ, λ, β and their time derivatives; terms summed in units of q with u = T/10 *)
   let u = t /. 10.0 in
   for ci = 0 to Array.length comps - 1 do
@@ -70,12 +90,12 @@ let components (args : float array array) (kmax : int array) (comps : comp array
       for x = !p + 1 to !p + cnt do
         let ent = Array.unsafe_get tm x in
         let a = ent lsr 6 and m = (ent land 63) - 32 in
-        let o = Array.unsafe_get off a + (2 * abs m) in
+        let o = (a * st) + (2 * abs m) in
         let er = Array.unsafe_get e o and ei = if m > 0 then Array.unsafe_get e (o + 1) else -.Array.unsafe_get e (o + 1) in
         let nr = (!zr *. er) -. (!zi *. ei) in
         zi := (!zr *. ei) +. (!zi *. er);
         zr := nr;
-        th := !th +. (float_of_int m *. Array.unsafe_get rate a)
+        th := !th +. (float_of_int m *. Array.unsafe_get e ((a * st) + st - 1))
       done;
       p := !p + cnt + 1;
       (* P_c, P_s in u and their u-derivatives *)
@@ -149,3 +169,56 @@ let state (b : body) t (out : float array) =
   out.(3) <- (gd *. ((a1 *. ux) +. (a2 *. vvx) +. (a3 *. wx))) +. (g *. ((d1 *. ux) +. (d2 *. vvx) +. (d3 *. wx)));
   out.(4) <- (gd *. ((a1 *. uy) +. (a2 *. vvy) +. (a3 *. wy))) +. (g *. ((d1 *. uy) +. (d2 *. vvy) +. (d3 *. wy)));
   out.(5) <- (gd *. ((a1 *. uz) +. (a2 *. vvz) +. (a3 *. wz))) +. (g *. ((d1 *. uz) +. (d2 *. vvz) +. (d3 *. wz)))
+
+(** A planar vector series at T: x, y and their rates (per day) into [out.(0..3)]. Each term's
+    argument product is formed once for both components. *)
+let vector2 (v : vec2) t (out : float array) =
+  let st = stride v.v_kmax in
+  let e = arg_table v.v_args v.v_kmax st t in
+  let u = t /. 10.0 in
+  let sx = ref 0.0 and sy = ref 0.0 and dux = ref 0.0 and duy = ref 0.0 and tx = ref 0.0 and ty = ref 0.0 in
+  let tm = v.v_terms and cx = v.v_cx and cy = v.v_cy in
+  let len = Array.length tm in
+  let p = ref 0 and q = ref 0 in
+  while !p < len do
+    let hdr = Array.unsafe_get tm !p in
+    let ord = hdr land 7 and cnt = hdr lsr 3 in
+    let zr = ref 1.0 and zi = ref 0.0 and th = ref 0.0 in
+    for x = !p + 1 to !p + cnt do
+      let ent = Array.unsafe_get tm x in
+      let a = ent lsr 6 and m = (ent land 63) - 32 in
+      let o = (a * st) + (2 * abs m) in
+      let er = Array.unsafe_get e o and ei = if m > 0 then Array.unsafe_get e (o + 1) else -.Array.unsafe_get e (o + 1) in
+      let nr = (!zr *. er) -. (!zi *. ei) in
+      zi := (!zr *. ei) +. (!zi *. er);
+      zr := nr;
+      th := !th +. (float_of_int m *. Array.unsafe_get e ((a * st) + st - 1))
+    done;
+    p := !p + cnt + 1;
+    let q0 = !q in
+    let ac = ref 0.0 and as_ = ref 0.0 and dac = ref 0.0 and das = ref 0.0 in
+    let bc = ref 0.0 and bs = ref 0.0 and dbc = ref 0.0 and dbs = ref 0.0 in
+    for o = ord downto 0 do
+      let i = q0 + (2 * o) in
+      dac := (!dac *. u) +. !ac; ac := (!ac *. u) +. float_of_int (Array.unsafe_get cx i);
+      das := (!das *. u) +. !as_; as_ := (!as_ *. u) +. float_of_int (Array.unsafe_get cx (i + 1));
+      dbc := (!dbc *. u) +. !bc; bc := (!bc *. u) +. float_of_int (Array.unsafe_get cy i);
+      dbs := (!dbs *. u) +. !bs; bs := (!bs *. u) +. float_of_int (Array.unsafe_get cy (i + 1))
+    done;
+    q := q0 + (2 * (ord + 1));
+    sx := !sx +. ((!ac *. !zr) +. (!as_ *. !zi));
+    sy := !sy +. ((!bc *. !zr) +. (!bs *. !zi));
+    dux := !dux +. ((!dac *. !zr) +. (!das *. !zi));
+    duy := !duy +. ((!dbc *. !zr) +. (!dbs *. !zi));
+    tx := !tx +. (!th *. ((!as_ *. !zr) -. (!ac *. !zi)));
+    ty := !ty +. (!th *. ((!bs *. !zr) -. (!bc *. !zi)))
+  done;
+  let qv = v.v_q in
+  let px = v.v_px and py = v.v_py in
+  let vx = ref 0.0 and dx = ref 0.0 and vy = ref 0.0 and dy = ref 0.0 in
+  for i = Array.length px - 1 downto 0 do dx := (!dx *. t) +. !vx; vx := (!vx *. t) +. Array.unsafe_get px i done;
+  for i = Array.length py - 1 downto 0 do dy := (!dy *. t) +. !vy; vy := (!vy *. t) +. Array.unsafe_get py i done;
+  Array.unsafe_set out 0 (!vx +. (qv *. !sx));
+  Array.unsafe_set out 1 (!vy +. (qv *. !sy));
+  Array.unsafe_set out 2 ((!dx /. day_per_century) +. (qv *. ((!dux /. (10.0 *. day_per_century)) +. !tx)));
+  Array.unsafe_set out 3 ((!dy /. day_per_century) +. (qv *. ((!duy /. (10.0 *. day_per_century)) +. !ty)))

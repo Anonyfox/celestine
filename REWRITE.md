@@ -95,11 +95,11 @@ atan2, Estrin), not before.
 - Beat: `getMercuryPosition`, `getPlutoPosition`, `ephemeris.getAllPositions` (ten bodies), precise
   small bodies.
 
-### 6. Moon (D + F)
+### 6. Moon (D + F) — [x] done ([docs](ocaml/docs/ephemeris.md))
 Main problem in Delaunay arguments (Hill–Brown), plus planetary, figure and tidal terms derived
 from module 3. One sin/cos each for D, l, l′, F; multiples by rotation. Beat: `getMoonPosition`.
 
-### 7. Lunar points
+### 7. Lunar points — [x] done ([docs](ocaml/docs/ephemeris.md))
 Mean node and apogee = the secular part of module 6 (derived, not copied). True node and apogee
 = the osculating elements of the Moon's state (lift `attic/formal/Principles/LunarAxes`).
 

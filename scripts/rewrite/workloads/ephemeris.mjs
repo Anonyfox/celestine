@@ -24,9 +24,29 @@ const noSpeed = (name) => ({
 });
 const PLANETS = ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 
+const point = (fn) => ({
+  name: `ephemeris.${fn}`,
+  inputs: (rand) => many(rand, jd),
+  main: (m) => m.ephemeris[fn],
+  rewrite: (d) => d.ephemeris[fn],
+});
+
 export const workloads = [
-  ...['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].map(one),
+  ...['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].map(one),
+  ...['getMeanNode', 'getTrueNode', 'getMeanLilith', 'getTrueLilith'].map(point),
   ...['Sun', 'Mars', 'Saturn'].map(noSpeed),
+  {
+    name: 'ephemeris.getAllPositions (main default set: Sun … Pluto, nodes, Lilith, small bodies)',
+    inputs: (rand) => many(rand, (r) => 2305447.5 + r() * 328700),
+    main: (m) => {
+      const f = m.ephemeris.getAllPositions;
+      return (x) => f(x);
+    },
+    rewrite: (d) => {
+      const f = d.ephemeris.getAllPositions;
+      return (x) => f(x);
+    },
+  },
   {
     name: 'ephemeris.getAllPositions (Sun … Pluto)',
     inputs: (rand) => many(rand, jd),

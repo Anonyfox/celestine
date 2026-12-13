@@ -1,8 +1,9 @@
-# Ephemeris: Sun, planets, Pluto, small bodies (module 5)
+# Ephemeris: Sun, Moon, planets, Pluto, small bodies, lunar points (modules 5–7)
 
 Spec: [formal/Spec/Ephemeris.lean](../../formal/Spec/Ephemeris.lean) (reconstruction identities,
-first-order integration, retrograde flag) and [formal/Spec/Orbit.lean](../../formal/Spec/Orbit.lean)
-(Kepler state of equinoctial elements). Derivation: [ocaml/gen/ephemeris_gen.ml](../gen/ephemeris_gen.ml).
+first-order integration, retrograde flag), [formal/Spec/Orbit.lean](../../formal/Spec/Orbit.lean)
+(Kepler state of equinoctial elements) and [formal/Spec/Moon.lean](../../formal/Spec/Moon.lean)
+(apparent Moon, node and eccentricity-vector identities and rates). Derivation: [ocaml/gen/ephemeris_gen.ml](../gen/ephemeris_gen.ml).
 Engine: [ephemeris_eval.ml](../lib/ephemeris_eval.ml), [ephemeris.ml](../lib/ephemeris.ml).
 JS: `celestine/ephemeris`.
 
@@ -74,6 +75,57 @@ displacement such as the great inequality leaves no quadratic cross terms
 - **The hybrid.** Analytic short-period terms plus oracle-fitted long-period ones: 8–15″ for Mars to
   Uranus.
 - **Higher-degree element polynomials for Chiron.** No gain; edge oscillation for the asteroids.
+
+## The Moon (module 6)
+
+- **Base orbit.** A circle in the J2000 ecliptic at the mean distance and the mean longitude L(T)
+  (Legendre fit of the oracle's longitude). The residual ρ, ℓ, β is then the classical lunar
+  series in log distance, longitude and latitude.
+- **Arguments.** Module 4's Delaunay arguments D, l, l′, F (derived from the same oracle), with
+  seeds up to order 4, plus the planets' mean longitudes.
+- **Identification.** Lines are matched within half a frequency bin, which the dense lunar spectrum
+  needs: up to order 8 in D, l, l′, F, sidebands of present terms, and planetary
+  near-commensurabilities a λ₁ + b λ₂ (|a|, |b| ≤ 20) with low-order Delaunay arguments. The
+  last family is where the great Venus term 18♀ − 16⊕ − l (13.5″, 271 years) comes from. Six
+  rounds of 16 lines per component.
+- **Time dependence.** The largest inequalities carry a time dependence up to cubic, because their
+  amplitudes and phases drift over 2000 years.
+- **Least squares** uses a fixed pseudo-random 60 000 of the 730 000 daily samples; residual
+  spectra use all of them.
+- **Apparent place.** G − τĠ: the Moon at t − τ seen from Earth at t plus annual aberration,
+  whose τv⊕ terms cancel. Certified against the exact construction to 3e-4″. No Earth state is
+  needed.
+
+449 terms; against the oracle 5.7″ (1000–3000) and 3.7″ (1800–2200); against Horizons 2.97″ in
+longitude and 0.97″ in latitude (main: 8″ and 1.4″).
+
+## Lunar points (module 7)
+
+- **Mean node and mean Lilith.** Module 4's Delaunay polynomials: Ω, and ϖ + 180° with
+  ϖ = F + Ω − l. Rates are their derivatives. They agree with main to 0.6″ and 3.4″.
+- **True node and true Lilith.** The osculating node and apogee of the Moon's geocentric orbit
+  (μ = G(M⊕ + M☾)).
+  - **Derivation.** From each daily oracle state, the generator forms the orbit normal's ecliptic
+    projection and the eccentricity vector, in the mean ecliptic of date. Each is expressed in
+    its own mean frame, S = z e^{−iφ̄} with φ̄ = Ω̄ or ϖ̄. S varies slowly, its terms are
+    Delaunay combinations, and it is fitted like the bodies.
+  - **Runtime.** The longitude is φ̄ + arg S exactly, which covers the apogee's ±30° swings near
+    low eccentricity. The rate is φ̄̇ + (S_x Ṡ_y − S_y Ṡ_x)/|S|².
+  - **Size.** 28 and 31 terms.
+  - **Accuracy against JPL Horizons' osculating elements** (fixtures `moon_elements.json` and
+    `moon_element_rates.json`):
+    - true node within 56″, true Lilith within 526″;
+    - rates within 3.7e-3 and 6.2e-2 °/day.
+
+    Main's true node is off by up to 1427″ (speed 0.17 °/day) and its true Lilith by up to 29°
+    (speed 6 °/day).
+- **Speed.** Mean and true points beat main: true node about 0.75×, true Lilith about 0.8–0.95×
+  per call (the term loop and a four-argument table are the whole cost). That sets the
+  truncation. The more accurate settings measured were 69 and 74 terms, giving 12.8″ and 50.5″
+  against Horizons at 1.7–2× main's time.
+- **Physics check.** The exact rate identities ḣ = r × a and ė = (a × h + v × ḣ)/μ, with the Sun's
+  tidal acceleration, are kept as an independent state-based computation in the exam. Their rates
+  match Horizons to 0.1–0.2%.
 
 ## Engine (stage F)
 

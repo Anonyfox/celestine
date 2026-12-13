@@ -18,7 +18,13 @@ type position = {
 let c_au_day = 173.14463267424034
 let rad_to_deg = 57.29577951308232
 
-let in_domain (lo, hi) jd = let d = jd -. 2451545.0 in d >= lo && d <= hi
+let j2000 = 2451545.0
+let days_per_century = 36525.0
+
+(** Julian centuries TT from J2000. *)
+let centuries jd = (jd -. j2000) /. days_per_century
+
+let in_domain (lo, hi) jd = let d = jd -. j2000 in d >= lo && d <= hi
 
 (* The derived ephemeris is in the mean ecliptic and equinox of J2000; the frame of date follows
    by module 4's precession, M(T) = R3(−ψ̄)R1(φ̄)R3(γ̄) · (R3(−ψ̄₀)R1(φ̄₀)R3(γ̄₀))ᵀ, with Ṁ for the
@@ -27,7 +33,7 @@ let arcsec_rad = Float.pi /. 648000.0
 let poly_d (c : float array) t =
   let v = ref 0.0 and d = ref 0.0 in
   for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
-  (!v *. arcsec_rad, !d *. arcsec_rad /. 36525.0)
+  (!v *. arcsec_rad, !d *. arcsec_rad /. days_per_century)
 
 (* R3(a)·X for a 3×3 row-major X, written into o (rows 0, 1 mix; row 2 copies) *)
 let[@inline] r3x ca sa (x : float array) (o : float array) =
@@ -96,7 +102,7 @@ let earth_state t (out : float array) = Ephemeris_eval.state Ephemeris_data.eart
 let nutation_lon jd =
   let n = Ephemeris_data.nutation in
   let v = Array.make 1 0.0 and d = Array.make 1 0.0 in
-  Ephemeris_eval.components n.n_args n.n_kmax n.n_comps ((jd -. 2451545.0) /. 36525.0) v d;
+  Ephemeris_eval.components n.n_args n.n_kmax n.n_comps (centuries jd) v d;
   (v.(0), d.(0))
 
 let finish (m, md) jd dist x y z xd yd zd ~speed ~nutation =
@@ -151,7 +157,7 @@ let geocentric (b : Ephemeris_types.body) t (e : float array) =
 
 (** Apparent geocentric position of a heliocentric body [b] given Earth's inertial state [e]. *)
 let apparent fr (b : Ephemeris_types.body) jd (e : float array) ~speed ~nutation =
-  let (dist, x, y, z, xd, yd, zd) = geocentric b ((jd -. 2451545.0) /. 36525.0) e in
+  let (dist, x, y, z, xd, yd, zd) = geocentric b (centuries jd) e in
   finish fr jd dist x y z xd yd zd ~speed ~nutation
 
 (** Apparent geocentric Sun: −Earth (heliocentric origin), with aberration. *)
@@ -162,16 +168,79 @@ let sun_apparent fr jd (e : float array) ~speed ~nutation =
   finish fr jd dist (-.e.(0) +. (k *. e.(3))) (-.e.(1) +. (k *. e.(4))) (-.e.(2) +. (k *. e.(5)))
     (-.e.(3) +. (k *. ae 0)) (-.e.(4) +. (k *. ae 1)) (-.e.(5) +. (k *. ae 2)) ~speed ~nutation
 
+(** Apparent geocentric Moon ([Spec.Moon] module doc): the Moon at t − τ seen from Earth at t plus
+    annual aberration is G − τĠ to O(τ²) (τ ≈ 1.3 s), the two τ v⊕ terms cancelling. No Earth
+    state is needed. *)
+let moon_apparent fr jd ~speed ~nutation =
+  let p = Array.make 6 0.0 in
+  Ephemeris_eval.state Ephemeris_data.moon (centuries jd) p;
+  let dist = Float.sqrt ((p.(0) *. p.(0)) +. (p.(1) *. p.(1)) +. (p.(2) *. p.(2))) in
+  let tau = dist /. c_au_day in
+  finish fr jd dist (p.(0) -. (tau *. p.(3))) (p.(1) -. (tau *. p.(4))) (p.(2) -. (tau *. p.(5))) p.(3) p.(4) p.(5) ~speed ~nutation
+
+(* ---- lunar points ([Spec.Moon]) ---- *)
+
+(** True (osculating) ascending node and apogee of the Moon's geometric geocentric orbit, with
+    exact rates: h = r × v, e = (v × h)/μ − r̂, ḣ = r × a, ė = (a × h + v × ḣ)/μ, a the Sun's tidal
+    acceleration on the Earth–Moon pair ([Spec.Moon.momentum_rate], [eccentricity_rate]). Built in
+    the inertial J2000 frame; h, e and their rates are then rotated into the frame of date
+    (M x, M ẋ + Ṁ x), so no velocity of the rotating axes enters. Returns (node °, node °/day,
+    apogee °, apogee °/day). *)
+let true_points (m, md) t (e : float array) =
+  let g = Array.make 6 0.0 in
+  Ephemeris_eval.state Ephemeris_data.moon t g;
+  let mu = Ephemeris_data.moon.mu in
+  let cross ax ay az bx by bz = ((ay *. bz) -. (az *. by), (az *. bx) -. (ax *. bz), (ax *. by) -. (ay *. bx)) in
+  let rx = g.(0) and ry = g.(1) and rz = g.(2) and vx = g.(3) and vy = g.(4) and vz = g.(5) in
+  let hx, hy, hz = cross rx ry rz vx vy vz in
+  let rho = Float.sqrt ((rx *. rx) +. (ry *. ry) +. (rz *. rz)) in
+  let cx, cy, cz = cross vx vy vz hx hy hz in
+  let ex = (cx /. mu) -. (rx /. rho) and ey = (cy /. mu) -. (ry /. rho) and ez = (cz /. mu) -. (rz /. rho) in
+  (* the Sun's tidal acceleration: S = −Earth (geocentric Sun) *)
+  let sx = -.e.(0) and sy = -.e.(1) and sz = -.e.(2) in
+  let dx = sx -. rx and dy = sy -. ry and dz = sz -. rz in
+  let d3 = let d = Float.sqrt ((dx *. dx) +. (dy *. dy) +. (dz *. dz)) in d *. d *. d in
+  let s3 = let s = Float.sqrt ((sx *. sx) +. (sy *. sy) +. (sz *. sz)) in s *. s *. s in
+  let ax = gm_sun *. ((dx /. d3) -. (sx /. s3)) and ay = gm_sun *. ((dy /. d3) -. (sy /. s3))
+  and az = gm_sun *. ((dz /. d3) -. (sz /. s3)) in
+  let hdx, hdy, hdz = cross rx ry rz ax ay az in
+  let p1x, p1y, p1z = cross ax ay az hx hy hz and p2x, p2y, p2z = cross vx vy vz hdx hdy hdz in
+  let edx = (p1x +. p2x) /. mu and edy = (p1y +. p2y) /. mu and edz = (p1z +. p2z) /. mu in
+  (* into the frame of date: rows 0 and 1 suffice for ecliptic longitudes *)
+  let rot i x y z = (m.(3 * i) *. x) +. (m.((3 * i) + 1) *. y) +. (m.((3 * i) + 2) *. z) in
+  let rotd i x y z xd yd zd = rot i xd yd zd +. (md.(3 * i) *. x) +. (md.((3 * i) + 1) *. y) +. (md.((3 * i) + 2) *. z) in
+  let hX = rot 0 hx hy hz and hY = rot 1 hx hy hz in
+  let hXd = rotd 0 hx hy hz hdx hdy hdz and hYd = rotd 1 hx hy hz hdx hdy hdz in
+  let eX = rot 0 ex ey ez and eY = rot 1 ex ey ez in
+  let eXd = rotd 0 ex ey ez edx edy edz and eYd = rotd 1 ex ey ez edx edy edz in
+  (* node along ẑ × h = (−h_y, h_x, 0); apogee along −e *)
+  let node = Float.atan2 hX (-.hY) *. rad_to_deg in
+  let node_rate = ((hX *. hYd) -. (hY *. hXd)) /. ((hX *. hX) +. (hY *. hY)) *. rad_to_deg in
+  let apo = Float.atan2 (-.eY) (-.eX) *. rad_to_deg in
+  let apo_rate = ((eX *. eYd) -. (eY *. eXd)) /. ((eX *. eX) +. (eY *. eY)) *. rad_to_deg in
+  (Numerics.norm_deg node, node_rate, Numerics.norm_deg apo, apo_rate)
+
+(** A lunar point as a position: ecliptic longitude of date (plus nutation on request), latitude
+    and distance 0, retrograde when the longitude decreases. *)
+let point jd lon rate ~speed ~nutation =
+  let nut, nut_rate = if nutation then nutation_lon jd else (0.0, 0.0) in
+  let rate = rate +. nut_rate in
+  { longitude = Numerics.norm_deg (lon +. nut); latitude = 0.0; distance = 0.0;
+    longitude_speed = (if speed then rate else 0.0); is_retrograde = speed && rate < 0.0 }
+
 type body =
-  | Sun | Mercury | Venus | Mars | Jupiter | Saturn | Uranus | Neptune | Pluto
+  | Sun | Moon | Mercury | Venus | Mars | Jupiter | Saturn | Uranus | Neptune | Pluto
+  | NorthNode | SouthNode | TrueNorthNode | TrueSouthNode | Lilith | TrueLilith
   | Chiron | Ceres | Pallas | Juno | Vesta
 
+(** Series of a physical body (the Sun's is Earth's). *)
 let data = function
   | Mercury -> Ephemeris_data.mercury | Venus -> Ephemeris_data.venus | Mars -> Ephemeris_data.mars
   | Jupiter -> Ephemeris_data.jupiter | Saturn -> Ephemeris_data.saturn | Uranus -> Ephemeris_data.uranus
   | Neptune -> Ephemeris_data.neptune | Pluto -> Ephemeris_data.pluto | Chiron -> Ephemeris_data.chiron
   | Ceres -> Ephemeris_data.ceres | Pallas -> Ephemeris_data.pallas | Juno -> Ephemeris_data.juno
-  | Vesta -> Ephemeris_data.vesta | Sun -> Ephemeris_data.earth
+  | Vesta -> Ephemeris_data.vesta | Sun -> Ephemeris_data.earth | Moon -> Ephemeris_data.moon
+  | NorthNode | SouthNode | TrueNorthNode | TrueSouthNode | Lilith | TrueLilith -> invalid_arg "Ephemeris.data: a lunar point"
 
 let domain = function
   | Chiron -> Ephemeris_data.chiron_domain | Ceres -> Ephemeris_data.ceres_domain
@@ -180,31 +249,121 @@ let domain = function
 
 let nan_position = { longitude = Float.nan; latitude = Float.nan; distance = Float.nan; longitude_speed = Float.nan; is_retrograde = false }
 
+(** Lunar node and Lilith results in main's shapes, built directly (one object per call).
+    Mean node Ω and mean apogee ϖ + 180° (ϖ = F + Ω − l): module 4's Delaunay polynomials, mean
+    ecliptic and equinox of date ([Spec.Moon.mean_perigee]). True node and true apogee: each
+    defining vector (the orbit normal's ecliptic projection, the eccentricity vector) carried in its
+    own mean frame, S = z e^{−iφ̄}: the longitude is φ̄ + arg S ([Spec.Moon.node_on_ecliptic]; the
+    apogee 180° beyond), the rate φ̄̇ + (S_x Ṡ_y − S_y Ṡ_x)/|S|² ([Spec.Ephemeris.longitude_rate]). *)
+type node_result = {
+  north_node : float; [@mel.as "northNode"]
+  south_node : float; [@mel.as "southNode"]
+  n_speed : float; [@mel.as "speed"]
+  n_retrograde : bool; [@mel.as "isRetrograde"]
+}
+type apse_result = {
+  a_longitude : float; [@mel.as "longitude"]
+  a_speed : float; [@mel.as "speed"]
+  a_retrograde : bool; [@mel.as "isRetrograde"]
+}
+let deg_of_arcsec = 1.0 /. 3600.0
+let rate_of_arcsec = 1.0 /. 3600.0 /. days_per_century
+
+(* φ̄ + arg S of a point series into [o]: o.(0) longitude °, o.(1) rate °/day ([o] also serves as
+   the series' x, y, ẋ, ẏ buffer) *)
+let point_into (v : Ephemeris_types.vec2) t base base_rate (o : float array) =
+  Ephemeris_eval.vector2 v t o;
+  let x = Array.unsafe_get o 0 and y = Array.unsafe_get o 1 in
+  let rate = base_rate +. (((x *. Array.unsafe_get o 3) -. (y *. Array.unsafe_get o 2)) /. ((x *. x) +. (y *. y)) *. rad_to_deg) in
+  Array.unsafe_set o 0 (Numerics.norm_deg (base +. (Float.atan2 y x *. rad_to_deg)));
+  Array.unsafe_set o 1 rate
+
+(* the mean perigee ϖ = F + Ω − l as one polynomial (arcsec in T), from module 4's coefficients *)
+let perigee_poly =
+  Array.init (Array.length Frames_data.arg_f) (fun i ->
+    Frames_data.arg_f.(i) +. Frames_data.arg_om.(i) -. Frames_data.arg_l.(i))
+
+let mean_node_of jd =
+  let t = centuries jd in
+  let c = Frames_data.arg_om in
+  let v = ref 0.0 and d = ref 0.0 in
+  for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
+  let n = Numerics.norm_deg (!v *. deg_of_arcsec) and nd = !d *. rate_of_arcsec in
+  { north_node = n; south_node = Numerics.norm_deg (n +. 180.0); n_speed = nd; n_retrograde = nd < 0.0 }
+let true_node_of jd =
+  let t = centuries jd in
+  let c = Frames_data.arg_om in
+  let v = ref 0.0 and d = ref 0.0 in
+  for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
+  let o = Array.make 4 0.0 in
+  point_into Ephemeris_data.moon_node t (!v *. deg_of_arcsec) (!d *. rate_of_arcsec) o;
+  let n = Array.unsafe_get o 0 and nd = Array.unsafe_get o 1 in
+  { north_node = n; south_node = Numerics.norm_deg (n +. 180.0); n_speed = nd; n_retrograde = nd < 0.0 }
+let mean_lilith_of jd =
+  let t = centuries jd in
+  let c = perigee_poly in
+  let v = ref 0.0 and d = ref 0.0 in
+  for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
+  let ad = !d *. rate_of_arcsec in
+  { a_longitude = Numerics.norm_deg ((!v *. deg_of_arcsec) +. 180.0); a_speed = ad; a_retrograde = ad < 0.0 }
+let true_lilith_of jd =
+  let t = centuries jd in
+  let c = perigee_poly in
+  let v = ref 0.0 and d = ref 0.0 in
+  for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
+  let o = Array.make 4 0.0 in
+  point_into Ephemeris_data.moon_apse t ((!v *. deg_of_arcsec) +. 180.0) (!d *. rate_of_arcsec) o;
+  let ad = Array.unsafe_get o 1 in
+  { a_longitude = Array.unsafe_get o 0; a_speed = ad; a_retrograde = ad < 0.0 }
+
+(* what a body needs beyond its own series: the frame of date (physical bodies) and Earth's state
+   (everything but the Moon and the lunar points) *)
+let is_point = function
+  | NorthNode | SouthNode | TrueNorthNode | TrueSouthNode | Lilith | TrueLilith -> true
+  | _ -> false
+let needs_earth b = not (is_point b) && b <> Moon
+
+(** One body at one date, given the frame of date and Earth's state where the body needs them. *)
+let one fr jd (earth : float array) b ~speed ~nutation =
+  if not (in_domain (domain b) jd) then nan_position
+  else match b with
+  | Moon -> moon_apparent fr jd ~speed ~nutation
+  | Sun -> sun_apparent fr jd earth ~speed ~nutation
+  | NorthNode -> let r = mean_node_of jd in point jd r.north_node r.n_speed ~speed ~nutation
+  | SouthNode -> let r = mean_node_of jd in point jd r.south_node r.n_speed ~speed ~nutation
+  | Lilith -> let r = mean_lilith_of jd in point jd r.a_longitude r.a_speed ~speed ~nutation
+  | TrueNorthNode -> let r = true_node_of jd in point jd r.north_node r.n_speed ~speed ~nutation
+  | TrueSouthNode -> let r = true_node_of jd in point jd r.south_node r.n_speed ~speed ~nutation
+  | TrueLilith -> let r = true_lilith_of jd in point jd r.a_longitude r.a_speed ~speed ~nutation
+  | _ -> apparent fr (data b) jd earth ~speed ~nutation
+
+let no_frame = ([||], [||])
+
 (** Position of a body at a TT Julian Date (NaN fields outside the body's domain). *)
 let position ?(speed = true) ?(nutation = false) b jd =
-  if not (in_domain (domain b) jd) then nan_position
-  else begin
-    let e = Array.make 6 0.0 in
-    let t = (jd -. 2451545.0) /. 36525.0 in
-    let fr = date_frame t in
-    earth_state t e;
-    match b with
-    | Sun -> sun_apparent fr jd e ~speed ~nutation
-    | _ -> apparent fr (data b) jd e ~speed ~nutation
-  end
+  let t = centuries jd in
+  let fr = if is_point b then no_frame else date_frame t in
+  let earth = Array.make 6 0.0 in
+  if needs_earth b then earth_state t earth;
+  one fr jd earth b ~speed ~nutation
 
-(** Several bodies at one date, sharing Earth's state. *)
+(** Several bodies at one date, sharing the frame of date and Earth's state. *)
 let positions ?(speed = true) ?(nutation = false) (bs : body array) jd =
-  let e = Array.make 6 0.0 in
-  let t = (jd -. 2451545.0) /. 36525.0 in
-  let fr = date_frame t in
-  earth_state t e;
-  Array.map (fun b ->
-    if not (in_domain (domain b) jd) then nan_position
-    else match b with Sun -> sun_apparent fr jd e ~speed ~nutation | _ -> apparent fr (data b) jd e ~speed ~nutation) bs
+  let t = centuries jd in
+  let fr = if Array.for_all is_point bs then no_frame else date_frame t in
+  let earth = Array.make 6 0.0 in
+  if Array.exists needs_earth bs then earth_state t earth;
+  Array.map (fun b -> one fr jd earth b ~speed ~nutation) bs
 
-(* JS-facing entry points (plain positional arguments; bodies by index in [bodies]) *)
-let bodies = [| Sun; Mercury; Venus; Mars; Jupiter; Saturn; Uranus; Neptune; Pluto; Chiron; Ceres; Pallas; Juno; Vesta |]
-let body_names = [| "Sun"; "Mercury"; "Venus"; "Mars"; "Jupiter"; "Saturn"; "Uranus"; "Neptune"; "Pluto"; "Chiron"; "Ceres"; "Pallas"; "Juno"; "Vesta" |]
+(* JS-facing entry points (plain positional arguments; bodies by index in [bodies], main's order) *)
+
+
+
+
+let bodies = [| Sun; Moon; Mercury; Venus; Mars; Jupiter; Saturn; Uranus; Neptune; Pluto; NorthNode; SouthNode;
+                TrueNorthNode; TrueSouthNode; Lilith; TrueLilith; Chiron; Ceres; Pallas; Juno; Vesta |]
+let body_names = [| "Sun"; "Moon"; "Mercury"; "Venus"; "Mars"; "Jupiter"; "Saturn"; "Uranus"; "Neptune"; "Pluto";
+                    "NorthNode"; "SouthNode"; "TrueNorthNode"; "TrueSouthNode"; "Lilith"; "TrueLilith";
+                    "Chiron"; "Ceres"; "Pallas"; "Juno"; "Vesta" |]
 let position_at (i : int) jd speed nutation = position ~speed ~nutation (Array.unsafe_get bodies i) jd
 let positions_at (is : int array) jd speed nutation = positions ~speed ~nutation (Array.map (fun i -> Array.unsafe_get bodies i) is) jd
