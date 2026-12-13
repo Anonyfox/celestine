@@ -723,20 +723,23 @@ let () =
   let nt = Frames_data.nutation_terms in
   let mul = Frames_data.nutation_multipliers and cf = Frames_data.nutation_coefficients in
   let q = 1e-6 in
-  let hdr = ref [] and ints = ref [] and kmax = Array.make 5 0 in
+  let hdr = ref [] and ints = ref [] and eints = ref [] and kmax = Array.make 5 0 in
   for i = 0 to nt - 1 do
     let m = Array.sub mul (5 * i) 5 in
     let nz = List.filter (fun (_, x) -> x <> 0) (List.mapi (fun j x -> (j, x)) (Array.to_list m)) in
     Array.iteri (fun j x -> kmax.(j) <- max kmax.(j) (abs x)) m;
     hdr := !hdr @ ((1 + (8 * List.length nz)) :: List.map (fun (j, x) -> (j * 64) + x + 32) nz);
     let r x = Float.to_int (Float.round (x /. q)) in
-    ints := !ints @ [ r cf.((6 * i) + 2); r cf.(6 * i); 0; r (10.0 *. cf.((6 * i) + 1)) ]
+    ints := !ints @ [ r cf.((6 * i) + 2); r cf.(6 * i); 0; r (10.0 *. cf.((6 * i) + 1)) ];
+    (* Δε = Σ (c₃ + c₄T) cos θ + c₅ sin θ *)
+    eints := !eints @ [ r cf.((6 * i) + 3); r cf.((6 * i) + 5); r (10.0 *. cf.((6 * i) + 4)); 0 ]
   done;
   let lit x = Printf.sprintf "%.17g" x in
   let polys = [| Frames_data.arg_l; Frames_data.arg_lp; Frames_data.arg_f; Frames_data.arg_d; Frames_data.arg_om |] in
-  Printf.printf "let nutation : Ephemeris_types.nut = {\n  n_args = [|%s|];\n  n_kmax = [|%s|];\n  n_comps = [|{ poly = [|0.|]; q = %s; terms = [|%s|]; coef = [|%s|] }|];\n}\n"
+  Printf.printf "let nutation : Ephemeris_types.nut = {\n  n_args = [|%s|];\n  n_kmax = [|%s|];\n  n_comps = [|{ poly = [|0.|]; q = %s; terms = [|%s|]; coef = [|%s|] };\n    { poly = [|0.|]; q = %s; terms = [|%s|]; coef = [|%s|] }|];\n}\n"
     (String.concat ";" (Array.to_list (Array.map (fun c -> "[|" ^ String.concat ";" (Array.to_list (Array.map (fun x -> lit (x *. arcsec)) c)) ^ "|]") polys)))
     (String.concat ";" (Array.to_list (Array.map string_of_int kmax)))
     (lit (q /. 3600.0))
-    (String.concat ";" (List.map string_of_int !hdr)) (String.concat ";" (List.map string_of_int !ints));
+    (String.concat ";" (List.map string_of_int !hdr)) (String.concat ";" (List.map string_of_int !ints))
+    (lit (q /. 3600.0)) (String.concat ";" (List.map string_of_int !hdr)) (String.concat ";" (List.map string_of_int !eints));
   log "ephemeris: done in %.0f s" (Unix.gettimeofday () -. t0)

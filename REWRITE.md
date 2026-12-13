@@ -103,6 +103,11 @@ from module 3. One sin/cos each for D, l, l′, F; multiples by rotation. Beat: 
 Mean node and apogee = the secular part of module 6 (derived, not copied). True node and apogee
 = the osculating elements of the Moon's state (lift `attic/formal/Principles/LunarAxes`).
 
+### 7b. Observation — [x] done ([docs](ocaml/docs/observe.md))
+Topocentric places (parallax, diurnal aberration, WGS84 observer, UT1 for rotation and TT for
+bodies), horizontal coordinates and hour angle, phase, separation, disks, horizon altitudes:
+the foundation of rise/set, eclipses and phases (module 11). Exam: Horizons observer tables.
+
 ### 8. Zodiac · 9. Houses · 10. Aspects — [x] done ([zodiac](ocaml/docs/zodiac.md), [houses](ocaml/docs/houses.md), [aspects](ocaml/docs/aspects.md))
 Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
 (Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.

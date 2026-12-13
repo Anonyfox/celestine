@@ -97,13 +97,17 @@ let earth_state t (out : float array) = Ephemeris_eval.state Ephemeris_data.eart
     inertial J2000 ecliptic: rotated into the frame of date, (M x, M ẋ + Ṁ x). Light time and
     aberration are applied before, in the inertial frame, so the frame's own motion during the
     light time never enters. *)
-(** Nutation in longitude (degrees) and its rate (degrees/day) at a TT Julian Date: module 4's
-    series, carried in the ephemeris data and evaluated by the same series evaluator. *)
-let nutation_lon jd =
+(** Nutation in longitude and obliquity (degrees) and their rates (degrees/day) at a TT Julian
+    Date: module 4's series, carried in the ephemeris data and evaluated by the same series
+    evaluator. [| Δψ; Δε; Δψ̇; Δε̇ |]. *)
+let nutation_at jd =
   let n = Ephemeris_data.nutation in
-  let v = Array.make 1 0.0 and d = Array.make 1 0.0 in
+  let v = Array.make 2 0.0 and d = Array.make 2 0.0 in
   Ephemeris_eval.components n.n_args n.n_kmax n.n_comps (centuries jd) v d;
-  (v.(0), d.(0))
+  [| v.(0); v.(1); d.(0); d.(1) |]
+
+(** Nutation in longitude (degrees) and its rate (degrees/day). *)
+let nutation_lon jd = let n = nutation_at jd in (n.(0), n.(2))
 
 let finish (m, md) jd dist x y z xd yd zd ~speed ~nutation =
   let rx = (m.(0) *. x) +. (m.(1) *. y) +. (m.(2) *. z) and ry = (m.(3) *. x) +. (m.(4) *. y) +. (m.(5) *. z)

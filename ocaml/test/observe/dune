@@ -1,0 +1,5 @@
+; Observation exam: topocentric places, phase and disks vs JPL Horizons observer tables.
+(test
+ (name observe_test)
+ (libraries celestine)
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json)))

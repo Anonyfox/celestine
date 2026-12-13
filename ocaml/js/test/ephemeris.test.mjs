@@ -97,3 +97,28 @@ test('lunar points: shapes, mean points as main, true points within main\'s own 
   }
   assert.deepEqual([...e.DEFAULT_BODIES], [...main.DEFAULT_BODIES]);
 });
+
+test('observation: places, phases, separations, disks and horizons behave (accuracy: OCaml exam vs Horizons)', () => {
+  const r = rng(13);
+  const ob = { latitude: 51.4769, longitude: 0, elevation: 46 };
+  for (let k = 0; k < 200; k++) {
+    const jd = 2415020 + r() * 73050;
+    const p = e.observe('Moon', jd, ob);
+    assert.ok(p.altitude >= -90 && p.altitude <= 90 && p.azimuth >= 0 && p.azimuth < 360);
+    assert.ok(p.hourAngle >= -180 && p.hourAngle <= 180 && p.rightAscension >= 0 && p.rightAscension < 360);
+    assert.ok(p.distance > 0.0023 && p.distance < 0.0028);
+    const ph = e.getMoonPhase(jd, ob);
+    assert.ok(ph.illumination >= 0 && ph.illumination <= 1);
+    assert.ok(Math.abs(e.getAngularSeparation('Moon', 'Mars', jd) - e.getAngularSeparation('Mars', 'Moon', jd)) < 1e-9);
+    assert.ok(Math.abs(e.getAngularSeparation('Moon', 'Sun', jd) - e.getMoonPhase(jd).elongation) < 1e-9);
+    const sd = e.getDiskRadius('Moon', jd);
+    assert.ok(sd > 0.24 && sd < 0.285);
+  }
+  assert.ok(Math.abs(e.horizonAltitude('Sun', 'civil', 1) + 6) < 1e-12);
+  assert.ok(Math.abs(e.horizonAltitude('Sun', 'sunrise', 1) + 34 / 60 + e.getDiskRadius('Sun', 2451545) * 0) < 0.3);
+  assert.ok(Number.isNaN(e.getDiskRadius('Ceres', 2451545)));
+  assert.throws(() => e.observe('NorthNode', 2451545, ob), RangeError);
+  assert.throws(() => e.getPhase('Sun', 2451545), RangeError);
+  assert.throws(() => e.observe('Moon', 2451545, { latitude: 'x', longitude: 0 }), TypeError);
+  assert.throws(() => e.horizonAltitude('Sun', 'dusk', 1), RangeError);
+});

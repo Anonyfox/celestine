@@ -136,3 +136,14 @@ The same osculating elements at 40 epochs 1900–2100 (every 1826.17 days from J
 at t − 6 h, t and t + 6 h (Horizons TLIST, two requests), retrieved 2026-12-13. Central differences
 of the node and the perigee direction give Horizons' osculating rates, the reference for the
 rewrite's analytic true-node and true-Lilith rates.
+
+## `observer_tables.json` (rewrite, observation layer)
+
+Topocentric observer tables from the Horizons API for the Greenwich meridian (0° E, 51.4769° N
+geodetic, 46 m): the Sun, Moon, Mars and Jupiter at 60 pseudo-random TT instants 1900–2100
+(seed 11), retrieved 2026-12-13. Columns: apparent topocentric RA and Dec (true equator and
+equinox of date), airless azimuth (north through east) and elevation, local apparent sidereal
+time (Horizons' own Earth rotation, h), illuminated fraction (%), angular diameter (″) and the
+Sun–target–observer (phase) angle. TT input with Horizons' sidereal time separates the
+geometry from the ΔT and UT1/UTC conventions (Horizons takes UT as UTC after 1962 and
+extrapolates ΔT differently). The reference for `ocaml/lib/observe.ml`.
