@@ -112,10 +112,15 @@ the foundation of rise/set, eclipses and phases (module 11). Exam: Horizons obse
 Pure spherical geometry and combinatorics. Closed forms; proven iteration bounds where needed
 (Placidus, Koch); polar behaviour specified. Exam: ERFA angles and main's fixtures.
 
-### 11. Events
+### 11. Events — [ ] in progress ([docs](ocaml/docs/events.md))
 Crossings with the proven skip-interval enclosure (lift `Principles/Skip`, `Chord`,
 `Longitude`); stations = zeros of x·ẏ − y·ẋ; seasons, ingresses, phases, aspect times,
 void-of-course, transit passes, eclipses from the D-forms. Beat: `findStationPoints.180days`.
+- [x] A: stations, ingresses, lunar phases, `getMoonPhase`, seasons, aspect times, void of course
+  (`celestine/events`). Exam: USNO and Horizons. Every row beats main, and every search is faster.
+- [ ] B: rise, set, transit, twilight.
+- [ ] C: eclipses, global and local.
+- [ ] D: transit passes, ascendant signs, local-day helpers.
 
 ### 12. Chart, transits, progressions, retrograde progress
 Composition only. Beat: `calculateChart`.
@@ -150,6 +155,9 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | non-iterative Kepler starter | Markley 1995; attic `Principles/Solver` | lift | 3, 5 | candidate |
 | minimax atan2 with proven bound | Remez + Taylor remainder | todo | 5, 6 | candidate |
 | Estrin polynomial evaluation (ILP) | Estrin 1960 | todo | all | candidate |
+| JS without bounds-check helpers: Melange `-unsafe`, array literals for fixed sizes, compact argument table | Melange codegen (`Caml_array.get`/`make`) | — (native build keeps checks) | 5–11 | Sun ≈ 0.57×, Moon ≈ 0.75× per call (A/B in one process) |
+| float arrays via `Array.create_float` or literals, never `Array.make` | V8 allocation-site feedback: Melange's one `Caml_array.make` learns generic elements from any record-valued caller, after which every float table it makes boxes its doubles | — | all | getMoonPhase after event searches 16.5 → 11.1 µs |
+| one term list shared by ρ, ℓ, β (each argument product once) | — | `Spec.Frames.combination` | 5–7, 11 | series evaluation 0.80× (Moon), 0.85× (Earth); results identical to 1e-16 |
 
 ## Behaviour changes to confirm with Fox at cutover (module 13)
 
@@ -190,6 +198,17 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
     constants.
   - `getSign` / `getDegreeInSign` live in `celestine/zodiac`; the lots move to the chart
     (module 12), where the ascendant is.
+
+- Observation inputs are TT Julian Dates, as everywhere else. The Earth's rotation uses UT1 =
+  TT − ΔT internally.
+- Events API (`celestine/events`):
+  - one frame option, `includeNutation` (the deprecated `nutation` alias is gone);
+  - one name per lunar phase (the short aliases `'new'`, `'full'`, … are gone);
+  - `getMoonPhase(jd, observer?)` gains the topocentric variant;
+  - `findStations` covers the four asteroids and throws for bodies without stations;
+  - windows outside a body's modelled span throw instead of returning events from extrapolated
+    theories;
+  - `increasing` is defined at 0° and 180° (main: always false there).
 
 ## Parked (do not work on these during a rung)
 

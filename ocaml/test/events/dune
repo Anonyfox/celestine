@@ -1,0 +1,5 @@
+; Module 11 exam: events vs USNO and JPL Horizons (main's fixtures, copied verbatim).
+(test
+ (name events_test)
+ (libraries celestine yojson)
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/events/*.json)))

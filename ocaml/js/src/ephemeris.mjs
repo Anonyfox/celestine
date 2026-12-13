@@ -94,7 +94,7 @@ export function getMeanLilith(jd) { check(jd); return mean_lilith_of(jd); }
 /** True (osculating) Black Moon Lilith: the apogee of the Moon's osculating orbit. */
 export function getTrueLilith(jd) { check(jd); return true_lilith_of(jd); }
 
-// ---- observation (Spec.Observe): UT Julian Dates (the observer's clock); bodies at UT + ΔT ----
+// ---- observation (Spec.Observe): TT Julian Dates; the Earth's rotation at UT1 = TT − ΔT ----
 import { disk_radius_at, horizon_altitude_at, observe_at, phase_at, separation_at } from 'celestine/observe.js';
 
 const POINTS = new Set(['NorthNode', 'SouthNode', 'TrueNorthNode', 'TrueSouthNode', 'Lilith', 'TrueLilith']);
@@ -113,33 +113,31 @@ const site = (o) => {
 };
 const maybe = (o) => (o === undefined ? [false, 0, 0, 0] : [true, ...site(o)]);
 
-/** Topocentric apparent place of a body for an observer at a UT Julian Date. */
-export function observe(body, jdUT, observer) {
-  check(jdUT);
+/** Topocentric apparent place of a body for an observer at a TT Julian Date. */
+export function observe(body, jd, observer) {
+  check(jd);
   const [lat, lon, h] = site(observer);
-  return observe_at(physical(body), jdUT, lat, lon, h);
+  return observe_at(physical(body), jd, lat, lon, h);
 }
 /** Elongation, phase angle, illuminated fraction and waxing of a body (geocentric, or for an observer). */
-export function getPhase(body, jdUT, observer) {
-  check(jdUT);
+export function getPhase(body, jd, observer) {
+  check(jd);
   const i = physical(body);
   if (body === 'Sun') throw new RangeError('the Sun has no phase');
   const [has, lat, lon, h] = maybe(observer);
-  return phase_at(i, jdUT, has, lat, lon, h);
+  return phase_at(i, jd, has, lat, lon, h);
 }
-/** The Moon's phase (geocentric, or for an observer). */
-export function getMoonPhase(jdUT, observer) { return getPhase('Moon', jdUT, observer); }
 /** Apparent angular separation of two bodies in degrees (geocentric, or for an observer). */
-export function getAngularSeparation(a, b, jdUT, observer) {
-  check(jdUT);
+export function getAngularSeparation(a, b, jd, observer) {
+  check(jd);
   const [has, lat, lon, h] = maybe(observer);
-  return separation_at(physical(a), physical(b), jdUT, has, lat, lon, h);
+  return separation_at(physical(a), physical(b), jd, has, lat, lon, h);
 }
 /** Apparent semidiameter of a body's disk in degrees (geocentric, or for an observer); NaN for bodies without a radius. */
-export function getDiskRadius(body, jdUT, observer) {
-  check(jdUT);
+export function getDiskRadius(body, jd, observer) {
+  check(jd);
   const [has, lat, lon, h] = maybe(observer);
-  return disk_radius_at(physical(body), jdUT, has, lat, lon, h);
+  return disk_radius_at(physical(body), jd, has, lat, lon, h);
 }
 const HORIZON = { sunrise: 0, moonrise: 1, civil: 2, nautical: 3, astronomical: 4 };
 /** Geometric centre altitude (degrees) marking a horizon event at a topocentric distance (AU). */

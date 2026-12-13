@@ -43,7 +43,7 @@ let () =
       let s = Observe.site_with ~tt ~theta:(r.(5) *. 15.0 *. deg) ob in
       Array.iteri upd (errors (Observe.place s (Observe.apparent s b)) r);
       (* 2. phase and disks *)
-      let ut = Delta_t.to_ut tt in
+      let ut = tt in
       if name <> "Sun" then begin
         let ph = Observe.phase ~observer:ob b ut in
         upd 6 (ph.phase_angle -. r.(8));

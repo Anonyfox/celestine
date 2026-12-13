@@ -35,7 +35,7 @@ type nutation = { longitude : float; obliquity : float }
     (Spec.Numerics.FastTrig); the generated straight-line series forms every term by complex
     products (Spec.Numerics.sinCosMul, Spec.Frames.combination). *)
 let nutation_t t =
-  let e = Array.make 10 0.0 in
+  let e = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   Numerics.sin_cos_into (Fd.arg_l_rad t) e 0;
   Numerics.sin_cos_into (Fd.arg_lp_rad t) e 2;
   Numerics.sin_cos_into (Fd.arg_f_rad t) e 4;

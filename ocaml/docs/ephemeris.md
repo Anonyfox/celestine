@@ -48,7 +48,10 @@ displacement such as the great inequality leaves no quadratic cross terms
    quantized to tolerance/8. The shipped integers are re-measured on every sample.
 7. **Emission.** Polynomials carry only their meaningful digits: the coefficient of Tᵒ is rounded
    to 1e-11/10ᵒ (relative for a), or tolerance/80 for the residual polynomials, and printed as
-   integer × power of ten. Arguments no term uses are not shipped. Module 4's nutation in
+   integer × power of ten. Arguments no term uses are not shipped. The three components share
+   one term list: each distinct argument combination is listed once with the coefficients of
+   every component that has it, so the evaluator forms its complex product once (the Moon's 449
+   terms are 307 combinations, Earth's 285 are 142; 15–20% less evaluation time). Module 4's nutation in
    longitude is emitted in the same series format (1e-6″), so one evaluator serves bodies and
    nutation; that keeps module 4's unrolled nutation code out of the ephemeris bundle and gives
    the nutation rate analytically.

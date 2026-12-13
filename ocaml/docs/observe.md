@@ -3,14 +3,14 @@
 Spec: [formal/Spec/Observe.lean](../../formal/Spec/Observe.lean). Engine:
 [observe.ml](../lib/observe.ml). Inputs: [inputs/observation.ml](../lib/inputs/observation.ml)
 (WGS84, IERS Earth rotation rate, IAU au and nominal radii). JS: `celestine/ephemeris`
-(`observe`, `getPhase`, `getMoonPhase`, `getAngularSeparation`, `getDiskRadius`,
-`horizonAltitude`).
+(`observe`, `getPhase`, `getAngularSeparation`, `getDiskRadius`, `horizonAltitude`); the Moon's
+named phases are `celestine/events` `getMoonPhase` ([events](events.md)).
 
 ## Model
 
 | Step | Formula | Lean |
 |---|---|---|
-| Time | the observer's clock is UT1; bodies at TT = UT1 + ΔT (module 2), the Earth's rotation at UT1 | — |
+| Time | input TT (as everywhere in the library); bodies at TT, the Earth's rotation at UT1 = TT − ΔT (module 2) | — |
 | Equatorial | apparent ecliptic of date → equator by the true obliquity ε_A + Δε | — |
 | Sidereal angle | θ = GMST (module 4) + Δψ cos ε_A + λ | — |
 | Observer | WGS84 point at (φ, λ, h), rotated by θ; velocity ω × o | — |

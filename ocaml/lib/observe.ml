@@ -1,8 +1,8 @@
 (* Observation: equatorial, topocentric and horizontal places, phase, separation and disks.
    Spec: formal/Spec/Observe.lean (Spec.Observe). Inputs: apparent geocentric positions of
    Spec.Ephemeris / Spec.Moon (true equinox of date), sidereal time and obliquity of Spec.Frames
-   (nutation from the ephemeris data), ΔT of Spec.Time. Time in: UT1 Julian Date (the observer's
-   clock); the bodies are evaluated at TT = UT1 + ΔT, the Earth's rotation at UT1. *)
+   (nutation from the ephemeris data), ΔT of Spec.Time. Time in: TT Julian Date, as everywhere in
+   the library; the Earth's rotation is evaluated at UT1 = TT − ΔT. *)
 
 module I = Celestine_inputs.Observation
 
@@ -50,10 +50,10 @@ let sidereal_angle jd_ut tt east =
   let eps_a = Frames.mean_obliquity_t (Ephemeris.centuries tt) in
   (Frames.gmst jd_ut +. (n.(0) *. Float.cos (eps_a *. deg)) +. east) *. deg
 
-(** Prepare an observer at a UT1 Julian Date: the bodies at TT = UT1 + ΔT (Spec.Time), the Earth's
-    rotation at UT1. *)
-let site jd_ut (ob : observer) =
-  let tt = Delta_t.to_tt jd_ut in
+(** Prepare an observer at a TT Julian Date: the bodies at TT, the Earth's rotation at
+    UT1 = TT − ΔT (Spec.Time). *)
+let site tt (ob : observer) =
+  let jd_ut = Delta_t.to_ut tt in
   let n = Ephemeris.nutation_at tt in
   let eps_a = Frames.mean_obliquity_t (Ephemeris.centuries tt) in
   let theta = (Frames.gmst jd_ut +. (n.(0) *. Float.cos (eps_a *. deg)) +. ob.longitude) *. deg in
@@ -108,8 +108,8 @@ let place s (p : Ephemeris.position) =
 (** Apparent geocentric position of date (true equinox) at the site's TT. *)
 let apparent s b = Ephemeris.position ~speed:false ~nutation:true b s.tt
 
-(** Topocentric place of a body for an observer at a UT1 Julian Date. *)
-let observe b jd_ut ob = let s = site jd_ut ob in place s (apparent s b)
+(** Topocentric place of a body for an observer at a TT Julian Date. *)
+let observe b jd ob = let s = site jd ob in place s (apparent s b)
 
 (** Angle between two vectors (degrees), atan2(|u × v|, u · v) ([Spec.Observe.lagrange]). *)
 let angle (u : float array) (v : float array) =
@@ -120,11 +120,11 @@ let angle (u : float array) (v : float array) =
 (* observer-centred vectors: geocentric, or topocentric for an observer *)
 let vector s ob p = match ob with None -> equatorial s.eps p | Some _ -> fst (topocentric s (equatorial s.eps p))
 
-(** Apparent angular separation (degrees) of two bodies at a UT1 Julian Date, geocentric or
+(** Apparent angular separation (degrees) of two bodies at a TT Julian Date, geocentric or
     for an observer. *)
-let separation ?observer a b jd_ut =
+let separation ?observer a b jd =
   let ob = Option.value observer ~default:{ latitude = 0.0; longitude = 0.0; elevation = 0.0 } in
-  let s = site jd_ut ob in
+  let s = site jd ob in
   let ps = Ephemeris.positions ~speed:false ~nutation:true [| a; b |] s.tt in
   angle (vector s observer ps.(0)) (vector s observer ps.(1))
 
@@ -137,16 +137,32 @@ type phase = {
 (** Elongation from the Sun and phase angle (degrees), illuminated fraction in [0, 1]
     ([Spec.Observe.illuminated_bounds]), and whether the elongation is increasing eastward. *)
 
-(** Phase of a body at a UT1 Julian Date, geocentric or for an observer: the phase angle is the
+(** Phase of a body at a TT Julian Date, geocentric or for an observer: the phase angle is the
     angle at the body between the Sun and the observer. *)
-let phase ?observer b jd_ut =
-  let ob = Option.value observer ~default:{ latitude = 0.0; longitude = 0.0; elevation = 0.0 } in
-  let s = site jd_ut ob in
-  let ps = Ephemeris.positions ~speed:false ~nutation:true [| b; Ephemeris.Sun |] s.tt in
-  let t = vector s observer ps.(0) and sun = vector s observer ps.(1) in
-  let i = angle [| sun.(0) -. t.(0); sun.(1) -. t.(1); sun.(2) -. t.(2) |] [| -.t.(0); -.t.(1); -.t.(2) |] in
-  let east = Numerics.norm_deg (ps.(0).longitude -. ps.(1).longitude) in
-  { elongation = angle t sun; phase_angle = i; illumination = (1.0 +. Float.cos (i *. deg)) /. 2.0; waxing = east < 180.0 }
+(* [| elongation; phase angle; λ_b − λ☉ in [0, 360) |]. Geocentric: angles are invariant under
+   rotation, so the inertial apparent vectors serve directly (no frame of date for them, no
+   Earth-rotation site); the longitude difference needs rows 0–1 of one frame of date and is the
+   same in the mean and true equinox (Δψ cancels). *)
+let phase_core observer b jd =
+  match observer with
+  | None ->
+    let v = Ephemeris.with_sun b jd in
+    let t = [| v.(0); v.(1); v.(2) |] and sun = [| v.(3); v.(4); v.(5) |] in
+    let i = angle [| sun.(0) -. t.(0); sun.(1) -. t.(1); sun.(2) -. t.(2) |] [| -.t.(0); -.t.(1); -.t.(2) |] in
+    (* one frame of date for both longitudes: rows 0 and 1 of M *)
+    let (m, _) = Ephemeris.date_frame (Ephemeris.centuries jd) in
+    let lon x y z = Float.atan2 ((m.(3) *. x) +. (m.(4) *. y) +. (m.(5) *. z)) ((m.(0) *. x) +. (m.(1) *. y) +. (m.(2) *. z)) in
+    [| angle t sun; i; Numerics.norm_deg ((lon t.(0) t.(1) t.(2) -. lon sun.(0) sun.(1) sun.(2)) /. deg) |]
+  | Some ob ->
+    let s = site jd ob in
+    let ps = Ephemeris.positions ~speed:false ~nutation:true [| b; Ephemeris.Sun |] s.tt in
+    let t = vector s observer ps.(0) and sun = vector s observer ps.(1) in
+    let i = angle [| sun.(0) -. t.(0); sun.(1) -. t.(1); sun.(2) -. t.(2) |] [| -.t.(0); -.t.(1); -.t.(2) |] in
+    [| angle t sun; i; Numerics.norm_deg (ps.(0).longitude -. ps.(1).longitude) |]
+
+let phase ?observer b jd =
+  let c = phase_core observer b jd in
+  { elongation = c.(0); phase_angle = c.(1); illumination = (1.0 +. Float.cos (c.(1) *. deg)) /. 2.0; waxing = c.(2) < 180.0 }
 
 (** Mean or equatorial radius (km) of a body with a disk. *)
 let radius_km = function
@@ -158,14 +174,14 @@ let radius_km = function
 (** Apparent semidiameter (degrees) of a sphere of radius [km] at [au] AU: asin(R/d). *)
 let semidiameter km au = Float.asin (km /. (au *. au_km)) /. deg
 
-(** Apparent semidiameter (degrees) of a body at a UT1 Julian Date, geocentric or for an observer
+(** Apparent semidiameter (degrees) of a body at a TT Julian Date, geocentric or for an observer
     (NaN for bodies without a disk). *)
-let disk_radius ?observer b jd_ut =
+let disk_radius ?observer b jd =
   match radius_km b with
   | None -> Float.nan
   | Some km ->
     let ob = Option.value observer ~default:{ latitude = 0.0; longitude = 0.0; elevation = 0.0 } in
-    let s = site jd_ut ob in
+    let s = site jd ob in
     let p = apparent s b in
     let d = match observer with None -> p.distance | Some _ -> snd (topocentric s (equatorial s.eps p)) in
     semidiameter km d
@@ -187,11 +203,11 @@ let horizon_altitude b h au =
 (* JS-facing entry points (plain positional arguments; bodies by index in Ephemeris.bodies) *)
 let body i = Array.unsafe_get Ephemeris.bodies i
 let observer_of lat lon elev = { latitude = lat; longitude = lon; elevation = elev }
-let observe_at (i : int) jd_ut lat lon elev = observe (body i) jd_ut (observer_of lat lon elev)
+let observe_at (i : int) jd lat lon elev = observe (body i) jd (observer_of lat lon elev)
 let opt has lat lon elev = if has then Some (observer_of lat lon elev) else None
-let phase_at (i : int) jd_ut has lat lon elev = phase ?observer:(opt has lat lon elev) (body i) jd_ut
-let separation_at (i : int) (j : int) jd_ut has lat lon elev = separation ?observer:(opt has lat lon elev) (body i) (body j) jd_ut
-let disk_radius_at (i : int) jd_ut has lat lon elev = disk_radius ?observer:(opt has lat lon elev) (body i) jd_ut
+let phase_at (i : int) jd has lat lon elev = phase ?observer:(opt has lat lon elev) (body i) jd
+let separation_at (i : int) (j : int) jd has lat lon elev = separation ?observer:(opt has lat lon elev) (body i) (body j) jd
+let disk_radius_at (i : int) jd has lat lon elev = disk_radius ?observer:(opt has lat lon elev) (body i) jd
 (* horizons: 0 sunrise, 1 moonrise, 2 civil, 3 nautical, 4 astronomical, 5 a given altitude *)
 let horizon_altitude_at (i : int) (k : int) value au =
   let h = match k with 0 -> Sunrise | 1 -> Moonrise | 2 -> Civil | 3 -> Nautical | 4 -> Astronomical | _ -> Altitude value in

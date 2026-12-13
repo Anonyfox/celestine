@@ -61,7 +61,7 @@ let bc_dc cb sb cc sc = [| -.sc; cc; 0.0; -.cb *. cc; -.cb *. sc; 0.0; sb *. cc;
 
 let j2000_t =
   let g, _ = poly_d Frames_data.fw_gamma 0.0 and p, _ = poly_d Frames_data.fw_phi 0.0 and q, _ = poly_d Frames_data.fw_psi 0.0 in
-  let m = Array.make 9 0.0 in
+  let m = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   r3x (cos q) (-.sin q) (bc (cos p) (sin p) (cos g) (sin g)) m;
   [| m.(0); m.(3); m.(6); m.(1); m.(4); m.(7); m.(2); m.(5); m.(8) |]
 
@@ -70,19 +70,19 @@ let date_frame t =
   let g, gd = poly_d Frames_data.fw_gamma t and p, pd = poly_d Frames_data.fw_phi t and q, qd = poly_d Frames_data.fw_psi t in
   let cg = cos g and sg = sin g and cp = cos p and sp = sin p and cq = cos q and sq = -.sin q in
   let x = bc cp sp cg sg in
-  let a = Array.make 9 0.0 and m = Array.make 9 0.0 and md = Array.make 9 0.0 in
+  let a = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] and m = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] and md = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   (* ∂/∂ψ: dR3(a)/da at a = −ψ, times −ψ̇ *)
   r3x cq sq x a;
   mulj a j2000_t m;
-  let d = Array.make 9 0.0 in
+  let d = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   for j = 0 to 2 do
     let x0 = Array.unsafe_get x j and x1 = Array.unsafe_get x (3 + j) in
     Array.unsafe_set d j (-.qd *. ((-.sq *. x0) +. (cq *. x1)));
     Array.unsafe_set d (3 + j) (-.qd *. ((-.cq *. x0) -. (sq *. x1)))
   done;
-  let t1 = Array.make 9 0.0 in
+  let t1 = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   r3x cq sq (bc_db cp sp cg sg) t1;
-  let t2 = Array.make 9 0.0 in
+  let t2 = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   r3x cq sq (bc_dc cp sp cg sg) t2;
   for i = 0 to 8 do
     Array.unsafe_set d i (Array.unsafe_get d i +. (pd *. Array.unsafe_get t1 i) +. (gd *. Array.unsafe_get t2 i))
@@ -102,8 +102,8 @@ let earth_state t (out : float array) = Ephemeris_eval.state Ephemeris_data.eart
     evaluator. [| Δψ; Δε; Δψ̇; Δε̇ |]. *)
 let nutation_at jd =
   let n = Ephemeris_data.nutation in
-  let v = Array.make 2 0.0 and d = Array.make 2 0.0 in
-  Ephemeris_eval.components n.n_args n.n_kmax n.n_comps (centuries jd) v d;
+  let v = [| 0.0; 0.0 |] and d = [| 0.0; 0.0 |] in
+  Ephemeris_eval.components n.n_args n.n_kmax n.n_comps n.n_terms n.n_coef (centuries jd) v d;
   [| v.(0); v.(1); d.(0); d.(1) |]
 
 (** Nutation in longitude (degrees) and its rate (degrees/day). *)
@@ -132,7 +132,7 @@ let gm_sun = 0.00029591220828411956
 (** Inertial apparent geocentric vector of a heliocentric body [b] given Earth's state [e]:
     returns (dist, x, y, z, ẋ, ẏ, ż). *)
 let geocentric (b : Ephemeris_types.body) t (e : float array) =
-  let p = Array.make 6 0.0 in
+  let p = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   Ephemeris_eval.state b t p;
   (* light time: two passes of the second-order step *)
   let r3 = let r = Float.sqrt ((p.(0) *. p.(0)) +. (p.(1) *. p.(1)) +. (p.(2) *. p.(2))) in r *. r *. r in
@@ -176,7 +176,7 @@ let sun_apparent fr jd (e : float array) ~speed ~nutation =
     annual aberration is G − τĠ to O(τ²) (τ ≈ 1.3 s), the two τ v⊕ terms cancelling. No Earth
     state is needed. *)
 let moon_apparent fr jd ~speed ~nutation =
-  let p = Array.make 6 0.0 in
+  let p = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   Ephemeris_eval.state Ephemeris_data.moon (centuries jd) p;
   let dist = Float.sqrt ((p.(0) *. p.(0)) +. (p.(1) *. p.(1)) +. (p.(2) *. p.(2))) in
   let tau = dist /. c_au_day in
@@ -191,7 +191,7 @@ let moon_apparent fr jd ~speed ~nutation =
     (M x, M ẋ + Ṁ x), so no velocity of the rotating axes enters. Returns (node °, node °/day,
     apogee °, apogee °/day). *)
 let true_points (m, md) t (e : float array) =
-  let g = Array.make 6 0.0 in
+  let g = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   Ephemeris_eval.state Ephemeris_data.moon t g;
   let mu = Ephemeris_data.moon.mu in
   let cross ax ay az bx by bz = ((ay *. bz) -. (az *. by), (az *. bx) -. (ax *. bz), (ax *. by) -. (ay *. bx)) in
@@ -299,7 +299,7 @@ let true_node_of jd =
   let c = Frames_data.arg_om in
   let v = ref 0.0 and d = ref 0.0 in
   for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
-  let o = Array.make 4 0.0 in
+  let o = [| 0.0; 0.0; 0.0; 0.0 |] in
   point_into Ephemeris_data.moon_node t (!v *. deg_of_arcsec) (!d *. rate_of_arcsec) o;
   let n = Array.unsafe_get o 0 and nd = Array.unsafe_get o 1 in
   { north_node = n; south_node = Numerics.norm_deg (n +. 180.0); n_speed = nd; n_retrograde = nd < 0.0 }
@@ -315,7 +315,7 @@ let true_lilith_of jd =
   let c = perigee_poly in
   let v = ref 0.0 and d = ref 0.0 in
   for i = Array.length c - 1 downto 0 do d := (!d *. t) +. !v; v := (!v *. t) +. Array.unsafe_get c i done;
-  let o = Array.make 4 0.0 in
+  let o = [| 0.0; 0.0; 0.0; 0.0 |] in
   point_into Ephemeris_data.moon_apse t ((!v *. deg_of_arcsec) +. 180.0) (!d *. rate_of_arcsec) o;
   let ad = Array.unsafe_get o 1 in
   { a_longitude = Array.unsafe_get o 0; a_speed = ad; a_retrograde = ad < 0.0 }
@@ -341,13 +341,38 @@ let one fr jd (earth : float array) b ~speed ~nutation =
   | TrueLilith -> let r = true_lilith_of jd in point jd r.a_longitude r.a_speed ~speed ~nutation
   | _ -> apparent fr (data b) jd earth ~speed ~nutation
 
+(** Inertial apparent geocentric vectors (AU, mean ecliptic and equinox of J2000; light time and
+    annual aberration applied as in [one]) of a physical body and of the Sun at a TT Julian Date,
+    sharing Earth's state: [| bx; by; bz; sx; sy; sz |], NaN outside either span. Angles between
+    them are the angles of date (a rotation preserves them); for phases and separations. *)
+let with_sun b jd =
+  if not (in_domain (domain b) jd && in_domain (domain Sun) jd) then [| Float.nan; Float.nan; Float.nan; Float.nan; Float.nan; Float.nan |]
+  else begin
+    let t = centuries jd in
+    let e = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+    earth_state t e;
+    let dist = Float.sqrt ((e.(0) *. e.(0)) +. (e.(1) *. e.(1)) +. (e.(2) *. e.(2))) in
+    let k = dist /. c_au_day in
+    let sx = -.e.(0) +. (k *. e.(3)) and sy = -.e.(1) +. (k *. e.(4)) and sz = -.e.(2) +. (k *. e.(5)) in
+    match b with
+    | Sun -> [| sx; sy; sz; sx; sy; sz |]
+    | Moon ->
+      let p = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+      Ephemeris_eval.state Ephemeris_data.moon t p;
+      let tau = Float.sqrt ((p.(0) *. p.(0)) +. (p.(1) *. p.(1)) +. (p.(2) *. p.(2))) /. c_au_day in
+      [| p.(0) -. (tau *. p.(3)); p.(1) -. (tau *. p.(4)); p.(2) -. (tau *. p.(5)); sx; sy; sz |]
+    | _ ->
+      let (_, x, y, z, _, _, _) = geocentric (data b) t e in
+      [| x; y; z; sx; sy; sz |]
+  end
+
 let no_frame = ([||], [||])
 
 (** Position of a body at a TT Julian Date (NaN fields outside the body's domain). *)
 let position ?(speed = true) ?(nutation = false) b jd =
   let t = centuries jd in
   let fr = if is_point b then no_frame else date_frame t in
-  let earth = Array.make 6 0.0 in
+  let earth = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   if needs_earth b then earth_state t earth;
   one fr jd earth b ~speed ~nutation
 
@@ -355,9 +380,15 @@ let position ?(speed = true) ?(nutation = false) b jd =
 let positions ?(speed = true) ?(nutation = false) (bs : body array) jd =
   let t = centuries jd in
   let fr = if Array.for_all is_point bs then no_frame else date_frame t in
-  let earth = Array.make 6 0.0 in
+  let earth = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   if Array.exists needs_earth bs then earth_state t earth;
-  Array.map (fun b -> one fr jd earth b ~speed ~nutation) bs
+  (* a plain loop: Array.map's closure around [one] costs ≈ 3 µs per body in the JS build *)
+  let n = Array.length bs in
+  let out = Array.make n nan_position in
+  for i = 0 to n - 1 do
+    Array.unsafe_set out i (one fr jd earth (Array.unsafe_get bs i) ~speed ~nutation)
+  done;
+  out
 
 (* JS-facing entry points (plain positional arguments; bodies by index in [bodies], main's order) *)
 
@@ -392,7 +423,7 @@ let mean_elements (b : body) t =
 (** Heliocentric geometric position [| longitude °; latitude °; distance AU |] of a physical body at
     T, in the mean ecliptic and equinox of date ([date]) or of J2000. *)
 let heliocentric ~date (b : body) t =
-  let s = Array.make 6 0.0 in
+  let s = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   Ephemeris_eval.state (data b) t s;
   let x, y, z =
     if date then

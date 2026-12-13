@@ -71,7 +71,12 @@ if (!existsSync(resolve(root, 'dist/index.js'))) {
   console.error('bench: main build missing, run `npm run build` first');
   process.exit(2);
 }
-const main = await import(pathToFileURL(resolve(root, 'dist/index.js')).href);
+const main = { ...(await import(pathToFileURL(resolve(root, 'dist/index.js')).href)) };
+// subpaths main does not re-export from its root (e.g. events)
+for (const sub of ['events']) {
+  const f = resolve(root, 'dist', sub, 'index.js');
+  if (!main[sub] && existsSync(f)) main[sub] = await import(pathToFileURL(f).href);
+}
 const dist = {};
 for (const name of Object.keys(entries)) {
   dist[name] = await import(pathToFileURL(resolve(root, 'ocaml/js/dist', `${name}.js`)).href);

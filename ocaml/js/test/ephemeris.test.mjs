@@ -106,10 +106,10 @@ test('observation: places, phases, separations, disks and horizons behave (accur
     assert.ok(p.altitude >= -90 && p.altitude <= 90 && p.azimuth >= 0 && p.azimuth < 360);
     assert.ok(p.hourAngle >= -180 && p.hourAngle <= 180 && p.rightAscension >= 0 && p.rightAscension < 360);
     assert.ok(p.distance > 0.0023 && p.distance < 0.0028);
-    const ph = e.getMoonPhase(jd, ob);
+    const ph = e.getPhase('Moon', jd, ob);
     assert.ok(ph.illumination >= 0 && ph.illumination <= 1);
     assert.ok(Math.abs(e.getAngularSeparation('Moon', 'Mars', jd) - e.getAngularSeparation('Mars', 'Moon', jd)) < 1e-9);
-    assert.ok(Math.abs(e.getAngularSeparation('Moon', 'Sun', jd) - e.getMoonPhase(jd).elongation) < 1e-9);
+    assert.ok(Math.abs(e.getAngularSeparation('Moon', 'Sun', jd) - e.getPhase('Moon', jd).elongation) < 1e-9);
     const sd = e.getDiskRadius('Moon', jd);
     assert.ok(sd > 0.24 && sd < 0.285);
   }

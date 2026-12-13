@@ -130,15 +130,14 @@ export interface Phase {
   waxing: boolean;
 }
 export type Horizon = 'sunrise' | 'moonrise' | 'civil' | 'nautical' | 'astronomical' | number;
-/** Topocentric apparent place of a body for an observer at a UT Julian Date (bodies at UT + ΔT). */
-export declare function observe(body: Planet, jdUT: number, observer: Observer): TopocentricPlace;
-/** Phase of a body at a UT Julian Date, geocentric or for an observer. */
-export declare function getPhase(body: Planet, jdUT: number, observer?: Observer): Phase;
-export declare function getMoonPhase(jdUT: number, observer?: Observer): Phase;
-/** Apparent angular separation of two bodies (degrees) at a UT Julian Date, geocentric or for an observer. */
-export declare function getAngularSeparation(a: Planet, b: Planet, jdUT: number, observer?: Observer): number;
+/** Topocentric apparent place of a body for an observer at a TT Julian Date (Earth rotation at UT1 = TT − ΔT). */
+export declare function observe(body: Planet, jd: number, observer: Observer): TopocentricPlace;
+/** Phase of a body at a TT Julian Date, geocentric or for an observer. */
+export declare function getPhase(body: Planet, jd: number, observer?: Observer): Phase;
+/** Apparent angular separation of two bodies (degrees) at a TT Julian Date, geocentric or for an observer. */
+export declare function getAngularSeparation(a: Planet, b: Planet, jd: number, observer?: Observer): number;
 /** Apparent semidiameter (degrees) of a body's disk; NaN for bodies without a radius. */
-export declare function getDiskRadius(body: Planet, jdUT: number, observer?: Observer): number;
+export declare function getDiskRadius(body: Planet, jd: number, observer?: Observer): number;
 /** Geometric centre altitude (degrees) marking a horizon event at a topocentric distance (AU):
  * rise/set of the upper limb with 34′ refraction, the Sun's centre at −6°, −12°, −18°, or a given altitude. */
 export declare function horizonAltitude(body: Planet, horizon: Horizon, distance: number): number;

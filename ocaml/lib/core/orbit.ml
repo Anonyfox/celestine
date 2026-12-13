@@ -57,7 +57,7 @@ let elements_of_state mu (s : float array) =
   let hn = Float.sqrt ((hx *. hx) +. (hy *. hy) +. (hz *. hz)) in
   let wx = hx /. hn and wy = hy /. hn and wz = hz /. hn in
   let p = wx /. (1.0 +. wz) and q = -.wy /. (1.0 +. wz) in
-  let b = Array.make 6 0.0 in
+  let b = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   basis p q b;
   (* eccentricity vector (v × h)/μ − r/|r| *)
   let ex = (((vy *. hz) -. (vz *. hy)) /. mu) -. (x /. r)

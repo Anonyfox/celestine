@@ -48,13 +48,13 @@ type buf = {
   mutable bv : float array;
 }
 
-let buf () = { n = 0; bt = Array.make 16 0.0; bd = Array.make 16 0; bk = Array.make 16 0; bv = Array.make 16 0.0 }
+let buf () = { n = 0; bt = Array.create_float 16; bd = Array.make 16 0; bk = Array.make 16 0; bv = Array.create_float 16 }
 
 let push b t d k v =
   let cap = Array.length b.bt in
   if b.n = cap then begin
-    let nt = Array.make (2 * cap) 0.0 and nd = Array.make (2 * cap) 0 in
-    let nk = Array.make (2 * cap) 0 and nv = Array.make (2 * cap) 0.0 in
+    let nt = Array.create_float (2 * cap) and nd = Array.make (2 * cap) 0 in
+    let nk = Array.make (2 * cap) 0 and nv = Array.create_float (2 * cap) in
     for i = 0 to cap - 1 do
       Array.unsafe_set nt i (Array.unsafe_get b.bt i);
       Array.unsafe_set nd i (Array.unsafe_get b.bd i);
@@ -75,8 +75,8 @@ let push b t d k v =
 (* Insertion sort by time (the scans emit in order except within one forced step). *)
 let finish b evaluations =
   let n = b.n in
-  let times = Array.make n 0.0 and directions = Array.make n 0 in
-  let targets = Array.make n 0 and values = Array.make n 0.0 in
+  let times = Array.create_float n and directions = Array.make n 0 in
+  let targets = Array.make n 0 and values = Array.create_float n in
   for i = 0 to n - 1 do
     let t = Array.unsafe_get b.bt i and d = Array.unsafe_get b.bd i in
     let k = Array.unsafe_get b.bk i and v = Array.unsafe_get b.bv i in

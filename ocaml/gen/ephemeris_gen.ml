@@ -152,6 +152,32 @@ let theory ~n ~mu_i ~ei ~ni ~gk ~mu_k ~ek ~nk =
     end done done;
   !out
 
+(* Shared term layout (ocaml/lib/ephemeris_types.ml): [comps.(c)] lists (entries, coefficients)
+   per term of component c, entries [j·64 + m + 32] of the argument combination and the
+   coefficients c₀ s₀ c₁ s₁ … (order = length/2 − 1). Each distinct combination becomes one header
+   [count + Σ_c (order_c + 1)·2^(4 + 3c)], its entries, then the coefficients of each component
+   that has it, in order of first appearance. *)
+let merge_terms (comps : (int list * int array) array array) =
+  let table = Hashtbl.create 512 and order = ref [] in
+  Array.iteri (fun c terms ->
+    Array.iter (fun (ents, ints) ->
+      let slot = match Hashtbl.find_opt table ents with
+        | Some s -> s
+        | None -> let s = Array.make 3 None in Hashtbl.add table ents s; order := ents :: !order; s in
+      assert (slot.(c) = None);
+      slot.(c) <- Some ints) terms) comps;
+  let terms = ref [] and coef = ref [] in
+  List.iter (fun ents ->
+    let slot = Hashtbl.find table ents in
+    let cnt = List.length ents in
+    assert (cnt < 16);
+    let h = ref cnt in
+    Array.iteri (fun c -> function
+      | Some ints -> h := !h lor (((Array.length ints / 2)) lsl (4 + (3 * c))); coef := List.rev_append (Array.to_list ints) !coef
+      | None -> ()) slot;
+    terms := List.rev_append (!h :: ents) !terms) (List.rev !order);
+  (Array.of_list (List.rev !terms), Array.of_list (List.rev !coef))
+
 let () =
   let sys = D.read Sys.argv.(1) in
   let years = try float_of_string Sys.argv.(2) with _ -> 1000.0 in
@@ -523,20 +549,21 @@ let () =
     let remap = Array.make na (-1) and kept = ref [] in
     Array.iteri (fun j u -> if u > 0 then (remap.(j) <- List.length !kept; kept := j :: !kept)) used;
     let kept = Array.of_list (List.rev !kept) in
-    let comp_rec (poly, q, terms) =
-      let hdr = List.concat_map (fun (v, ints) ->
-        let nz = List.filter (fun (_, x) -> x <> 0) (List.mapi (fun j x -> (j, x)) (Array.to_list v)) in
-        ((Array.length ints / 2) - 1 + (8 * List.length nz)) :: List.map (fun (j, x) -> (remap.(j) * 64) + x + 32) nz) (Array.to_list terms) in
-      Printf.sprintf "{ poly = %s; q = %s; terms = %s; coef = %s }" (parr (q /. 10.0) poly) (lit q) (iarr (Array.of_list hdr))
-        (iarr (Array.concat (List.map snd (Array.to_list terms)))) in
+    (* the components share one term list: each distinct argument combination once, with the
+       coefficients of every component that has it (Ephemeris_types layout) *)
+    let comp_rec (poly, q, _) = Printf.sprintf "{ poly = %s; q = %s }" (parr (q /. 10.0) poly) (lit q) in
+    let entries v =
+      List.filter_map (fun (j, x) -> if x = 0 then None else Some ((remap.(j) * 64) + x + 32)) (List.mapi (fun j x -> (j, x)) (Array.to_list v)) in
+    let (shared_terms, shared_coef) = merge_terms (Array.map (fun (_, _, t) -> Array.map (fun (v, ints) -> (entries v, ints)) t) qcomps) in
     let ebuf = Buffer.create 65536 in
     Printf.bprintf ebuf "let %s_domain = (%s, %s)\n" out (lit lo) (lit hi);
-    Printf.bprintf ebuf "let %s : Ephemeris_types.body = {\n  mu = %s;\n  el = [|%s|];\n  args = [|%s|];\n  kmax = %s;\n  comps = [|%s;\n%s;\n%s|];\n}\n\n"
+    Printf.bprintf ebuf "let %s : Ephemeris_types.body = {\n  mu = %s;\n  el = [|%s|];\n  args = [|%s|];\n  kmax = %s;\n  comps = [|%s;\n    %s;\n    %s|];\n  terms = %s;\n  coef = %s;\n}\n\n"
       out (lit mu)
       (String.concat ";" (Array.to_list ((fun e c -> let pc = F.legendre_to_power (Array.length c - 1) (uscale name /. 36525.0) c in
         parr (if e = 0 then 1e-11 *. Float.abs pc.(0) else 1e-11) (if e = 5 then mod2pi pc else pc)) |> fun f -> Array.mapi f (mean name))))
       (String.concat ";" (Array.to_list (Array.map (fun j -> parr 1e-11 arg_polys.(j)) kept)))
-      (iarr (Array.map (fun j -> used.(j)) kept)) (comp_rec qcomps.(0)) (comp_rec qcomps.(1)) (comp_rec qcomps.(2));
+      (iarr (Array.map (fun j -> used.(j)) kept)) (comp_rec qcomps.(0)) (comp_rec qcomps.(1)) (comp_rec qcomps.(2))
+      (iarr shared_terms) (iarr shared_coef);
     (Buffer.contents buf, Buffer.contents ebuf) in
   (* The true (osculating) lunar node and apogee as series of the two vectors that define them, in
      the mean ecliptic and equinox of date: the orbit normal's ecliptic components
@@ -736,10 +763,20 @@ let () =
   done;
   let lit x = Printf.sprintf "%.17g" x in
   let polys = [| Frames_data.arg_l; Frames_data.arg_lp; Frames_data.arg_f; Frames_data.arg_d; Frames_data.arg_om |] in
-  Printf.printf "let nutation : Ephemeris_types.nut = {\n  n_args = [|%s|];\n  n_kmax = [|%s|];\n  n_comps = [|{ poly = [|0.|]; q = %s; terms = [|%s|]; coef = [|%s|] };\n    { poly = [|0.|]; q = %s; terms = [|%s|]; coef = [|%s|] }|];\n}\n"
+  (* back into (entries, coefficients) per term, then the shared layout *)
+  let split hdr ints =
+    let h = Array.of_list hdr and c = Array.of_list ints in
+    let out = ref [] and p = ref 0 and q = ref 0 in
+    while !p < Array.length h do
+      let ord = h.(!p) land 7 and cnt = h.(!p) lsr 3 in
+      out := (Array.to_list (Array.sub h (!p + 1) cnt), Array.sub c !q (2 * (ord + 1))) :: !out;
+      p := !p + cnt + 1; q := !q + (2 * (ord + 1))
+    done;
+    Array.of_list (List.rev !out) in
+  let (nterms, ncoef) = merge_terms [| split !hdr !ints; split !hdr !eints |] in
+  let iarr a = String.concat ";" (Array.to_list (Array.map string_of_int a)) in
+  Printf.printf "let nutation : Ephemeris_types.nut = {\n  n_args = [|%s|];\n  n_kmax = [|%s|];\n  n_comps = [|{ poly = [|0.|]; q = %s };\n    { poly = [|0.|]; q = %s }|];\n  n_terms = [|%s|];\n  n_coef = [|%s|];\n}\n"
     (String.concat ";" (Array.to_list (Array.map (fun c -> "[|" ^ String.concat ";" (Array.to_list (Array.map (fun x -> lit (x *. arcsec)) c)) ^ "|]") polys)))
     (String.concat ";" (Array.to_list (Array.map string_of_int kmax)))
-    (lit (q /. 3600.0))
-    (String.concat ";" (List.map string_of_int !hdr)) (String.concat ";" (List.map string_of_int !ints))
-    (lit (q /. 3600.0)) (String.concat ";" (List.map string_of_int !hdr)) (String.concat ";" (List.map string_of_int !eints));
+    (lit (q /. 3600.0)) (lit (q /. 3600.0)) (iarr nterms) (iarr ncoef);
   log "ephemeris: done in %.0f s" (Unix.gettimeofday () -. t0)
