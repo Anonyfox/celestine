@@ -45,6 +45,12 @@ displacement such as the great inequality leaves no quadratic cross terms
    main's demonstrated geocentric precision times Δ_min/r. Earth's limit is set by Venus at
    inferior conjunction. Each component is refitted on its own terms, and the coefficients are
    quantized to tolerance/8. The shipped integers are re-measured on every sample.
+7. **Emission.** Polynomials carry only their meaningful digits: the coefficient of Tᵒ is rounded
+   to 1e-11/10ᵒ (relative for a), or tolerance/80 for the residual polynomials, and printed as
+   integer × power of ten. Arguments no term uses are not shipped. Module 4's nutation in
+   longitude is emitted in the same series format (1e-6″), so one evaluator serves bodies and
+   nutation; that keeps module 4's unrolled nutation code out of the ephemeris bundle and gives
+   the nutation rate analytically.
 
 | Body | terms | heliocentric max, 1000–3000 (1800–2200) |
 |---|---:|---:|
@@ -111,8 +117,9 @@ flags agree away from stations.
 
 - **Speed.** Cold per call, faster on every workload: 0.37–0.90× main's time
   (scripts/rewrite/workloads/ephemeris.mjs).
-- **Size.** 110 KB minified / 40 KB gzip for the whole entry, against main's 62 / 25 KB. That is
-  1.6× main, from about 2870 terms, a quarter of them Pluto's and Chiron's.
+- **Size.** 96 KB minified / 34 KB gzip for the whole entry, against main's 62 / 25 KB: 1.37× main
+  gzipped. About 2870 terms, a quarter of them Pluto's and Chiron's. The code alone is 5.9 KB
+  gzipped (main's 8.7 KB).
 
 ### Open
 
@@ -120,4 +127,5 @@ flags agree away from stations.
   elements follow, so a quasi-periodic series converges slowly (341 terms for 2848″). It needs its
   own base orbit.
 - **Size.** Pluto (424 terms) and Chiron (341) are the largest records. A better base orbit for
-  both is the lever.
+  both is the lever. Dropping small time modulations saved 0.2 KB gzipped but cost up to 0.19″
+  (Neptune), so it was not kept.

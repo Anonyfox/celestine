@@ -91,12 +91,20 @@ let earth_state t (out : float array) = Ephemeris_eval.state Ephemeris_data.eart
     inertial J2000 ecliptic: rotated into the frame of date, (M x, M ẋ + Ṁ x). Light time and
     aberration are applied before, in the inertial frame, so the frame's own motion during the
     light time never enters. *)
+(** Nutation in longitude (degrees) and its rate (degrees/day) at a TT Julian Date: module 4's
+    series, carried in the ephemeris data and evaluated by the same series evaluator. *)
+let nutation_lon jd =
+  let n = Ephemeris_data.nutation in
+  let v = Array.make 1 0.0 and d = Array.make 1 0.0 in
+  Ephemeris_eval.components n.n_args n.n_kmax n.n_comps ((jd -. 2451545.0) /. 36525.0) v d;
+  (v.(0), d.(0))
+
 let finish (m, md) jd dist x y z xd yd zd ~speed ~nutation =
   let rx = (m.(0) *. x) +. (m.(1) *. y) +. (m.(2) *. z) and ry = (m.(3) *. x) +. (m.(4) *. y) +. (m.(5) *. z)
   and rz = (m.(6) *. x) +. (m.(7) *. y) +. (m.(8) *. z) in
   let lon = Numerics.norm_deg (Float.atan2 ry rx *. rad_to_deg) in
   let lat = Float.atan2 rz (Float.sqrt ((rx *. rx) +. (ry *. ry))) *. rad_to_deg in
-  let nut = if nutation then (Frames.nutation jd).longitude else 0.0 in
+  let nut, nut_rate = if nutation then nutation_lon jd else (0.0, 0.0) in
   if not speed then
     { longitude = Numerics.norm_deg (lon +. nut); latitude = lat; distance = dist; longitude_speed = 0.0; is_retrograde = false }
   else begin
@@ -104,8 +112,7 @@ let finish (m, md) jd dist x y z xd yd zd ~speed ~nutation =
     and ryd = (m.(3) *. xd) +. (m.(4) *. yd) +. (m.(5) *. zd) +. (md.(3) *. x) +. (md.(4) *. y) +. (md.(5) *. z) in
     let cross = (rx *. ryd) -. (ry *. rxd) in
     let rate = cross /. ((rx *. rx) +. (ry *. ry)) *. rad_to_deg in
-    let rate =
-      if nutation then rate +. ((Frames.nutation (jd +. 0.5)).longitude -. (Frames.nutation (jd -. 0.5)).longitude) else rate in
+    let rate = rate +. nut_rate in
     { longitude = Numerics.norm_deg (lon +. nut); latitude = lat; distance = dist; longitude_speed = rate;
       is_retrograde = (if nutation then rate < 0.0 else cross < 0.0) }
   end

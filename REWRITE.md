@@ -88,8 +88,8 @@ atan2, Estrin), not before.
 ### 5. Sun, planets, Pluto, small bodies (D + F) — [x] done ([docs](ocaml/docs/ephemeris.md))
 - D: mean Kepler orbit + orbit-frame series (ρ, ℓ, β) whose arguments come from first-order
   perturbation theory and residual lines, amplitudes by least squares against the oracle. Every
-  body beats main against Horizons; faster on every workload; 1.6× main's size (open: Pluto and
-  Chiron base orbits).
+  body beats main against Horizons; faster on every workload; 1.37× main's size gzipped (within
+  the 2× Fox accepted; open: Pluto and Chiron base orbits).
 - F: one sin/cos per fundamental argument; analytic velocity; retrograde flag from the sign of
   x·ẏ − y·ẋ (main uses three evaluations and a finite difference, `precision.ts:348`).
 - Beat: `getMercuryPosition`, `getPlutoPosition`, `ephemeris.getAllPositions` (ten bodies), precise

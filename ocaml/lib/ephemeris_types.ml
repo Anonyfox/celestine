@@ -11,3 +11,7 @@ type comp = { poly : float array; q : float; terms : int array; coef : int array
     highest multiple used per argument, and the components ρ (log radius ratio), λ (along-track),
     β (normal). *)
 type body = { mu : float; el : float array array; args : float array array; kmax : int array; comps : comp array }
+
+(** A series of components alone (the nutation in longitude): argument polynomials (rad), highest
+    multiple per argument, components. *)
+type nut = { n_args : float array array; n_kmax : int array; n_comps : comp array }

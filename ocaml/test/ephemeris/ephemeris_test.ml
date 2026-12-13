@@ -129,5 +129,18 @@ let () =
       jd := !jd +. 3.1
     done) [ Ephemeris.Mercury; Ephemeris.Venus; Ephemeris.Mars; Ephemeris.Jupiter; Ephemeris.Pluto ];
   Printf.printf "light-time step vs exact fixed point: max %.2e″\n" !worst;
+  (* the nutation series carried in the ephemeris data against module 4's, and its analytic rate *)
+  let dv = ref 0.0 and dr = ref 0.0 in
+  let jd = ref 2086310.5 in
+  while !jd < 2816790.0 do
+    let v, r = Ephemeris.nutation_lon !jd in
+    dv := Float.max !dv (Float.abs (v -. (Frames.nutation !jd).longitude) *. 3600.0);
+    let a, _ = Ephemeris.nutation_lon (!jd -. 0.01) and c, _ = Ephemeris.nutation_lon (!jd +. 0.01) in
+    dr := Float.max !dr (Float.abs (r -. ((c -. a) /. 0.02)));
+    jd := !jd +. 7.3
+  done;
+  Printf.printf "nutation in longitude vs module 4: max %.2e″; rate vs difference %.2e °/day\n" !dv !dr;
+  check "nutation series" (!dv < 1e-5);
+  check "nutation rate" (!dr < 1e-9);
   check "light-time step" (!worst < 1e-3);
   if !failures > 0 then exit 1

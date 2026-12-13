@@ -22,38 +22,22 @@ let[@inline] poly_dpoly (c : float array) t (out : float array) =
   Array.unsafe_set out 0 !v;
   Array.unsafe_set out 1 !d
 
-(** Heliocentric position (AU) and velocity (AU/day) of [b] at T (TDB centuries) into [out.(0..5)]. *)
-let state (b : body) t (out : float array) =
+(** Values and T-derivatives (per day) of a set of series components sharing argument polynomials
+    [args] (rad, highest multiple [kmax]) at T, into [cv], [cd]. One fast sincos per argument;
+    multiples by rotation ([Spec.Numerics.sinCosMul]); each term by complex products
+    ([Spec.Frames.combination]). Bodies (ρ, ℓ, β) and the nutation in longitude share it. *)
+let components (args : float array array) (kmax : int array) (comps : comp array) t (cv : float array) (cd : float array) =
   let pd = Array.make 2 0.0 in
-  (* mean elements and their rates *)
-  let el = Array.make 6 0.0 and eld = Array.make 6 0.0 in
-  for i = 0 to 5 do
-    poly_dpoly (Array.unsafe_get b.el i) t pd;
-    Array.unsafe_set el i (Array.unsafe_get pd 0);
-    Array.unsafe_set eld i (Array.unsafe_get pd 1 /. day_per_century)
-  done;
-  let k = Array.make 6 0.0 in
-  Celestine_core.Orbit.state b.mu el.(0) el.(1) el.(2) el.(3) el.(4) el.(5) 4 k;
-  (* Kepler velocity: n ∂K/∂λ scaled to the actual λ̇ (long-period terms included) *)
-  let n = Float.sqrt (b.mu /. (el.(0) *. el.(0) *. el.(0))) in
-  let scale = eld.(5) /. n in
-  for i = 3 to 5 do Array.unsafe_set k i (Array.unsafe_get k i *. scale) done;
-  (* the slow elements a, h, k, p, q drift too (most at the span's ends): their part of K̇ as a
-     one-day forward difference at fixed λ *)
-  let k2 = Array.make 6 0.0 in
-  Celestine_core.Orbit.state b.mu (el.(0) +. eld.(0)) (el.(1) +. eld.(1)) (el.(2) +. eld.(2)) (el.(3) +. eld.(3))
-    (el.(4) +. eld.(4)) el.(5) 4 k2;
-  for i = 0 to 2 do Array.unsafe_set k (i + 3) (Array.unsafe_get k (i + 3) +. Array.unsafe_get k2 i -. Array.unsafe_get k i) done;
   (* arguments: e^{i j θ} for j = 0..kmax_a (pairs cos, sin), and θ̇ *)
-  let na = Array.length b.args in
+  let na = Array.length args in
   let off = Array.make (na + 1) 0 in
-  for a = 0 to na - 1 do Array.unsafe_set off (a + 1) (Array.unsafe_get off a + (2 * (Array.unsafe_get b.kmax a + 1))) done;
+  for a = 0 to na - 1 do Array.unsafe_set off (a + 1) (Array.unsafe_get off a + (2 * (Array.unsafe_get kmax a + 1))) done;
   let e = Array.make (Array.unsafe_get off na) 0.0 in
   let rate = Array.make na 0.0 in
   for a = 0 to na - 1 do
-    let km = Array.unsafe_get b.kmax a in
+    let km = Array.unsafe_get kmax a in
     if km > 0 then begin
-      poly_dpoly (Array.unsafe_get b.args a) t pd;
+      poly_dpoly (Array.unsafe_get args a) t pd;
       Array.unsafe_set rate a (Array.unsafe_get pd 1 /. day_per_century);
       let o = Array.unsafe_get off a in
       Array.unsafe_set e o 1.0;
@@ -71,9 +55,8 @@ let state (b : body) t (out : float array) =
   done;
   (* components ρ, λ, β and their time derivatives; terms summed in units of q with u = T/10 *)
   let u = t /. 10.0 in
-  let cv = Array.make 3 0.0 and cd = Array.make 3 0.0 in
-  for ci = 0 to 2 do
-    let c = Array.unsafe_get b.comps ci in
+  for ci = 0 to Array.length comps - 1 do
+    let c = Array.unsafe_get comps ci in
     poly_dpoly c.poly t pd;
     let sv = ref 0.0 and sdu = ref 0.0 and sth = ref 0.0 in
     let tm = c.terms and cf = c.coef in
@@ -110,7 +93,32 @@ let state (b : body) t (out : float array) =
     done;
     Array.unsafe_set cv ci (Array.unsafe_get pd 0 +. (c.q *. !sv));
     Array.unsafe_set cd ci ((Array.unsafe_get pd 1 /. day_per_century) +. (c.q *. ((!sdu /. (10.0 *. day_per_century)) +. !sth)))
+  done
+
+(** Heliocentric position (AU) and velocity (AU/day) of [b] at T (TDB centuries) into [out.(0..5)]. *)
+let state (b : body) t (out : float array) =
+  let pd = Array.make 2 0.0 in
+  (* mean elements and their rates *)
+  let el = Array.make 6 0.0 and eld = Array.make 6 0.0 in
+  for i = 0 to 5 do
+    poly_dpoly (Array.unsafe_get b.el i) t pd;
+    Array.unsafe_set el i (Array.unsafe_get pd 0);
+    Array.unsafe_set eld i (Array.unsafe_get pd 1 /. day_per_century)
   done;
+  let k = Array.make 6 0.0 in
+  Celestine_core.Orbit.state b.mu el.(0) el.(1) el.(2) el.(3) el.(4) el.(5) 4 k;
+  (* Kepler velocity: n ∂K/∂λ scaled to the actual λ̇ (long-period terms included) *)
+  let n = Float.sqrt (b.mu /. (el.(0) *. el.(0) *. el.(0))) in
+  let scale = eld.(5) /. n in
+  for i = 3 to 5 do Array.unsafe_set k i (Array.unsafe_get k i *. scale) done;
+  (* the slow elements a, h, k, p, q drift too (most at the span's ends): their part of K̇ as a
+     one-day forward difference at fixed λ *)
+  let k2 = Array.make 6 0.0 in
+  Celestine_core.Orbit.state b.mu (el.(0) +. eld.(0)) (el.(1) +. eld.(1)) (el.(2) +. eld.(2)) (el.(3) +. eld.(3))
+    (el.(4) +. eld.(4)) el.(5) 4 k2;
+  for i = 0 to 2 do Array.unsafe_set k (i + 3) (Array.unsafe_get k (i + 3) +. Array.unsafe_get k2 i -. Array.unsafe_get k i) done;
+  let cv = Array.make 3 0.0 and cd = Array.make 3 0.0 in
+  components b.args b.kmax b.comps t cv cd;
   (* local frame of K and its rotation *)
   let kx = k.(0) and ky = k.(1) and kz = k.(2) and vx = k.(3) and vy = k.(4) and vz = k.(5) in
   let r = Float.sqrt ((kx *. kx) +. (ky *. ky) +. (kz *. kz)) in

@@ -27,7 +27,7 @@
    %{targets}
    (run ../gen/frames_gen.exe ../gen/inputs/epoch_states.tsv 1000))))
 
-; Module 5: Sun, planets, Pluto and small bodies derived from the oracle (≈ 10 min, parallel).
+; Module 5: Sun, planets, Pluto and small bodies derived from the oracle (≈ 5 min, parallel).
 (rule
  (targets ephemeris_data.ml)
  (deps ../gen/inputs/epoch_states.tsv)
