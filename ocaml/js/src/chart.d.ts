@@ -1,5 +1,5 @@
 /**
- * celestine/chart: a chart for one moment and place. Positions of every body at one TT (ΔT from
+ * The `chart` module: a chart for one moment and place. Positions of every body at one TT (ΔT from
  * the model applied to the civil time), the angles and cusps from the sidereal time at the place,
  * the aspects and patterns between them, sect, the lots and a summary of the placements.
  *
@@ -8,20 +8,9 @@
  * `includeNutation: true` (apparent sidereal time, true obliquity): one frame for everything.
  */
 
-export type Planet =
-  | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
-  | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
-  | 'Chiron' | 'Ceres' | 'Pallas' | 'Juno' | 'Vesta';
-/** The lunar points: listed in `options.points`, reported in `chart.points`. */
-export type Point = 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith';
-export type Body = Exclude<Planet, Point>;
+import type { AspectType, Body, Placement, Planet, Point, SignName } from './shared/types.js';
+export type { AspectType, Body, Placement, Planet, Point, SignName } from './shared/types.js';
 export type HouseSystem = 'placidus' | 'koch' | 'equal' | 'whole-sign' | 'porphyry' | 'regiomontanus' | 'campanus';
-export type AspectType =
-  | 'conjunction' | 'sextile' | 'square' | 'trine' | 'opposition' | 'semi-sextile' | 'semi-square'
-  | 'quintile' | 'sesquiquadrate' | 'biquintile' | 'quincunx' | 'septile' | 'novile' | 'decile';
-export type SignName =
-  | 'Aries' | 'Taurus' | 'Gemini' | 'Cancer' | 'Leo' | 'Virgo'
-  | 'Libra' | 'Scorpio' | 'Sagittarius' | 'Capricorn' | 'Aquarius' | 'Pisces';
 
 /** A civil birth moment and place. */
 export interface BirthData {
@@ -63,7 +52,7 @@ export interface ChartOptions {
   aspects?: false | {
     /** Default: the five major aspects. */
     types?: AspectType[];
-    /** Orb per aspect type (defaults: celestine/aspects DEFAULT_ORBS). */
+    /** Orb per aspect type (defaults: `aspects.DEFAULT_ORBS`). */
     orbs?: Partial<Record<AspectType, number>>;
     includeOutOfSign?: boolean;
     minimumStrength?: number;
@@ -72,18 +61,7 @@ export interface ChartOptions {
   };
 }
 
-export interface Placement {
-  /** Ecliptic longitude, degrees [0, 360). */
-  longitude: number;
-  sign: number;
-  signName: SignName;
-  degree: number;
-  minute: number;
-  second: number;
-  /** `D°MM'SS" Sign`. */
-  formatted: string;
-}
-export interface Dignity {
+export interface ChartDignity {
   state: 'Domicile' | 'Exaltation' | 'Peregrine' | 'Detriment' | 'Fall';
   strength: number;
   description: string;
@@ -100,7 +78,7 @@ export interface ChartBody extends Placement {
   /** 1–12. */
   house: number;
   /** Sun … Pluto; null for the small bodies and the points. */
-  dignity: Dignity | null;
+  dignity: ChartDignity | null;
 }
 export interface ChartAngle extends Placement {
   name: 'Ascendant' | 'Midheaven' | 'Descendant' | 'Imum Coeli';

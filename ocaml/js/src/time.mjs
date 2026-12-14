@@ -1,18 +1,13 @@
-// celestine/time: thin binding over the Melange output of ocaml/lib/calendar.ml and delta_t.ml
+// The `time` module: thin binding over the Melange output of ocaml/lib/calendar.ml and delta_t.ml
 // (Spec.Time). Renaming re-exports cost nothing at runtime.
 import { julian_date } from 'celestine/calendar.js';
 
 /** UT Julian Date of a civil date-time; `timezone` in hours east of UT. Hours ≥ 24 are exact. */
 export function toJulianDate(d) {
-  return julian_date(d.year, d.month, d.day, d.hour, d.minute, d.second, d.timezone ?? 0);
-}
-
-export function julianDate(year, month, day, hour = 0, minute = 0, second = 0, timezone = 0) {
-  return julian_date(year, month, day, hour, minute, second, timezone);
+  return julian_date(d.year, d.month, d.day, d.hour ?? 0, d.minute ?? 0, d.second ?? 0, d.timezone ?? 0);
 }
 
 export {
-  from_julian_date as calendarDate,
   from_julian_centuries as fromJulianCenturies,
   from_julian_date as fromJulianDate,
   julian_centuries as toJulianCenturies,
@@ -40,6 +35,7 @@ export const localSiderealTime = local_sidereal_time;
 
 export {
   earth_rotation_angle as earthRotationAngle,
+  mean_obliquity as meanObliquity,
   gast as greenwichApparentSiderealTime,
   nutation,
   true_obliquity as trueObliquity,

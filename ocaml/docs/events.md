@@ -3,7 +3,7 @@
 Spec: [formal/Spec/Events.lean](../../formal/Spec/Events.lean) and
 [formal/Spec/Eclipses.lean](../../formal/Spec/Eclipses.lean) on the search kernels of
 [formal/Spec/Search.lean](../../formal/Spec/Search.lean). Engine: [events.ml](../lib/events.ml),
-[eclipses.ml](../lib/eclipses.ml). JS: `celestine/events`.
+[eclipses.ml](../lib/eclipses.ml). JS: the `events` namespace.
 
 | Phase | Functions |
 |---|---|
@@ -173,5 +173,5 @@ Notes on the references:
 
   Rise and set has no main counterpart: a year of sunrises and sunsets takes 16 ms, a single day
   0.05 ms.
-- **Size.** `celestine/events` bundles the ephemeris it searches (one self-contained bundle per
+- **Size.** `events` bundles the ephemeris it searches (one self-contained bundle per
   subpath); see the gate's size table.

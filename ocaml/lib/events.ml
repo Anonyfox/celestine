@@ -140,7 +140,7 @@ let deg = Float.pi /. 180.0
     and the limb's rate −R ṙ/(r² cos SD). sin(altitude) rather than the altitude: smooth through
     the zenith, |s″| ≤ θ̇² + O(body motion) (Spec.Events.rotation_accel_bound). *)
 let horizon_value b (ob : Observe.observer) (h : Observe.horizon) : float -> Search.sample -> unit =
-  let km = match h with Observe.Sunrise | Moonrise -> Observe.radius_km b | _ -> None in
+  let km = match h with Observe.Standard -> Observe.radius_km b | _ -> None in
   let fixed = match km with None -> Float.sin (Observe.horizon_altitude b h 1.0 *. deg) | Some _ -> 0.0 in
   fun t smp ->
     let st = Observe.site t ob in
@@ -246,54 +246,6 @@ let ascendant_signs t0 t1 lat east ~nutation =
   let start = int_of_float (Houses.ascendant lst eps lat /. 30.0) mod 12 in
   (Array.of_list (List.map fst sorted), Array.of_list (List.map snd sorted), start)
 
-type pass = {
-  p_enter : float;  (** entering the orb (or [t0]) *)
-  p_leave : float;  (** leaving it (or [t1]) *)
-  p_exact : float array;  (** exact hits within the pass *)
-  p_retrograde : bool;  (** some exact hit in retrograde motion *)
-}
-
-(** Orb passes of a body over a fixed longitude [fixed] for one aspect [angle] (0–180°) with
-    [orb]: maximal stretches with | |λ − L| − angle | ≤ orb (|·| the separation in [0, 180])
-    that contain an exact hit, clipped to [t0, t1]. The boundaries are crossings of λ − L at
-    angle ± orb and 360 − angle ± orb, the hits crossings at angle and 360 − angle, all found by
-    the certified kernel ([aspects]); membership is constant between consecutive crossings and is
-    read once per segment. *)
-let transit_passes b fixed angle orb t0 t1 ~nutation =
-  let n x = Numerics.norm_deg x in
-  let uniq l = List.sort_uniq compare (List.map n l) in
-  let bounds = uniq [ angle -. orb; angle +. orb; 360.0 -. angle -. orb; 360.0 -. angle +. orb ] in
-  let exacts = uniq [ angle; 360.0 -. angle ] in
-  let be = aspects b None fixed t0 t1 (Array.of_list bounds) ~nutation in
-  let ee = aspects b None fixed t0 t1 (Array.of_list exacts) ~nutation in
-  let deviation t =
-    let p = position ~speed:false ~nutation b t in
-    let d = n (p.longitude -. fixed) in
-    Float.abs ((if d > 180.0 then 360.0 -. d else d) -. angle) in
-  let edges = Array.of_list (List.sort_uniq compare ((t0 :: t1 :: Array.to_list be.times))) in
-  let hits = ee.times in
-  let out = ref [] in
-  let cur = ref None in
-  let flush () = match !cur with
-    | Some (a, z, hs) when hs <> [] ->
-      let hs = List.rev hs in
-      let retro = List.exists (fun h -> (position ~speed:true ~nutation b h).longitude_speed < 0.0) hs in
-      out := { p_enter = a; p_leave = z; p_exact = Array.of_list hs; p_retrograde = retro } :: !out
-    | _ -> () in
-  for i = 0 to Array.length edges - 2 do
-    let a = edges.(i) and z = edges.(i + 1) in
-    if z > a then begin
-      let inside = deviation (0.5 *. (a +. z)) <= orb in
-      let hs = Array.fold_left (fun acc h -> if h >= a && h < z then h :: acc else acc) [] hits in
-      if inside then (match !cur with
-        | Some (s, _, old) -> cur := Some (s, z, List.rev_append (List.rev hs) old |> List.sort (fun x y -> compare y x))
-        | None -> cur := Some (a, z, List.sort (fun x y -> compare y x) hs))
-      else (flush (); cur := None)
-    end
-  done;
-  flush ();
-  Array.of_list (List.rev !out)
-
 type moon_phase = {
   m_elongation : float; [@mel.as "elongation"]
   m_phase_angle : float; [@mel.as "phaseAngle"]
@@ -317,10 +269,9 @@ let aspects_at (i : int) (j : int) fixed t0 t1 targets nutation =
   aspects (body i) (if j < 0 then None else Some (body j)) fixed t0 t1 targets ~nutation
 let void_at t0 t1 (partners : int array) nutation = void_of_course t0 t1 (Array.map body partners) ~nutation
 let to_ut jd = Delta_t.to_ut jd
-let horizon_of k value = match k with 0 -> Observe.Sunrise | 2 -> Civil | 3 -> Nautical | 4 -> Astronomical | _ -> Altitude value
+let horizon_of k value = match k with 0 -> Observe.Standard | 2 -> Civil | 3 -> Nautical | 4 -> Astronomical | _ -> Altitude value
 let rise_set_at (i : int) lat lon elev (k : int) value t0 t1 = rise_set (body i) (Observe.observer_of lat lon elev) (horizon_of k value) t0 t1
 let culminations_at (i : int) lat lon elev t0 t1 = culminations (body i) (Observe.observer_of lat lon elev) t0 t1
 let to_tt jd = Delta_t.to_tt jd
 let ascendant_signs_at t0 t1 lat east nutation = ascendant_signs t0 t1 lat east ~nutation
-let transit_passes_at (i : int) fixed angle orb t0 t1 nutation = transit_passes (body i) fixed angle orb t0 t1 ~nutation
 let moon_phase_at jd has lat lon elev = moon_phase ?observer:(Observe.opt has lat lon elev) jd

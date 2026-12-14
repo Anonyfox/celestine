@@ -2,9 +2,9 @@
 
 Spec: [formal/Spec/Observe.lean](../../formal/Spec/Observe.lean). Engine:
 [observe.ml](../lib/observe.ml). Inputs: [inputs/observation.ml](../lib/inputs/observation.ml)
-(WGS84, IERS Earth rotation rate, IAU au and nominal radii). JS: `celestine/ephemeris`
+(WGS84, IERS Earth rotation rate, IAU au and nominal radii). JS: the `ephemeris` namespace
 (`observe`, `getPhase`, `getAngularSeparation`, `getDiskRadius`, `horizonAltitude`); the Moon's
-named phases are `celestine/events` `getMoonPhase` ([events](events.md)).
+named phases are `events.getMoonPhase` ([events](events.md)).
 
 ## Model
 
@@ -23,7 +23,7 @@ named phases are `celestine/events` `getMoonPhase` ([events](events.md)).
 
 Nutation (Δψ, Δε) is module 4's series, carried in the ephemeris data and evaluated by the
 ephemeris series evaluator. Module 4's unrolled nutation code stays out of the
-`celestine/ephemeris` bundle. Polar motion (≤ 0.3″ on the zenith) is not modelled.
+`ephemeris` bundle. Polar motion (≤ 0.3″ on the zenith) is not modelled.
 
 ## Exam (ocaml/test/observe)
 
@@ -46,7 +46,7 @@ pipeline from UT1 agrees within 0.6″ in azimuth and altitude (Jupiter).
 
 ## Cost
 
-- **Size.** The layer adds about 3.6 KB gzip to `celestine/ephemeris`: its code plus the ΔT record
+- **Size.** The layer adds about 3.6 KB gzip to the `ephemeris` bundle: its code plus the ΔT record
   for UT → TT. The whole entry is 1.76× main. The gate's "shared surface" row compares only main's
   exports and so reads about 2.05×; main has no observation layer to count.
 - **Speed.** About one apparent position plus one nutation evaluation per call.

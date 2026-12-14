@@ -1,5 +1,9 @@
 # Reproducible NASA/JPL Horizons reference positions
 
+> Copied verbatim from main (`src/ephemeris/__fixtures__/horizons/`), with this README. The
+> scripts it names belong to main's TypeScript tree and live in its git history; the module 5
+> exam (`ocaml/test/ephemeris`) reads these files as they are.
+
 Retrieved **2026-10-24**. All rows are geocentric target **body centers**, including
 Pluto **999**, rather than planetary-system barycenters. No runtime dependencies.
 

@@ -1,16 +1,18 @@
-// celestine/ephemeris: thin binding over the Melange output of ocaml/lib/ephemeris.ml
+// The `ephemeris` module: thin binding over the Melange output of ocaml/lib/ephemeris.ml
 // (Spec.Ephemeris). Geocentric apparent positions (light time, annual aberration) in the mean
 // ecliptic and equinox of date, optionally the true equinox (nutation). Input: Julian Date TT.
 // Outside a body's derived span (1000–3000 CE; small bodies 1600–2500) every field is NaN.
 import {
-  body_names, mean_lilith_of, mean_node_of, position_at, positions_at, true_lilith_of, true_node_of,
+  body_names, domain_at, heliocentric_at, kepler_anomalies, lunar_arguments_at, mean_elements_at, mean_lilith_of,
+  mean_node_of, position_at, positions_at, true_lilith_of, true_node_of,
 } from 'celestine/ephemeris.js';
+import { disk_radius_at, horizon_altitude_at, observe_at, phase_at, separation_at } from 'celestine/observe.js';
+import { finite, index, observerOf, POINTS } from './shared/bodies.mjs';
 
-/** Bodies, as main's `Planet` string enum (bodies of later modules join as they land). */
+/** Every body and lunar point, by name (string values). */
 export const Planet = /* @__PURE__ */ Object.freeze(
   Object.fromEntries(body_names.map((n) => [n, n])),
 );
-const index = /* @__PURE__ */ Object.fromEntries(body_names.map((n, i) => [n, i]));
 
 /** Main's default set: Sun … Pluto, mean nodes, mean Lilith, the small bodies. */
 export const DEFAULT_BODIES = /* @__PURE__ */ Object.freeze(
@@ -20,9 +22,7 @@ export const DEFAULT_BODIES = /* @__PURE__ */ Object.freeze(
 const at = (i, jd, o) =>
   position_at(i, jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
 
-const check = (jd) => {
-  if (typeof jd !== 'number' || !Number.isFinite(jd)) throw new TypeError('jd must be a finite number');
-};
+const check = (jd) => finite(jd, 'jd');
 
 export function getSunPosition(jd, options) { check(jd); return at(index.Sun, jd, options); }
 export function getMoonPosition(jd, options) { check(jd); return at(index.Moon, jd, options); }
@@ -95,22 +95,12 @@ export function getMeanLilith(jd) { check(jd); return mean_lilith_of(jd); }
 export function getTrueLilith(jd) { check(jd); return true_lilith_of(jd); }
 
 // ---- observation (Spec.Observe): TT Julian Dates; the Earth's rotation at UT1 = TT − ΔT ----
-import { disk_radius_at, horizon_altitude_at, observe_at, phase_at, separation_at } from 'celestine/observe.js';
-
-const POINTS = new Set(['NorthNode', 'SouthNode', 'TrueNorthNode', 'TrueSouthNode', 'Lilith', 'TrueLilith']);
 const physical = (body) => {
   const i = index[body];
   if (i === undefined || POINTS.has(body)) throw new RangeError(`not an observable body: ${body}`);
   return i;
 };
-const finite = (x, what) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${what} must be a finite number`);
-  return x;
-};
-const site = (o) => {
-  if (o === null || typeof o !== 'object') throw new TypeError('observer must be { latitude, longitude, elevation? }');
-  return [finite(o.latitude, 'observer.latitude'), finite(o.longitude, 'observer.longitude'), o.elevation === undefined ? 0 : finite(o.elevation, 'observer.elevation')];
-};
+const site = observerOf;
 const maybe = (o) => (o === undefined ? [false, 0, 0, 0] : [true, ...site(o)]);
 
 /** Topocentric apparent place of a body for an observer at a TT Julian Date. */
@@ -139,7 +129,7 @@ export function getDiskRadius(body, jd, observer) {
   const [has, lat, lon, h] = maybe(observer);
   return disk_radius_at(physical(body), jd, has, lat, lon, h);
 }
-const HORIZON = { sunrise: 0, moonrise: 1, civil: 2, nautical: 3, astronomical: 4 };
+const HORIZON = { standard: 0, civil: 2, nautical: 3, astronomical: 4 };
 /** Geometric centre altitude (degrees) marking a horizon event at a topocentric distance (AU). */
 export function horizonAltitude(body, horizon, distance) {
   const i = physical(body);
@@ -151,7 +141,6 @@ export function horizonAltitude(body, horizon, distance) {
 }
 
 // ---- orbits and arguments (Julian Dates TT, degrees, AU) ----
-import { domain_at, heliocentric_at, kepler_anomalies, lunar_arguments_at, mean_elements_at } from 'celestine/ephemeris.js';
 
 const orbiting = (body) => {
   if (body === 'Earth') return -1;
@@ -172,7 +161,7 @@ export function getHeliocentricPosition(body, jd, options) {
   return { longitude: h[0], latitude: h[1], distance: h[2] };
 }
 
-const EARTH_PERIOD = 360 / mean_elements_at(-1, 2451545)[6];
+const EARTH_PERIOD = /* @__PURE__ */ (() => 360 / mean_elements_at(-1, 2451545)[6])();
 /** Mean orbital elements of a body's orbit in this model at a date (mean ecliptic and equinox of
  * J2000; angles in degrees, distances in AU, periods in days). */
 export function getOrbitalElements(body, jd) {

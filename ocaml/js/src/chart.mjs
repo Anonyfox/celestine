@@ -1,16 +1,14 @@
-// celestine/chart: thin binding over the Melange output of ocaml/lib/chart.ml (Spec.Chart), which
+// The `chart` module: thin binding over the Melange output of ocaml/lib/chart.ml (Spec.Chart), which
 // composes time, frames, the ephemeris, houses and aspects at one instant. The engine returns the
 // numbers; this file validates input, places each longitude in the zodiac and builds the objects.
 import { find_all_aspects, find_patterns } from 'celestine/aspects.js';
 import { compute_at, system_names } from 'celestine/chart.js';
 import { delta_t, to_ut } from 'celestine/delta_t.js';
-import { body_names, domain_at } from 'celestine/ephemeris.js';
 import { ecliptic_to_zodiac, element, modality, planet_index, planetary_dignity, polarity } from 'celestine/zodiac.js';
+import { finite, index, placed, POINTS, span } from './shared/bodies.mjs';
 import { civilToUT } from './shared/civil.mjs';
 
-const index = /* @__PURE__ */ Object.fromEntries(body_names.map((n, i) => [n, i]));
 const SMALL = new Set(['Chiron', 'Ceres', 'Pallas', 'Juno', 'Vesta']);
-const POINTS = new Set(['NorthNode', 'SouthNode', 'TrueNorthNode', 'TrueSouthNode', 'Lilith', 'TrueLilith']);
 // the south nodes are the north nodes + 180°: their aspects repeat the north nodes'
 const DERIVED = new Set(['SouthNode', 'TrueSouthNode']);
 
@@ -20,9 +18,6 @@ export const DEFAULT_CHART_BODIES = /* @__PURE__ */ Object.freeze(['Sun', 'Moon'
 export const DEFAULT_CHART_POINTS = /* @__PURE__ */ Object.freeze(['TrueNorthNode', 'TrueSouthNode', 'Lilith']);
 export const HOUSE_SYSTEMS = /* @__PURE__ */ Object.freeze(system_names.slice());
 
-const finite = (x, what) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${what} must be a finite number`);
-};
 const place = (p) => {
   if (p === null || typeof p !== 'object') throw new TypeError('expected a place { latitude, longitude }');
   finite(p.latitude, 'latitude');
@@ -31,10 +26,6 @@ const place = (p) => {
   if (Math.abs(p.longitude) > 180) throw new RangeError('longitude must lie in [−180, 180] (east positive)');
 };
 
-const placed = (lon) => {
-  const z = ecliptic_to_zodiac(lon);
-  return { longitude: z.longitude, sign: z.sign, signName: z.signName, degree: z.degree, minute: z.minute, second: z.second, formatted: z.formatted };
-};
 const bodyOf = (name, p, house) => {
   const z = ecliptic_to_zodiac(p.longitude);
   const k = planet_index(name);
@@ -91,7 +82,7 @@ function build(jd, jdUT, where, options) {
   // bodies outside their modelled span: the small bodies of the default set are left out with a
   // warning; anything requested explicitly throws
   bodies = bodies.filter((b) => {
-    const [lo, hi] = domain_at(POINTS.has(b) || b === 'Moon' ? index.Sun : index[b]);
+    const [lo, hi] = span(b);
     if (jd >= lo && jd <= hi) return true;
     if (!explicit && SMALL.has(b)) {
       warnings.push(`${b} is modelled for JD ${lo}–${hi} (TT) and is left out`);

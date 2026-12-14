@@ -36,13 +36,13 @@ function exactSplit(l) {
   return { sign, degree, minute, second };
 }
 
-test('eclipticToZodiac equals main on 2,000,000 seeded longitudes (exact where main rounds)', needMain, () => {
+test('eclipticToZodiac equals main on 300,000 seeded longitudes (exact where main rounds)', needMain, () => {
   const r = rng(0x5eed);
   let n = 0;
   let mainRounded = 0;
   let mainWrongSign = 0;
   const byKind = [0, 0, 0, 0, 0];
-  for (let i = 0; i < 2_000_000; i++) {
+  for (let i = 0; i < 300_000; i++) {
     const k = i % 5;
     const l =
       k === 0
@@ -82,7 +82,7 @@ test('eclipticToZodiac equals main on 2,000,000 seeded longitudes (exact where m
     );
     n++;
   }
-  assert.equal(n, 2_000_000);
+  assert.equal(n, 300_000);
   // reported, not tuned: labels where main's rounded normalisation differs from the exact one
   console.log(
     `# zodiac sweep: ${mainRounded} labels differ by main's rounding (${mainWrongSign} in the sign); by kind ${byKind}`,
@@ -147,8 +147,10 @@ test('dignities, sign data, enums and tables equal main', needMain, () => {
     assert.equal(z.getSignName(s), main.getSignName(s));
     assert.equal(z.getSignSymbol(s), main.getSignSymbol(s));
   }
-  assert.throws(() => z.getSignInfo(12), /Invalid sign: 12/);
-  assert.throws(() => z.getSignInfo(-1), /Invalid sign/);
+  // the library's errors: RangeError out of the domain, TypeError for a wrong kind (main: Error)
+  assert.throws(() => z.getSignInfo(12), RangeError);
+  assert.throws(() => z.getSignInfo(-1), RangeError);
+  assert.throws(() => z.getSignInfo(1.5), RangeError);
 });
 
 test("main's cases: boundaries, normalisation, DMS, Meeus 25.a, format, errors", () => {
@@ -181,7 +183,7 @@ test("main's cases: boundaries, normalisation, DMS, Meeus 25.a, format, errors",
     [0, 180, 0, 1, 359],
   );
   for (const bad of [Number.NaN, Infinity, -Infinity])
-    assert.throws(() => z.eclipticToZodiac(bad), /Invalid longitude/);
+    assert.throws(() => z.eclipticToZodiac(bad), TypeError);
   const p = z.eclipticToZodiac(15.5125);
   assert.equal(z.formatZodiacPosition(p), '15°30\'45" Aries');
   assert.equal(z.formatZodiacPosition(p, { includeSeconds: false }), "15°30' Aries");

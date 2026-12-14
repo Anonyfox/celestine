@@ -4,8 +4,8 @@ Test-only; never shipped.
 
 ## Copied verbatim from main
 
-From `src/events/__fixtures__/` on main (full provenance, request parameters and frame conventions
-in that directory's README.md):
+From `src/events/__fixtures__/` on main; full provenance, request parameters and frame conventions
+are in `MAIN-README.md` here (main's README, copied verbatim):
 
 - `usno-phases.json`, `usno-seasons.json`: USNO API lunar phases and equinoxes/solstices
   1900–2100, `[jdUT, index]`, UT minute-rounded (±30 s).

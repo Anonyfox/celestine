@@ -19,18 +19,8 @@ export interface CalendarDate {
 }
 /** UT Julian Date. Julian calendar through 1582-10-04, Gregorian from 1582-10-15. */
 export declare function toJulianDate(date: CalendarDateTime): number;
-export declare function julianDate(
-  year: number,
-  month: number,
-  day: number,
-  hour?: number,
-  minute?: number,
-  second?: number,
-  timezone?: number,
-): number;
 /** Inverse of {@link toJulianDate} at timezone 0. */
 export declare function fromJulianDate(jd: number): CalendarDate;
-export declare function calendarDate(jd: number): CalendarDate;
 /** Julian centuries of 36525 days since J2000.0 (JD 2451545). */
 export declare function toJulianCenturies(jd: number): number;
 export declare function fromJulianCenturies(t: number): number;
@@ -56,3 +46,5 @@ export declare function greenwichApparentSiderealTime(jd: number): number;
 export declare function nutation(jd: number): { longitude: number; obliquity: number };
 /** True obliquity of the ecliptic (degrees) at a TT Julian Date. */
 export declare function trueObliquity(jd: number): number;
+/** Mean obliquity of the ecliptic ε_A (degrees) at a TT Julian Date (module 4). */
+export declare function meanObliquity(jd: number): number;

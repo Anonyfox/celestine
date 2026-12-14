@@ -1,14 +1,9 @@
 (* Rung 1 tests: Spec.Numerics properties on binary64, exhaustively at the edges and on a
    seeded sweep. Reference = the real-number definitions evaluated in extended care. *)
+open Celestine_test_support
 open Celestine.Numerics
 
-let failures = ref 0
 
-let check name ok =
-  if not ok then begin
-    incr failures;
-    Printf.printf "FAIL %s\n" name
-  end
 
 let in_range y = y >= 0.0 && y < 360.0
 

@@ -5,39 +5,16 @@
    its own ΔT extrapolation (≈ 115 s in 2100; module 2 predicts more), a prediction choice that
    is reported but not an event-geometry error. Horizons comparisons are in TT. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
 let fx f = Yojson.Safe.from_file ("../fixtures/events/" ^ f)
-let num = function `Float x -> x | `Int i -> float_of_int i | _ -> nan
-let field k = function `Assoc l -> (try List.assoc k l with Not_found -> `Null) | _ -> `Null
-let str = function `String s -> s | _ -> ""
 let rms xs = sqrt (List.fold_left (fun a x -> a +. (x *. x)) 0.0 xs /. float_of_int (max 1 (List.length xs)))
 let maxabs xs = List.fold_left (fun a x -> Float.max a (Float.abs x)) 0.0 xs
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
 (* The fixtures' frame of date is IAU 1976 precession with the IAU 1980 obliquity (Horizons
    quantity 31, as in module 5's exam); ours is derived from the model (≈ IAU 2006), ≈ 0.3″/century
-   apart. [frame_offset jd lon] is (our longitude − theirs) for an ecliptic point, by the same
-   rotation as module 5's exam: frame-dependent events (seasons, ingresses) are also reported with
+   apart. [frame_offset jd lon] (Celestine_test_support) is (our longitude − theirs) for an ecliptic
+   point, by the same rotation as module 5's exam: frame-dependent events (seasons, ingresses) are also reported with
    the reference moved by offset/speed, separating positions from conventions. *)
-let frame_offset jd lon =
-  let as_ = Float.pi /. 648000.0 and d2r = Float.pi /. 180.0 in
-  let t = (jd -. 2451545.0) /. 36525.0 in
-  let zeta = ((2306.2181 *. t) +. (0.30188 *. t *. t) +. (0.017998 *. t *. t *. t)) *. as_
-  and z = ((2306.2181 *. t) +. (1.09468 *. t *. t) +. (0.018203 *. t *. t *. t)) *. as_
-  and theta = ((2004.3109 *. t) -. (0.42665 *. t *. t) -. (0.041833 *. t *. t *. t)) *. as_
-  and eps = (84381.448 -. (46.815 *. t) -. (0.00059 *. t *. t) +. (0.001813 *. t *. t *. t)) *. as_ in
-  let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
-  let r2 a (x, y, z) = ((cos a *. x) -. (sin a *. z), y, (sin a *. x) +. (cos a *. z)) in
-  let r3 a (x, y, z) = ((cos a *. x) +. (sin a *. y), (-.sin a *. x) +. (cos a *. y), z) in
-  let l = lon *. d2r in
-  let x = r3 zeta (r2 (-.theta) (r3 z (r1 (-.eps) (cos l, sin l, 0.0)))) in
-  let horner c = Array.fold_right (fun a acc -> a +. (t *. acc)) c 0.0 in
-  let g = horner Celestine.Frames_data.fw_gamma *. as_ and ph = horner Celestine.Frames_data.fw_phi *. as_
-  and ps = horner Celestine.Frames_data.fw_psi *. as_ in
-  let (x, y, _) = r3 (-.ps) (r1 ph (r3 g x)) in
-  wrap ((Float.atan2 y x /. d2r) -. lon)
-
 let body_of name = let i = ref (-1) in Array.iteri (fun j n -> if n = name then i := j) Ephemeris.body_names; Ephemeris.bodies.(!i)
 
 let () =
@@ -172,7 +149,7 @@ let () =
     | _ ->
       let ts = List.map (fun x -> num (field "jd" x)) refs in
       let t0 = List.fold_left Float.min infinity ts -. 0.1 and t1 = List.fold_left Float.max neg_infinity ts +. 0.1 in
-      let rs = Events.rise_set b ob Observe.Sunrise t0 t1 and cu = Events.culminations b ob t0 t1 in
+      let rs = Events.rise_set b ob Observe.Standard t0 t1 and cu = Events.culminations b ob t0 t1 in
       let tw = Events.rise_set b ob Observe.Civil t0 t1 in
       List.iter (fun x ->
         let r = num (field "jd" x) in
@@ -205,8 +182,8 @@ let () =
           | _ -> incr umiss; Printf.printf "USNO unmatched %s %s at %.4f\n" name (str (field "phen" x)) r in
         let label = key ^ " " in
         match str (field "phen" x) with
-        | "Rise" -> pick (label ^ "rise/set") (ut (Events.rise_set b ob Observe.Sunrise t0 t1) (fun ev -> of_dir ev 1))
-        | "Set" -> pick (label ^ "rise/set") (ut (Events.rise_set b ob Observe.Sunrise t0 t1) (fun ev -> of_dir ev (-1)))
+        | "Rise" -> pick (label ^ "rise/set") (ut (Events.rise_set b ob Observe.Standard t0 t1) (fun ev -> of_dir ev 1))
+        | "Set" -> pick (label ^ "rise/set") (ut (Events.rise_set b ob Observe.Standard t0 t1) (fun ev -> of_dir ev (-1)))
         | "Upper Transit" -> pick (label ^ "transit") (ut (Events.culminations b ob t0 t1) (fun ev -> of_target ev 0))
         | "Begin Civil Twilight" -> pick (label ^ "civil twilight") (ut (Events.rise_set b ob Observe.Civil t0 t1) (fun ev -> of_dir ev 1))
         | "End Civil Twilight" -> pick (label ^ "civil twilight") (ut (Events.rise_set b ob Observe.Civil t0 t1) (fun ev -> of_dir ev (-1)))
@@ -233,7 +210,7 @@ let () =
       if acc > Events.curvature_of b ~nutation:true then (lon_ok := false; Printf.printf "curvature %s %.3e > %.3e at %.1f\n" Ephemeris.body_names.(let k = ref 0 in Array.iteri (fun j x -> if x = b then k := j) Ephemeris.bodies; !k) acc (Events.curvature_of b ~nutation:true) t);
       if not (Ephemeris.is_point b) then begin
         let ob = { Observe.latitude = -75.0 +. (37.5 *. float_of_int (i mod 5)); longitude = float_of_int (i * 7); elevation = 0.0 } in
-        if Float.abs (second (Events.horizon_value b ob Observe.Sunrise) t 1e-3) > Events.horizon_curvature then hz_ok := false
+        if Float.abs (second (Events.horizon_value b ob Observe.Standard) t 1e-3) > Events.horizon_curvature then hz_ok := false
       end
     done) Ephemeris.bodies;
   check "longitude curvature bounds hold" !lon_ok;
@@ -330,8 +307,8 @@ let () =
   List.iter (fun r ->
     let name = str (field "body" r) in
     let b = body_of name and fixed = num (field "natalLongitude" r) and angle = num (field "aspectAngle" r) and orb = num (field "orb" r) in
-    let ps = Events.transit_passes b fixed angle orb (num (field "startJD" r)) (num (field "endJD" r)) ~nutation:false in
-    let ours = List.concat_map (fun (p : Events.pass) -> (p.p_enter :: Array.to_list p.p_exact) @ [ p.p_leave ]) (List.filteri (fun i _ -> i < 3) (Array.to_list ps)) in
+    let ps = Transits.passes b [| fixed |] [| angle |] [| orb |] (num (field "startJD" r)) (num (field "endJD" r)) ~nutation:false in
+    let ours = List.concat_map (fun (p : Transits.pass) -> (p.enter :: Array.to_list p.exact) @ [ p.leave ]) (List.filteri (fun i _ -> i < 3) (Array.to_list ps)) in
     let samples = lists (field "samples" r) in
     if List.length ours <> List.length samples then check (name ^ " transit passes one-to-one") false
     else begin

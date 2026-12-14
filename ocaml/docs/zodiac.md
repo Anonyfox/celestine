@@ -1,7 +1,7 @@
 # Zodiac (module 8)
 
 Spec: [formal/Spec/Zodiac.lean](../../formal/Spec/Zodiac.lean). Engine: [zodiac.ml](../lib/zodiac.ml).
-Binding: [zodiac.mjs](../js/src/zodiac.mjs). Public subpath: `celestine/zodiac` (main's full surface:
+Binding: [zodiac.mjs](../js/src/zodiac.mjs). Root namespace `zodiac` (the package has one entry, `celestine`) (main's full surface:
 `eclipticToZodiac`, `formatZodiacPosition`, sign info, dignities, enums, tables).
 
 ## Formulas

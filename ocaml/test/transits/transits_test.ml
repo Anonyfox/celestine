@@ -3,40 +3,18 @@
      verbatim): stations' longitudes and the pre-/post-shadow crossings of ten retrograde periods
      2025–2027, true equinox of date, as implied longitude errors |Δt|·|λ̇|, frame-corrected
      (IAU 1976/1980 → ours, module 5's rotation). Main's limits are its measured maxima rounded up.
-   - Orb passes of one sweep for all levels against module 11's per-pair search (itself examined
-     against Horizons), for random natal sets, every default body plus the Moon, both frames.
+   - Orb passes of one sweep for all levels against a sweep per pair (the union of levels changes
+     nothing), each boundary on its orb edge and each hit on its aspect (residual over the rate),
+     for random natal sets, every default body plus the Moon, both frames.
    - House ingresses: the longitude sits on the cusp at each event; completeness against a dense
      scan of the house number.
    - Snapshot: applying iff the deviation from the aspect shrinks (central difference).
    - Next exact hit against the first exact hit of the passes. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
-let num = function `Float x -> x | `Int i -> float_of_int i | _ -> nan
-let field k = function `Assoc l -> (try List.assoc k l with Not_found -> `Null) | _ -> `Null
-let str = function `String s -> s | _ -> ""
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
 
 (* (our longitude − theirs) for an ecliptic point of the IAU 1976/1980 frame of date *)
-let frame_offset jd lon =
-  let as_ = Float.pi /. 648000.0 and d2r = Float.pi /. 180.0 in
-  let t = (jd -. 2451545.0) /. 36525.0 in
-  let zeta = ((2306.2181 *. t) +. (0.30188 *. t *. t) +. (0.017998 *. t *. t *. t)) *. as_
-  and z = ((2306.2181 *. t) +. (1.09468 *. t *. t) +. (0.018203 *. t *. t *. t)) *. as_
-  and theta = ((2004.3109 *. t) -. (0.42665 *. t *. t) -. (0.041833 *. t *. t *. t)) *. as_
-  and eps = (84381.448 -. (46.815 *. t) -. (0.00059 *. t *. t) +. (0.001813 *. t *. t *. t)) *. as_ in
-  let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
-  let r2 a (x, y, z) = ((cos a *. x) -. (sin a *. z), y, (sin a *. x) +. (cos a *. z)) in
-  let r3 a (x, y, z) = ((cos a *. x) +. (sin a *. y), (-.sin a *. x) +. (cos a *. y), z) in
-  let l = lon *. d2r in
-  let x = r3 zeta (r2 (-.theta) (r3 z (r1 (-.eps) (cos l, sin l, 0.0)))) in
-  let horner c = Array.fold_right (fun a acc -> a +. (t *. acc)) c 0.0 in
-  let g = horner Frames_data.fw_gamma *. as_ and ph = horner Frames_data.fw_phi *. as_
-  and ps = horner Frames_data.fw_psi *. as_ in
-  let (x, y, _) = r3 (-.ps) (r1 ph (r3 g x)) in
-  wrap ((Float.atan2 y x /. d2r) -. lon)
-
 let body_of name = let i = ref (-1) in Array.iteri (fun j n -> if n = name then i := j) Ephemeris.body_names; Ephemeris.bodies.(!i)
 
 (* main's limits (src/transits/retrograde-shadow.test.ts): measured maxima rounded up *)
@@ -87,7 +65,7 @@ let () =
   let seed = ref 11 in
   let rand () = seed := (!seed * 1103515245 + 12345) land 0x3fffffff; float_of_int !seed /. float_of_int 0x40000000 in
   let angles = [| 0.0; 60.0; 90.0; 120.0; 180.0; 30.0; 150.0 |] in
-  let worst_t = ref 0.0 and count = ref 0 and missing = ref 0 in
+  let worst_t = ref 0.0 and count = ref 0 and missing = ref 0 and edge = ref 0.0 in
   let bodies = Ephemeris.[| Sun; Moon; Mercury; Venus; Mars; Jupiter; Saturn; Uranus; Neptune; Pluto; Chiron; TrueNorthNode |] in
   for trial = 0 to 5 do
     let nutation = trial mod 2 = 0 in
@@ -99,22 +77,32 @@ let () =
       let ps = Transits.passes b points angles orbs t0 t1 ~nutation in
       for j = 0 to 11 do
         for k = 0 to Array.length angles - 1 do
-          let refs = Events.transit_passes b points.(j) angles.(k) orbs.((j * Array.length angles) + k) t0 t1 ~nutation in
+          let refs = Transits.passes b [| points.(j) |] [| angles.(k) |] [| orbs.((j * Array.length angles) + k) |] t0 t1 ~nutation in
           let ours = List.filter (fun (p : Transits.pass) -> p.point = j && p.aspect = k) (Array.to_list ps) in
           if List.length ours <> Array.length refs then incr missing
           else
             List.iteri (fun i (p : Transits.pass) ->
               let r = refs.(i) in
               incr count;
-              let d = Float.max (Float.abs (p.enter -. r.p_enter)) (Float.abs (p.leave -. r.p_leave)) in
-              let d = Array.fold_left Float.max d (Array.mapi (fun h x -> if h < Array.length r.p_exact then Float.abs (x -. r.p_exact.(h)) else infinity) p.exact) in
+              let d = Float.max (Float.abs (p.enter -. r.enter)) (Float.abs (p.leave -. r.leave)) in
+              let d = Array.fold_left Float.max d (Array.mapi (fun h x -> if h < Array.length r.exact then Float.abs (x -. r.exact.(h)) else infinity) p.exact) in
               worst_t := Float.max !worst_t d;
-              check "retrograde flag" ((Array.exists Fun.id p.exact_retrograde) = r.p_retrograde)) ours
+              check "retrograde flags" (p.exact_retrograde = r.exact_retrograde);
+              (* every boundary inside the window sits on the orb edge, every hit on the aspect *)
+              let dev t = let q = Ephemeris.position ~nutation b t in
+                Float.abs (Float.abs (Numerics.signed_deg (q.longitude -. points.(j))) -. angles.(k)) in
+              let rate t = Float.abs (Ephemeris.position ~nutation b t).longitude_speed in
+              let o = orbs.((j * Array.length angles) + k) in
+              if p.enter > t0 then edge := Float.max !edge (Float.abs (dev p.enter -. o) /. rate p.enter);
+              if p.leave < t1 then edge := Float.max !edge (Float.abs (dev p.leave -. o) /. rate p.leave);
+              Array.iter (fun x -> edge := Float.max !edge (dev x /. rate x)) p.exact) ours
         done
       done) bodies
   done;
   Printf.printf "| orb passes, one sweep vs per-pair search (days; %d passes, %d count mismatches) | %.2e | |\n" !count !missing !worst_t;
   check "passes identical" (!missing = 0 && !worst_t < 1e-5);
+  Printf.printf "| orb passes: boundaries off the orb edge, hits off the aspect (days) | %.2e | |\n" !edge;
+  check "passes on their levels" (!edge < 1e-5);
   (* ---- house ingresses: on the cusp, complete ---- *)
   let on_cusp = ref 0.0 and dense_missing = ref 0 and n_ing = ref 0 in
   for _ = 0 to 9 do

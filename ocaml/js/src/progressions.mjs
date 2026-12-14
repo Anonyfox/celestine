@@ -1,20 +1,16 @@
-// celestine/progressions: thin binding over the Melange output of ocaml/lib/progressions.ml
+// The `progressions` module: thin binding over the Melange output of ocaml/lib/progressions.ml
 // (Spec.Progressions): secondary, tertiary and minor progressions and solar-arc directions of a
-// natal chart (celestine/chart), at one date or as events over a span of life. Real times are TT
+// natal chart (the `chart` module), at one date or as events over a span of life. Real times are TT
 // Julian Dates with `jdUT`; the year and month are the tropical ones derived from the model.
 import { angles as aspect_angles, calculate_strength, symbols, type_index, type_names } from 'celestine/aspects.js';
-import { body_names, domain_at } from 'celestine/ephemeris.js';
 import { to_ut } from 'celestine/events.js';
 import {
   directed_ingresses_at, directed_passes_at, ingresses_at, lunar_phases_at, month_days, passes_at, prog_at, rate_at,
   state_at, stations_at, year_days,
 } from 'celestine/progressions.js';
 import { snapshot_at } from 'celestine/transits.js';
-import { ecliptic_to_zodiac, sign_names } from 'celestine/zodiac.js';
-
-const index = /* @__PURE__ */ Object.fromEntries(body_names.map((n, i) => [n, i]));
-const POINTS = new Set(['NorthNode', 'SouthNode', 'TrueNorthNode', 'TrueSouthNode', 'Lilith', 'TrueLilith']);
-const STATIONARY = new Set(['Sun', 'Moon', ...POINTS]);
+import { sign_names } from 'celestine/zodiac.js';
+import { at, finite, index, ingressSigns, norm, placed, span, STATIONARY } from './shared/bodies.mjs';
 
 export const PROGRESSION_TYPES = /* @__PURE__ */ Object.freeze(['secondary', 'tertiary', 'minor', 'solar-arc']);
 export const ANGLE_METHODS = /* @__PURE__ */ Object.freeze(['solar-arc', 'solar-arc-ra', 'naibod']);
@@ -32,9 +28,6 @@ export const DEFAULT_PROGRESSION_ORBS = /* @__PURE__ */ Object.freeze({
 /** The eight phases of the progressed lunation cycle, from each 45° of elongation. */
 export const LUNATION_PHASES = /* @__PURE__ */ Object.freeze(['new', 'crescent', 'first-quarter', 'gibbous', 'full', 'disseminating', 'last-quarter', 'balsamic']);
 
-const finite = (x, what) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${what} must be a finite number`);
-};
 const kindOf = (o) => {
   const k = PROGRESSION_TYPES.indexOf(o?.type ?? 'secondary');
   if (k < 0) throw new RangeError(`unknown progression type: ${o.type} (one of ${PROGRESSION_TYPES.join(', ')})`);
@@ -42,26 +35,23 @@ const kindOf = (o) => {
 };
 const natalOf = (chart) => {
   if (!chart || typeof chart.jd !== 'number' || !chart.angles || !Array.isArray(chart.planets))
-    throw new TypeError('natal must be a chart from celestine/chart');
+    throw new TypeError('natal must be a chart (calculateChart)');
   return chart;
 };
 const nutationOf = (chart) => chart.frame === 'true';
+// a body's or point's natal longitude, undefined when the chart lacks it
+const natalLongitude = (chart, name) => (chart.planets.find((x) => x.name === name) ?? chart.points.find((x) => x.name === name))?.longitude;
 const bodiesOf = (o) => {
   const bs = o?.bodies ?? DEFAULT_PROGRESSION_BODIES;
   for (const b of bs) if (index[b] === undefined) throw new RangeError(`unknown body: ${b}`);
   return bs;
 };
-const span = (b) => domain_at(POINTS.has(b) || b === 'Moon' ? index.Sun : index[b]);
 // every progressed time inside each body's modelled span
 const inside = (bodies, qs) => {
   for (const b of bodies.concat('Sun')) {
     const [lo, hi] = span(b);
     for (const q of qs) if (q < lo || q > hi) throw new RangeError(`${b} is modelled for JD ${lo}–${hi} (TT); the progressed date ${q} lies outside it`);
   }
-};
-const placed = (lon) => {
-  const z = ecliptic_to_zodiac(lon);
-  return { longitude: z.longitude, sign: z.sign, signName: z.signName, degree: z.degree, minute: z.minute, second: z.second, formatted: z.formatted };
 };
 // the natal chart's longitudes that progressed bodies aspect: planets, north nodes and other points,
 // the ascendant and the midheaven
@@ -108,13 +98,10 @@ export function calculateProgression(natal, jd, options) {
   const q = prog_at(chart.jd, kind, jd);
   inside(bodies, [chart.jd, q, prog_at(chart.jd, 0, jd)]);
   const s = state_at(bodies.map((b) => index[b]), chart.jd, jd, kind, chart.siderealTime, chart.obliquity, chart.latitude, method, nut);
-  const natalLon = (b, k) => {
-    const p = chart.planets.find((x) => x.name === b) ?? chart.points.find((x) => x.name === b);
-    return p ? p.longitude : s.positions[k].longitude - s.arcs[k];
-  };
+  const natalLon = (b, k) => natalLongitude(chart, b) ?? s.positions[k].longitude - s.arcs[k];
   const planets = bodies.map((name, k) => {
     const p = s.positions[k];
-    const n = ((natalLon(name, k) % 360) + 360) % 360;
+    const n = norm(natalLon(name, k));
     return {
       name, ...placed(p.longitude), latitude: p.latitude, longitudeSpeed: p.longitudeSpeed, isRetrograde: p.isRetrograde,
       natalLongitude: n, arc: s.arcs[k], wasRetrograde: s.natal_retrograde[k], signChanged: Math.floor(n / 30) !== Math.floor(p.longitude / 30),
@@ -127,12 +114,12 @@ export function calculateProgression(natal, jd, options) {
   let moon = null;
   const sun = planets.find((p) => p.name === 'Sun'), mo = planets.find((p) => p.name === 'Moon');
   if (kind !== 3 && sun && mo) {
-    const elongation = (((mo.longitude - sun.longitude) % 360) + 360) % 360;
+    const elongation = norm(mo.longitude - sun.longitude);
     moon = { elongation, phase: LUNATION_PHASES[Math.floor(elongation / 45) % 8] };
   }
   const targets = targetsOf(chart);
   const { types, angles: as, orbs } = aspectSetup(options, targets);
-  const lons = targets.map((t) => ((t[1] % 360) + 360) % 360);
+  const lons = targets.map((t) => norm(t[1]));
   const aspects = [];
   planets.forEach((p) => {
     for (const r of snapshot_at(p.longitude, p.longitudeSpeed, lons, as, orbs)) {
@@ -159,7 +146,6 @@ function applyingDirected(x, l, angle) {
   return Math.sign(sep - angle) * -Math.sign(y) < 0;
 }
 
-const at = (jd) => ({ jd, jdUT: to_ut(jd) });
 // a pass without the exact hits `keep` rejects, or null when none is left
 const trimmed = (p, keep) => {
   const ks = [];
@@ -195,14 +181,14 @@ export function findProgressionEvents(natal, startJD, endJD, options) {
   inside(bodies, [prog_at(b, k, startJD), prog_at(b, k, endJD)]);
   const targets = targetsOf(chart);
   const { types, angles, orbs } = aspectSetup(options, targets);
-  const lons = targets.map((t) => ((t[1] % 360) + 360) % 360);
+  const lons = targets.map((t) => norm(t[1]));
   const out = [];
   if (kind === 3) {
     // directions: every directed body and natal target pair is one synthetic point of the Sun
     const natalLons = bodies.map((n) => {
-      const p = chart.planets.find((x) => x.name === n) ?? chart.points.find((x) => x.name === n);
-      if (!p) throw new RangeError(`${n} is not in the natal chart`);
-      return p.longitude;
+      const l = natalLongitude(chart, n);
+      if (l === undefined) throw new RangeError(`${n} is not in the natal chart`);
+      return l;
     });
     const synthOrbs = [];
     for (let i = 0; i < bodies.length; i++) for (const o of orbs) synthOrbs.push(o);
@@ -220,13 +206,12 @@ export function findProgressionEvents(natal, startJD, endJD, options) {
       const i = index[body];
       const ev = ingresses_at(i, b, kind, startJD, endJD, nut);
       ev.times.forEach((jd, e) => {
-        const boundary = ev.targets[e], retro = ev.directions[e] < 0;
-        const s = retro ? (boundary + 11) % 12 : boundary, prev = retro ? boundary : (boundary + 11) % 12;
-        out.push({ kind: 'ingress', ...at(jd), body, sign: s, signName: sign_names[s], previousSign: prev, previousSignName: sign_names[prev], retrograde: retro });
+        const { sign: s, previous: prev, retrograde } = ingressSigns(ev.targets[e], ev.directions[e]);
+        out.push({ kind: 'ingress', ...at(jd), body, sign: s, signName: sign_names[s], previousSign: prev, previousSignName: sign_names[prev], retrograde });
       });
       if (!STATIONARY.has(body)) {
         const st = stations_at(i, b, kind, startJD, endJD, nut);
-        st.times.forEach((jd, e) => out.push({ kind: 'station', ...at(jd), body, direction: st.directions[e] < 0 ? 'retrograde' : 'direct', longitude: st.values[e] }));
+        st.times.forEach((jd, e) => out.push({ kind: 'station', ...at(jd), body, type: st.directions[e] < 0 ? 'retrograde' : 'direct', longitude: st.values[e] }));
       }
       for (const p of passes_at(i, b, kind, lons, angles, orbs, startJD, endJD, nut)) {
         const q = trimmed(p, selfHit(body, targets[p.point][0], b));

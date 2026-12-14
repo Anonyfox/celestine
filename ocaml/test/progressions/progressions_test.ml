@@ -9,10 +9,8 @@
    - directed aspect hits and ingresses: natal + solar arc at the event equals the level;
    - progressed state = positions at p(t), solar arc = λ☉(p) − λ☉(b). *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
 
 let () =
   print_string "| Quantity | value | bound |\n|---|---:|---:|\n";

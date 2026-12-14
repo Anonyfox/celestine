@@ -52,7 +52,7 @@ export const sizes = [
   {
     name: 'time: shared surface',
     ...pairs(
-      'toJulianDate, julianDate, fromJulianDate, toJulianCenturies, fromJulianCenturies, deltaTAt, toTT, toUT',
+      'toJulianDate, fromJulianDate, toJulianCenturies, fromJulianCenturies, deltaTAt, toTT, toUT',
       'time/index.js',
       'time',
     ),

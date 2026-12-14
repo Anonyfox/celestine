@@ -47,9 +47,6 @@ let nutation_t t =
 
 let nutation jd_tt = nutation_t ((jd_tt -. 2451545.0) /. 36525.0)
 
-(** Nutation in longitude alone (degrees). *)
-let nutation_longitude jd_tt = (nutation jd_tt).longitude
-
 (** True obliquity ε_A + Δε (degrees). *)
 let true_obliquity jd_tt =
   let t = (jd_tt -. 2451545.0) /. 36525.0 in
@@ -63,3 +60,11 @@ let gast jd_ut1 =
 
 (** Local sidereal time from a Greenwich sidereal time and an east longitude (degrees). *)
 let[@inline] local_sidereal_time gst east_longitude = Numerics.norm_deg (gst +. east_longitude)
+
+(** Apparent sidereal time (degrees, UT1 [jd_ut1]) and true obliquity (degrees, TT [jd_tt]) from one
+    nutation evaluation at TT: GMST + Δψ cos ε_A and ε_A + Δε (as [gast] and [true_obliquity]; the
+    nutation's argument differs by ΔT, below 1e-6″). *)
+let apparent_frame jd_ut1 jd_tt =
+  let t = (jd_tt -. 2451545.0) /. 36525.0 in
+  let n = nutation_t t and eps_a = mean_obliquity_t t in
+  (Numerics.norm_deg (gmst jd_ut1 +. (n.longitude *. Float.cos (eps_a *. 0.017453292519943295))), eps_a +. n.obliquity)

@@ -62,7 +62,9 @@ let lots asc sun moon day =
     sidereal time and true obliquity ([nutation]). [jd_ut] drives the Earth's rotation, [jd_tt]
     the rest (Spec.Frames). *)
 let frame jd_tt jd_ut east ~nutation =
-  if nutation then (Frames.local_sidereal_time (Frames.gast jd_ut) east, Frames.true_obliquity jd_tt)
+  if nutation then
+    let gast, eps = Frames.apparent_frame jd_ut jd_tt in
+    (Frames.local_sidereal_time gast east, eps)
   else (Frames.local_sidereal_time (Frames.gmst jd_ut) east, Frames.mean_obliquity jd_tt)
 
 type core = {

@@ -10,4 +10,4 @@
  (synopsis "Pure astronomical and astrological calculations")
  (description "Celestine: a formally specified (Lean) astronomy and astrology engine for native OCaml and JavaScript (Melange). Published theories only, no fitted tables.")
  (license MIT)
- (depends (ocaml (>= 5.3)) (melange (>= 6.0.0))))
+ (depends (ocaml (>= 5.3)) (melange (>= 6.0.0)) (yojson (and :with-test (>= 2.0)))))

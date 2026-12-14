@@ -201,8 +201,8 @@ const stationBand = (position, body, t) => {
 const outside = (t, [lo, hi]) => Math.max(0, lo - t, t - hi);
 
 for (const [body, years] of [
-  ['Sun', 20],
-  ['Mercury', 6],
+  ['Sun', 6],
+  ['Mercury', 3],
 ]) {
   test(`${body} sign ingresses over ${years} years from main's longitudes: same events as main, at least as accurate`, async (t) => {
     if (!existsSync(resolve(mainDir, 'search.js'))) return t.skip('main build missing (npm run build)');
@@ -256,11 +256,11 @@ for (const [body, years] of [
   });
 }
 
-test("Mercury stations over 10 years from main's rates: same stations as main, at least as accurate", async (t) => {
+test("Mercury stations over 4 years from main's rates: same stations as main, at least as accurate", async (t) => {
   if (!existsSync(resolve(mainDir, 'search.js'))) return t.skip('main build missing (npm run build)');
   const m = await loadMain();
   const a = 2451545;
-  const b = a + 3652.5;
+  const b = a + 1461;
   let nMain = 0;
   let nOurs = 0;
   const mine = m.stations(

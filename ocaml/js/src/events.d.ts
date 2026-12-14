@@ -1,5 +1,5 @@
 /**
- * celestine/events: when things happen. Every search is certified complete on its window (no
+ * The `events` module: when things happen. Every search is certified complete on its window (no
  * event between samples is missed: the step follows from a proven bound on the longitude's
  * curvature) and refines each event to 1e-6 day.
  *
@@ -8,35 +8,18 @@
  * date, or the true equinox with `includeNutation: true`.
  */
 
-/** Bodies and lunar points (as in `celestine/ephemeris`). */
-export type Planet =
-  | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
-  | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
-  | 'Chiron' | 'Ceres' | 'Pallas' | 'Juno' | 'Vesta';
+import type { Horizon, Instant, Observer, Planet, SignIndex, SignName } from './shared/types.js';
+export type { Horizon, Instant, Observer, Planet, SignIndex, SignName } from './shared/types.js';
 
 /** Bodies that station: Mercury … Pluto, Chiron and the four asteroids. */
 export type StationingBody = Exclude<Planet, 'Sun' | 'Moon' | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'>;
-
-export type SignName =
-  | 'Aries' | 'Taurus' | 'Gemini' | 'Cancer' | 'Leo' | 'Virgo'
-  | 'Libra' | 'Scorpio' | 'Sagittarius' | 'Capricorn' | 'Aquarius' | 'Pisces';
-
-/** Sign index: 0 = Aries … 11 = Pisces. */
-export type SignIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 export interface EventOptions {
   /** Use the true equinox of date (nutation in longitude) instead of the mean one (default false). */
   includeNutation?: boolean;
 }
 
-/** An observer: geodetic latitude and east longitude in degrees, height above the WGS84 ellipsoid in metres. */
-export interface Observer {
-  latitude: number;
-  longitude: number;
-  elevation?: number;
-}
-
-export interface Station {
+export interface StationEvent {
   jd: number;
   jdUT: number;
   body: StationingBody;
@@ -48,7 +31,7 @@ export interface Station {
   signName: SignName;
 }
 /** Stations of a body in [startJD, endJD]. Throws for the Sun, the Moon and the lunar points. */
-export declare function findStations(body: StationingBody, startJD: number, endJD: number, options?: EventOptions): Station[];
+export declare function findStations(body: StationingBody, startJD: number, endJD: number, options?: EventOptions): StationEvent[];
 
 export interface SignIngress {
   jd: number;
@@ -161,7 +144,6 @@ export declare function findVoidOfCourseMoon(
 /** Bodies in the sky (not the lunar points). */
 export type SkyBody = Exclude<Planet, 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'>;
 
-export type Horizon = 'standard' | 'civil' | 'nautical' | 'astronomical' | number;
 
 export interface RiseSet {
   jd: number;
@@ -240,10 +222,6 @@ export declare function findNextEclipse(jd: number, options?: EclipseOptions): E
 /** The last eclipse before a TT Julian Date (within 1200 days). */
 export declare function findPreviousEclipse(jd: number, options?: EclipseOptions): Eclipse;
 
-export interface Instant {
-  jd: number;
-  jdUT: number;
-}
 export interface SolarContact extends Instant {
   /** The Sun's airless topocentric altitude, degrees (negative: below the horizon). */
   sunAltitude: number;
@@ -320,7 +298,8 @@ export interface SignsDuring {
 /** Each body's (default Sun … Pluto) signs at both ends of [startJD, endJD] and its ingresses between. */
 export declare function getSignsDuring(startJD: number, endJD: number, options?: EventOptions & { bodies?: Planet[] }): SignsDuring[];
 
-export interface TransitPass {
+/** An orb pass of a body over a fixed longitude (`findTransitPasses`). */
+export interface LongitudePass {
   /** Entering the orb (TT), or startJD when clipped. */
   enterJD: number;
   enterJDUT: number;
@@ -347,7 +326,7 @@ export declare function findTransitPasses(
   startJD: number,
   endJD: number,
   options?: EventOptions,
-): TransitPass[];
+): LongitudePass[];
 
 export interface LocalDay {
   /** TT Julian Dates, half-open [start, end): pass them to the searches. */

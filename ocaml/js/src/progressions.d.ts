@@ -1,41 +1,15 @@
 /**
- * celestine/progressions: secondary, tertiary and minor progressions and solar-arc directions of
- * a natal chart (celestine/chart), at one date or as events over a span of life.
+ * The `progressions` module: secondary, tertiary and minor progressions and solar-arc directions of
+ * a natal chart (the `chart` module), at one date or as events over a span of life.
  *
  * Progressed time is p(t) = b + (t − b)/k for birth b: k is the tropical year (secondary), the
  * tropical month (tertiary) or their ratio (minor), both derived from the model's mean motions.
  * Real dates are TT Julian Dates with `jdUT`. The natal chart's frame (mean or true equinox) is
  * used throughout.
  */
-export type Planet =
-  | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
-  | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
-  | 'Chiron' | 'Ceres' | 'Pallas' | 'Juno' | 'Vesta';
-export type AspectType =
-  | 'conjunction' | 'sextile' | 'square' | 'trine' | 'opposition' | 'semi-sextile' | 'semi-square'
-  | 'quintile' | 'sesquiquadrate' | 'biquintile' | 'quincunx' | 'septile' | 'novile' | 'decile';
-interface Longitude { longitude: number }
-interface NamedLongitude { name: string; longitude: number }
-export interface Placement {
-  longitude: number;
-  sign: number;
-  signName: string;
-  degree: number;
-  minute: number;
-  second: number;
-  formatted: string;
-}
-/** The parts of a celestine/chart chart that progressions read. */
-export interface Chart {
-  jd: number;
-  latitude: number;
-  frame: 'mean' | 'true';
-  siderealTime: number;
-  obliquity: number;
-  planets: readonly NamedLongitude[];
-  points: readonly NamedLongitude[];
-  angles: { ascendant: Longitude; midheaven: Longitude };
-}
+import type { AspectType, Instant, Placement, Planet } from './shared/types.js';
+import type { Chart } from './chart.js';
+export type { AspectType, Instant, Placement, Planet } from './shared/types.js';
 
 export type ProgressionType = 'secondary' | 'tertiary' | 'minor' | 'solar-arc';
 export type AngleMethod = 'solar-arc' | 'solar-arc-ra' | 'naibod';
@@ -95,13 +69,9 @@ export interface Progression {
   /** To the natal planets, points, ascendant and midheaven. */
   aspects: ProgressedAspect[];
 }
-export interface Instant {
-  jd: number;
-  jdUT: number;
-}
 export type ProgressionEvent =
   | (Instant & { kind: 'ingress'; body: Planet; sign: number; signName: string; previousSign: number; previousSignName: string; retrograde: boolean })
-  | (Instant & { kind: 'station'; body: Planet; direction: 'retrograde' | 'direct'; longitude: number })
+  | (Instant & { kind: 'station'; body: Planet; type: 'retrograde' | 'direct'; longitude: number })
   | (Instant & { kind: 'lunation'; phase: LunationPhase; elongation: number })
   | (Instant & {
       kind: 'aspect'; body: Planet; point: string; aspect: AspectType; angle: number; orb: number;

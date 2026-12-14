@@ -16,10 +16,10 @@ export const workloads = [
     rewrite: (d) => d.time.greenwichMeanSiderealTime,
   },
   {
-    name: 'frames.meanObliquity(T)',
-    inputs: (rand) => many(rand, (r) => r() * 20 - 10),
-    main: (m) => m.houses.meanObliquity,
-    rewrite: (d) => d.houses.meanObliquity,
+    name: 'frames.obliquityOfEcliptic / meanObliquity (JD)',
+    inputs: (rand) => many(rand, (r) => 2451545 + (r() * 20 - 10) * 36525),
+    main: (m) => m.houses.obliquityOfEcliptic,
+    rewrite: (d) => d.time.meanObliquity,
   },
   ...(mainNutation
     ? [

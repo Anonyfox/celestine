@@ -12,32 +12,10 @@
    the Sun is not within its own latitude's reach of the horizon, lots reflect in the ascendant,
    every longitude lies in exactly the house house_of returns. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
-let num = function `Float x -> x | `Int i -> float_of_int i | _ -> nan
-let field k = function `Assoc l -> (try List.assoc k l with Not_found -> `Null) | _ -> `Null
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
 
 (* (our longitude − theirs) for a direction (lon, lat) of the IAU 1976/1980 frame of date *)
-let frame_offset jd lon lat =
-  let as_ = Float.pi /. 648000.0 and d2r = Float.pi /. 180.0 in
-  let t = (jd -. 2451545.0) /. 36525.0 in
-  let zeta = ((2306.2181 *. t) +. (0.30188 *. t *. t) +. (0.017998 *. t *. t *. t)) *. as_
-  and z = ((2306.2181 *. t) +. (1.09468 *. t *. t) +. (0.018203 *. t *. t *. t)) *. as_
-  and theta = ((2004.3109 *. t) -. (0.42665 *. t *. t) -. (0.041833 *. t *. t *. t)) *. as_
-  and eps = (84381.448 -. (46.815 *. t) -. (0.00059 *. t *. t) +. (0.001813 *. t *. t *. t)) *. as_ in
-  let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
-  let r2 a (x, y, z) = ((cos a *. x) -. (sin a *. z), y, (sin a *. x) +. (cos a *. z)) in
-  let r3 a (x, y, z) = ((cos a *. x) +. (sin a *. y), (-.sin a *. x) +. (cos a *. y), z) in
-  let l = lon *. d2r and b = lat *. d2r in
-  let x = r3 zeta (r2 (-.theta) (r3 z (r1 (-.eps) (cos b *. cos l, cos b *. sin l, sin b)))) in
-  let horner c = Array.fold_right (fun a acc -> a +. (t *. acc)) c 0.0 in
-  let g = horner Frames_data.fw_gamma *. as_ and ph = horner Frames_data.fw_phi *. as_
-  and ps = horner Frames_data.fw_psi *. as_ in
-  let (x, y, _) = r3 (-.ps) (r1 ph (r3 g x)) in
-  wrap ((Float.atan2 y x /. d2r) -. lon)
-
 let names = [| "Sun"; "Moon"; "Mercury"; "Venus"; "Mars"; "Jupiter"; "Saturn"; "Uranus"; "Neptune"; "Pluto" |]
 let bodies = Array.sub Ephemeris.bodies 0 10
 
@@ -103,7 +81,7 @@ let () =
       match field n refs with
       | `List [ l; b ] ->
         let l = num l and b = num b in
-        add (Printf.sprintf "%s %s (″)" n era) (wrap (core.positions.(k).longitude -. (l +. frame_offset jd l b)) *. 3600.0)
+        add (Printf.sprintf "%s %s (″)" n era) (wrap (core.positions.(k).longitude -. (l +. frame_offset ~lat:b jd l)) *. 3600.0)
       | _ -> ()) names;
     let ut1 = jd_ut < 2437665.5 in
     let key = Printf.sprintf "sidereal time %s (″)" (if ut1 then "UT = UT1 (to 1961)" else "UT = UTC (1962–), incl. DUT1") in

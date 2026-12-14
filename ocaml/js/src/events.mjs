@@ -1,37 +1,21 @@
-// celestine/events: thin binding over the Melange output of ocaml/lib/events.ml (Spec.Events), the
+// The `events` module: thin binding over the Melange output of ocaml/lib/events.ml (Spec.Events), the
 // certified search kernels of Spec.Search on the ephemeris. Inputs are TT Julian Dates; every event
 // carries `jd` (TT) and `jdUT` (UT1 via ΔT). Longitudes are apparent, mean ecliptic and equinox of
 // date unless `includeNutation: true` (true equinox).
-import { body_names, domain_at } from 'celestine/ephemeris.js';
-import { ascendant_signs_at, aspects_at, culminations_at, ingresses_at, lunar_phases_at, moon_phase_at, rise_set_at, seasons_at, stations_at, to_tt, to_ut, transit_passes_at, void_at } from 'celestine/events.js';
+import { body_names } from 'celestine/ephemeris.js';
+import { ascendant_signs_at, aspects_at, culminations_at, ingresses_at, lunar_phases_at, moon_phase_at, rise_set_at, seasons_at, stations_at, to_tt, to_ut, void_at } from 'celestine/events.js';
+import { passes_at } from 'celestine/transits.js';
 import { observe_at } from 'celestine/observe.js';
 import { above_at, find_at, lunar_contacts_at, solar_local_at } from 'celestine/eclipses.js';
 import { position_at } from 'celestine/ephemeris.js';
 import { sign_names } from 'celestine/zodiac.js';
 
-const index = /* @__PURE__ */ Object.fromEntries(body_names.map((n, i) => [n, i]));
-const POINTS = new Set(['NorthNode', 'SouthNode', 'TrueNorthNode', 'TrueSouthNode', 'Lilith', 'TrueLilith']);
+import { julian_date } from 'celestine/calendar.js';
+import { bodyIndex, finite, index, ingressSigns, inSpan, nutation, observerOf, POINTS } from './shared/bodies.mjs';
+import { isCalendarDate, offsetIn } from './shared/civil.mjs';
 
-const finite = (x, what) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${what} must be a finite number`);
-};
-const bodyIndex = (body) => {
-  const i = index[body];
-  if (i === undefined) throw new RangeError(`unknown body: ${body}`);
-  return i;
-};
 // a window inside every body's modelled span (positions are NaN outside it)
-const window = (startJD, endJD, ...bodies) => {
-  finite(startJD, 'startJD');
-  finite(endJD, 'endJD');
-  if (!(startJD <= endJD)) throw new RangeError('expected startJD <= endJD');
-  for (const b of bodies) {
-    const [lo, hi] = domain_at(POINTS.has(b) || b === 'Moon' ? index.Sun : index[b]);
-    if (startJD < lo || endJD > hi)
-      throw new RangeError(`${b} is modelled for JD ${lo}–${hi} (TT); the window lies outside it`);
-  }
-};
-const nutation = (o) => o !== undefined && o.includeNutation === true;
+const within = (startJD, endJD, ...bodies) => inSpan(startJD, endJD, bodies);
 const sign = (lon) => Math.floor((((lon % 360) + 360) % 360) / 30) % 12;
 
 /** Stations (retrograde and direct) of a planet, Pluto, Chiron or an asteroid. */
@@ -39,7 +23,7 @@ export function findStations(body, startJD, endJD, options) {
   const i = bodyIndex(body);
   if (body === 'Sun' || body === 'Moon' || POINTS.has(body))
     throw new RangeError(`${body} has no stations (the true points' speed flickers through zero within hours)`);
-  window(startJD, endJD, body);
+  within(startJD, endJD, body);
   const ev = stations_at(i, startJD, endJD, nutation(options));
   return ev.times.map((jd, k) => {
     const longitude = ev.values[k], s = sign(longitude);
@@ -50,11 +34,10 @@ export function findStations(body, startJD, endJD, options) {
 /** Sign ingresses: every crossing of a sign boundary, forward or retrograde. */
 export function findSignIngresses(body, startJD, endJD, options) {
   const i = bodyIndex(body);
-  window(startJD, endJD, body);
+  within(startJD, endJD, body);
   const ev = ingresses_at(i, startJD, endJD, nutation(options));
   return ev.times.map((jd, k) => {
-    const boundary = ev.targets[k], retrograde = ev.directions[k] < 0;
-    const s = retrograde ? (boundary + 11) % 12 : boundary, p = retrograde ? boundary : (boundary + 11) % 12;
+    const { sign: s, previous: p, retrograde } = ingressSigns(ev.targets[k], ev.directions[k]);
     return { jd, jdUT: to_ut(jd), body, sign: s, signName: sign_names[s], previousSign: p, previousSignName: sign_names[p], retrograde };
   });
 }
@@ -63,7 +46,7 @@ const PHASES = ['new-moon', 'first-quarter', 'full-moon', 'last-quarter'];
 /** New moon, first quarter, full moon and last quarter (or a subset): the Moon–Sun elongation at
  * 0, 90, 180, 270°. */
 export function findLunarPhases(startJD, endJD, options) {
-  window(startJD, endJD, 'Moon', 'Sun');
+  within(startJD, endJD, 'Moon', 'Sun');
   const wanted = options?.phases ?? PHASES;
   const angles = [...new Set(wanted.map((p) => {
     const k = PHASES.indexOf(p);
@@ -84,9 +67,9 @@ const NAMES = ['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous',
  * the Sun (0–360°, defines the lunation; topocentric with an observer), phase angle and illuminated fraction (3-D geometry),
  * waxing, the nearest principal phase and the eight-fold phase name. */
 export function getMoonPhase(jd, observer) {
-  window(jd, jd, 'Moon');
+  within(jd, jd, 'Moon');
   const has = observer !== undefined;
-  if (has) { finite(observer.latitude, 'observer.latitude'); finite(observer.longitude, 'observer.longitude'); }
+  if (has) observerOf(observer);
   const p = moon_phase_at(jd, has, has ? observer.latitude : 0, has ? observer.longitude : 0, has ? (observer.elevation ?? 0) : 0);
   const e = p.elongation;
   return {
@@ -99,7 +82,7 @@ const SEASONS = ['march-equinox', 'june-solstice', 'september-equinox', 'decembe
 /** Equinoxes and solstices: the Sun's apparent longitude in the true equinox of date at 0, 90,
  * 180, 270° (the USNO definition). */
 export function findSeasons(startJD, endJD) {
-  window(startJD, endJD, 'Sun');
+  within(startJD, endJD, 'Sun');
   const ev = seasons_at(startJD, endJD);
   return ev.times.map((jd, k) => ({ jd, jdUT: to_ut(jd), type: SEASONS[ev.targets[k]] }));
 }
@@ -111,7 +94,7 @@ export function findAspectTimes(body, target, startJD, endJD, options) {
   const fixed = typeof target === 'number';
   if (fixed) finite(target, 'target');
   const j = fixed ? -1 : bodyIndex(target);
-  window(startJD, endJD, body, ...(fixed ? [] : [target]));
+  within(startJD, endJD, body, ...(fixed ? [] : [target]));
   const angles = [...new Set(options?.angles ?? [0, 60, 90, 120, 180])];
   for (const a of angles) { finite(a, 'angle'); if (a < 0 || a > 180) throw new RangeError('angles must lie in [0, 180]'); }
   const targets = [...new Set(angles.flatMap((a) => [a % 360, (360 - a) % 360]))].sort((a, b) => a - b);
@@ -131,7 +114,7 @@ const TRADITIONAL = ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
  * no aspect the whole stay is void. Complete periods overlapping the window. */
 export function findVoidOfCourseMoon(startJD, endJD, options) {
   const partners = options?.bodies ?? TRADITIONAL;
-  window(startJD - 4, endJD + 4, 'Moon', ...partners);
+  within(startJD - 4, endJD + 4, 'Moon', ...partners);
   const vs = void_at(startJD, endJD, partners.map(bodyIndex), nutation(options));
   return vs.map((v) => ({
     start: v.v_start, startUT: to_ut(v.v_start), end: v.v_end, endUT: to_ut(v.v_end),
@@ -140,15 +123,7 @@ export function findVoidOfCourseMoon(startJD, endJD, options) {
   }));
 }
 
-const site = (observer) => {
-  if (observer === null || typeof observer !== 'object') throw new TypeError('observer must be { latitude, longitude, elevation? }');
-  finite(observer.latitude, 'observer.latitude');
-  finite(observer.longitude, 'observer.longitude');
-  if (Math.abs(observer.latitude) > 90) throw new RangeError('observer.latitude must lie in [-90, 90]');
-  const h = observer.elevation ?? 0;
-  finite(h, 'observer.elevation');
-  return [observer.latitude, observer.longitude, h];
-};
+const site = observerOf;
 const physical = (body) => {
   const i = bodyIndex(body);
   if (POINTS.has(body)) throw new RangeError(`${body} is a point, not a body in the sky`);
@@ -163,7 +138,7 @@ const HORIZONS = { standard: 0, civil: 2, nautical: 3, astronomical: 4 };
 export function findRiseSet(body, startJD, endJD, observer, options) {
   const i = physical(body);
   const [lat, lon, h] = site(observer);
-  window(startJD, endJD, body);
+  within(startJD, endJD, body);
   const hz = options?.horizon ?? 'standard';
   let k = 5, value = 0;
   if (typeof hz === 'number') { finite(hz, 'horizon'); value = hz; }
@@ -180,7 +155,7 @@ export function findRiseSet(body, startJD, endJD, observer, options) {
 export function findCulminations(body, startJD, endJD, observer) {
   const i = physical(body);
   const [lat, lon, h] = site(observer);
-  window(startJD, endJD, body);
+  within(startJD, endJD, body);
   const ev = culminations_at(i, lat, lon, h, startJD, endJD);
   return ev.times.map((jd, n) => {
     const p = observe_at(i, jd, lat, lon, h);
@@ -210,7 +185,7 @@ const kindsOf = (options) => {
  * NASA's Five Millennium Canons: type, gamma (Earth radii, signed north), magnitude (solar: the
  * Canon's; lunar: umbral, or penumbral for penumbral eclipses), and the Sun's and Moon's longitudes. */
 export function findEclipses(startJD, endJD, options) {
-  window(startJD - 1, endJD + 1, 'Moon', 'Sun');
+  within(startJD - 1, endJD + 1, 'Moon', 'Sun');
   const [solar, lunar] = kindsOf(options);
   return Array.from(find_at(startJD, endJD, solar, lunar), (e) => eclipseEvent(e, nutation(options)));
 }
@@ -234,7 +209,7 @@ const greatestOf = (eclipse, kind) => {
   finite(t, 'eclipse');
   if (typeof eclipse === 'object') {
     if (eclipse.kind !== kind) throw new RangeError(`expected a ${kind} eclipse`);
-    window(t, t, 'Moon');
+    within(t, t, 'Moon');
     return t; // an event of findEclipses carries its greatest eclipse
   }
   const [e] = findEclipses(t - 0.5, t + 0.5, { kinds: [kind] });
@@ -292,7 +267,7 @@ export function getLunarEclipseLocal(eclipse, observer) {
 export function findAscendantSigns(startJD, endJD, observer, options) {
   const [lat, lon] = site(observer);
   if (Math.abs(lat) >= 66) throw new RangeError('the ascendant is defined here below the polar circles: |latitude| < 66');
-  window(startJD, endJD, 'Sun');
+  within(startJD, endJD, 'Sun');
   const [times, signs, first] = ascendant_signs_at(startJD, endJD, lat, lon, nutation(options));
   const out = [];
   let start = startJD, s = first;
@@ -308,7 +283,7 @@ export function getSignsDuring(startJD, endJD, options) {
   const nut = nutation(options);
   return (options?.bodies ?? PLANETS).map((body) => {
     const i = bodyIndex(body);
-    window(startJD, endJD, body);
+    within(startJD, endJD, body);
     const a = sign(position_at(i, startJD, false, nut).longitude), b = sign(position_at(i, endJD, false, nut).longitude);
     const ingresses = findSignIngresses(body, startJD, endJD, options);
     return { body, startSign: a, startSignName: sign_names[a], endSign: b, endSignName: sign_names[b], changesSign: ingresses.length > 0, ingresses };
@@ -325,40 +300,26 @@ export function findTransitPasses(body, longitude, aspectAngle, orb, startJD, en
   finite(aspectAngle, 'aspectAngle');
   finite(orb, 'orb');
   if (aspectAngle < 0 || aspectAngle > 180) throw new RangeError('aspectAngle must lie in [0, 180]');
-  if (orb < 0 || orb >= 90) throw new RangeError('orb must lie in [0, 90)');
-  window(startJD, endJD, body);
-  const ps = transit_passes_at(i, ((longitude % 360) + 360) % 360, aspectAngle, orb, startJD, endJD, nutation(options));
+  if (!(orb > 0 && orb < 90)) throw new RangeError('orb must lie in (0, 90)');
+  within(startJD, endJD, body);
+  // the transits module's sweep for one point and one aspect
+  const ps = passes_at(i, [((longitude % 360) + 360) % 360], [aspectAngle], [orb], startJD, endJD, nutation(options));
   return Array.from(ps, (p) => ({
-    enterJD: p.p_enter, enterJDUT: to_ut(p.p_enter), leaveJD: p.p_leave, leaveJDUT: to_ut(p.p_leave),
-    exact: Array.from(p.p_exact, (jd) => ({ jd, jdUT: to_ut(jd) })), durationDays: p.p_leave - p.p_enter,
-    retrograde: p.p_retrograde, clipped: { start: p.p_enter === startJD, end: p.p_leave === endJD },
+    enterJD: p.enter, enterJDUT: to_ut(p.enter), leaveJD: p.leave, leaveJDUT: to_ut(p.leave),
+    exact: Array.from(p.exact, (jd) => ({ jd, jdUT: to_ut(jd) })), durationDays: p.leave - p.enter,
+    retrograde: p.exact_retrograde.some((x) => x), clipped: { start: p.enter === startJD, end: p.leave === endJD },
   }));
 }
 
-const formatters = new Map();
 /** The bounds of a local calendar day in an IANA time zone (host Intl data), half-open:
  * [start, end) as TT Julian Dates for the searches, with UT, the length in hours and the UTC
- * offsets (minutes east) at both ends. A skipped midnight starts the day at its first instant;
- * a date skipped entirely throws. */
+ * offsets (minutes east) at both ends. The date is a label of the library's calendar (Julian
+ * before 1582-10-15, as `toJulianDate`). A skipped midnight starts the day at its first instant; a
+ * date skipped entirely throws. */
 export function localDayBounds(date, timeZone) {
   const { year, month, day } = date ?? {};
-  const stamp = new Date(0);
-  stamp.setUTCFullYear(year, month - 1, day);
-  if (![year, month, day].every(Number.isInteger) || stamp.getUTCFullYear() !== year || stamp.getUTCMonth() !== month - 1 || stamp.getUTCDate() !== day)
-    throw new RangeError('invalid date');
-  let f = formatters.get(timeZone);
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', { timeZone, era: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
-    formatters.set(timeZone, f);
-  }
-  // seconds east of UTC at a UNIX second
-  const offset = (sec) => {
-    const p = Object.fromEntries(f.formatToParts(sec * 1000).map((x) => [x.type, x.value]));
-    const local = new Date(0);
-    local.setUTCFullYear(p.era === 'BC' ? 1 - +p.year : +p.year, +p.month - 1, +p.day);
-    local.setUTCHours(+p.hour, +p.minute, +p.second);
-    return local.getTime() / 1000 - sec;
-  };
+  if (!isCalendarDate(year, month, day)) throw new RangeError('invalid date');
+  const offset = offsetIn(timeZone);
   const DAY = 86400;
   // the first instant whose local time is ≥ the local midnight [target]: walk constant-offset
   // segments (IANA transitions lie hours apart), bisecting each transition to the second
@@ -382,7 +343,7 @@ export function localDayBounds(date, timeZone) {
     }
     throw new RangeError('invalid date');
   };
-  const midnight = stamp.getTime() / 1000;
+  const midnight = Math.round((julian_date(year, month, day, 0, 0, 0, 0) - 2440587.5) * DAY);
   const a = boundary(midnight);
   if (a + offset(a) >= midnight + DAY) throw new RangeError('this local date is skipped in ' + timeZone);
   const b = boundary(midnight + DAY);

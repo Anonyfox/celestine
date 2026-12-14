@@ -3,9 +3,9 @@
    great-circle construction, Placidus and Koch by bisection on the semi-arc definitions with
    arccos); sweeps over RAMC × latitude × obliquity up to one ulp-scale step inside the polar
    circles; the polar conventions; main's structural cases. *)
+open Celestine_test_support
 open Celestine.Houses
 
-let failures = ref 0
 
 let check name ok =
   if not ok then begin

@@ -44,13 +44,6 @@ let site_of tt theta (n : float array) eps_a (ob : observer) =
 let site_with ~tt ~theta (ob : observer) =
   site_of tt theta (Ephemeris.nutation_at tt) (Frames.mean_obliquity_t (Ephemeris.centuries tt)) ob
 
-(** Local apparent sidereal angle (radians) at a UT1 Julian Date and east longitude (degrees):
-    GAST = GMST + Δψ cos ε_A (Spec.Frames), with Δψ at TT. *)
-let sidereal_angle jd_ut tt east =
-  let n = Ephemeris.nutation_at tt in
-  let eps_a = Frames.mean_obliquity_t (Ephemeris.centuries tt) in
-  (Frames.gmst jd_ut +. (n.(0) *. Float.cos (eps_a *. deg)) +. east) *. deg
-
 (** Prepare an observer at a TT Julian Date: the bodies at TT, the Earth's rotation at
     UT1 = TT − ΔT (Spec.Time). *)
 let site tt (ob : observer) =
@@ -137,16 +130,25 @@ let angle (u : float array) (v : float array) =
   and cz = (u.(0) *. v.(1)) -. (u.(1) *. v.(0)) in
   Float.atan2 (Float.sqrt ((cx *. cx) +. (cy *. cy) +. (cz *. cz))) ((u.(0) *. v.(0)) +. (u.(1) *. v.(1)) +. (u.(2) *. v.(2))) /. deg
 
-(* observer-centred vectors: geocentric, or topocentric for an observer *)
-let vector s ob p = match ob with None -> equatorial s.eps p | Some _ -> fst (topocentric s (equatorial s.eps p))
+(* the topocentric vector of an apparent position *)
+let vector s p = fst (topocentric s (equatorial s.eps p))
 
 (** Apparent angular separation (degrees) of two bodies at a TT Julian Date, geocentric or
     for an observer. *)
 let separation ?observer a b jd =
-  let ob = Option.value observer ~default:{ latitude = 0.0; longitude = 0.0; elevation = 0.0 } in
-  let s = site jd ob in
-  let ps = Ephemeris.positions ~speed:false ~nutation:true [| a; b |] s.tt in
-  angle (vector s observer ps.(0)) (vector s observer ps.(1))
+  match observer with
+  | None ->
+    (* geocentric: an angle is invariant under the frame's rotation, so the ecliptic directions of
+       date serve without an Earth-rotation site *)
+    let ps = Ephemeris.positions ~speed:false [| a; b |] jd in
+    let dir (p : Ephemeris.position) =
+      let l = p.longitude *. deg and b = p.latitude *. deg in
+      [| Float.cos b *. Float.cos l; Float.cos b *. Float.sin l; Float.sin b |] in
+    angle (dir ps.(0)) (dir ps.(1))
+  | Some ob ->
+    let s = site jd ob in
+    let ps = Ephemeris.positions ~speed:false ~nutation:true [| a; b |] s.tt in
+    angle (vector s ps.(0)) (vector s ps.(1))
 
 type phase = {
   elongation : float;
@@ -176,7 +178,7 @@ let phase_core observer b jd =
   | Some ob ->
     let s = site jd ob in
     let ps = Ephemeris.positions ~speed:false ~nutation:true [| b; Ephemeris.Sun |] s.tt in
-    let t = vector s observer ps.(0) and sun = vector s observer ps.(1) in
+    let t = vector s ps.(0) and sun = vector s ps.(1) in
     let i = angle [| sun.(0) -. t.(0); sun.(1) -. t.(1); sun.(2) -. t.(2) |] [| -.t.(0); -.t.(1); -.t.(2) |] in
     [| angle t sun; i; Numerics.norm_deg (ps.(0).longitude -. ps.(1).longitude) |]
 
@@ -200,13 +202,12 @@ let disk_radius ?observer b jd =
   match radius_km b with
   | None -> Float.nan
   | Some km ->
-    let ob = Option.value observer ~default:{ latitude = 0.0; longitude = 0.0; elevation = 0.0 } in
-    let s = site jd ob in
-    let p = apparent s b in
-    let d = match observer with None -> p.distance | Some _ -> snd (topocentric s (equatorial s.eps p)) in
+    let d = match observer with
+      | None -> (Ephemeris.position ~speed:false b jd).distance
+      | Some ob -> let s = site jd ob in snd (topocentric s (equatorial s.eps (apparent s b))) in
     semidiameter km d
 
-type horizon = Altitude of float | Sunrise | Moonrise | Civil | Nautical | Astronomical
+type horizon = Altitude of float | Standard | Civil | Nautical | Astronomical
 
 (** Geometric centre altitude (degrees) that marks a horizon event at topocentric distance [au]:
     rise and set of the upper limb with 34′ of standard refraction (Sun, Moon), the twilights of the
@@ -215,7 +216,7 @@ let horizon_altitude b h au =
   let limb () = match radius_km b with Some km -> semidiameter km au | None -> 0.0 in
   match h with
   | Altitude a -> a
-  | Sunrise | Moonrise -> -.((34.0 /. 60.0) +. limb ())
+  | Standard -> -.((34.0 /. 60.0) +. limb ())
   | Civil -> -6.0
   | Nautical -> -12.0
   | Astronomical -> -18.0
@@ -228,7 +229,7 @@ let opt has lat lon elev = if has then Some (observer_of lat lon elev) else None
 let phase_at (i : int) jd has lat lon elev = phase ?observer:(opt has lat lon elev) (body i) jd
 let separation_at (i : int) (j : int) jd has lat lon elev = separation ?observer:(opt has lat lon elev) (body i) (body j) jd
 let disk_radius_at (i : int) jd has lat lon elev = disk_radius ?observer:(opt has lat lon elev) (body i) jd
-(* horizons: 0 sunrise, 1 moonrise, 2 civil, 3 nautical, 4 astronomical, 5 a given altitude *)
+(* horizons: 0 standard, 2 civil, 3 nautical, 4 astronomical, 5 a given altitude *)
 let horizon_altitude_at (i : int) (k : int) value au =
-  let h = match k with 0 -> Sunrise | 1 -> Moonrise | 2 -> Civil | 3 -> Nautical | 4 -> Astronomical | _ -> Altitude value in
+  let h = match k with 0 -> Standard | 2 -> Civil | 3 -> Nautical | 4 -> Astronomical | _ -> Altitude value in
   horizon_altitude (body i) h au

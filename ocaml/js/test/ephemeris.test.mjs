@@ -114,7 +114,7 @@ test('observation: places, phases, separations, disks and horizons behave (accur
     assert.ok(sd > 0.24 && sd < 0.285);
   }
   assert.ok(Math.abs(e.horizonAltitude('Sun', 'civil', 1) + 6) < 1e-12);
-  assert.ok(Math.abs(e.horizonAltitude('Sun', 'sunrise', 1) + 34 / 60 + e.getDiskRadius('Sun', 2451545) * 0) < 0.3);
+  assert.ok(Math.abs(e.horizonAltitude('Sun', 'standard', 1) + 34 / 60 + e.getDiskRadius('Sun', 2451545) * 0) < 0.3);
   assert.ok(Number.isNaN(e.getDiskRadius('Ceres', 2451545)));
   assert.throws(() => e.observe('NorthNode', 2451545, ob), RangeError);
   assert.throws(() => e.getPhase('Sun', 2451545), RangeError);

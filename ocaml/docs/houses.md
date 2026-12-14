@@ -1,7 +1,7 @@
 # Houses (module 9)
 
 Spec: [formal/Spec/Houses.lean](../../formal/Spec/Houses.lean). Engine: [houses.ml](../lib/houses.ml).
-Public subpath: `celestine/houses` (main's names and signatures). Inputs: none. This module is pure
+Root namespace `houses` (the package has one entry, `celestine`) (main's names and signatures). Inputs: none. This module is pure
 spherical geometry in the sidereal angle θ (RAMC = local sidereal time), the obliquity ε and the
 latitude φ.
 
@@ -116,6 +116,6 @@ Size (min / gzip-9 bytes):
 | regiomontanusHouses | 1284 / 616 | 840 / 451 |
 | shared surface (10 functions) | 4615 / 1861 | 3958 / 1617 |
 
-Not yet ported: `meanObliquity` and `obliquityOfEcliptic` (module 4); `calculateHouses`,
+Obliquity lives in `time` (`meanObliquity(jd)`, `trueObliquity(jd)`). Not ported: `calculateHouses`,
 `calculateAnglesOnly` and `calculateMultipleSystems`, which need obliquity; and main's utilities,
 validation and constants (compatibility layer, module 13).

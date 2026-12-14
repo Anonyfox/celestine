@@ -1,28 +1,14 @@
 /**
- * celestine/transits: moving bodies against a natal chart. Snapshots at one instant, orb passes
+ * The `transits` module: moving bodies against a natal chart. Snapshots at one instant, orb passes
  * over a span (one certified sweep per body covers every natal point, aspect and orb edge),
  * house ingresses, retrograde periods with their shadows, and the next exact hit.
  *
  * Inputs are Julian Dates in TT; every time carries `jd` (TT) and `jdUT`. Longitudes are
  * apparent, mean ecliptic and equinox of date unless `includeNutation: true`.
  */
-export type Planet =
-  | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
-  | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
-  | 'Chiron' | 'Ceres' | 'Pallas' | 'Juno' | 'Vesta';
-export type AspectType =
-  | 'conjunction' | 'sextile' | 'square' | 'trine' | 'opposition' | 'semi-sextile' | 'semi-square'
-  | 'quintile' | 'sesquiquadrate' | 'biquintile' | 'quincunx' | 'septile' | 'novile' | 'decile';
-interface Longitude { longitude: number }
-interface NamedLongitude { name: string; longitude: number }
-/** The parts of a celestine/chart chart that transits read. */
-export interface Chart {
-  planets: readonly NamedLongitude[];
-  points: readonly NamedLongitude[];
-  angles: { ascendant: Longitude; midheaven: Longitude };
-  houses: { cusps: readonly Longitude[] };
-}
-
+import type { AspectType, Instant, Planet } from './shared/types.js';
+import type { Chart } from './chart.js';
+export type { AspectType, Instant, Planet } from './shared/types.js';
 export type NatalPointKind = 'luminary' | 'planet' | 'angle' | 'point' | 'lot' | 'asteroid';
 export interface NatalPoint {
   name: string;
@@ -60,10 +46,6 @@ export interface Transit {
   phase: 'applying' | 'separating';
   isOutOfSign: boolean;
 }
-export interface Instant {
-  jd: number;
-  jdUT: number;
-}
 export interface TransitPass {
   body: Planet;
   point: string;
@@ -87,15 +69,15 @@ export interface HouseIngress extends Instant {
   previousHouse: number;
   retrograde: boolean;
 }
-export interface Station extends Instant {
+export interface RetrogradeStation extends Instant {
   longitude: number;
   sign: number;
   signName: string;
 }
 export interface RetrogradePeriod {
   body: Planet;
-  stationRetrograde: Station;
-  stationDirect: Station;
+  stationRetrograde: RetrogradeStation;
+  stationDirect: RetrogradeStation;
   durationDays: number;
   /** From the last time at the direct station's longitude before the retrograde station to the
    * first return to the retrograde station's longitude after the direct one; `from`–`to` is the
@@ -123,7 +105,7 @@ export declare function findHouseIngresses(body: Planet, cusps: readonly number[
 export declare function findRetrogradePeriods(body: Planet, startJD: number, endJD: number, options?: { includeNutation?: boolean }): RetrogradePeriod[];
 export declare function getRetrogradeProgress(body: Planet, jd: number, options?: { includeNutation?: boolean }): RetrogradeProgress | null;
 
-/** Main's station shape (compatibility; prefer celestine/events `findStations`). */
+/** Main's station shape (compatibility; prefer `events.findStations`). */
 export interface StationPoint {
   body: Planet;
   type: 'station-retrograde' | 'station-direct';

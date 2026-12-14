@@ -4,8 +4,7 @@ Spec: [formal/Spec/Frames.lean](../../formal/Spec/Frames.lean),
 [formal/Spec/FastTrig.lean](../../formal/Spec/FastTrig.lean), and Earth's spin axis in
 [formal/Spec/Dynamics.lean](../../formal/Spec/Dynamics.lean) (item 4). Derivation:
 [ocaml/gen/frames_gen.ml](../gen/frames_gen.ml). Engine: [frames.ml](../lib/frames.ml). JS:
-`celestine/time` (sidereal times, ERA, nutation, true obliquity) and `celestine/houses`
-(`meanObliquity`, `obliquityOfEcliptic`).
+the `time` namespace (sidereal times, ERA, nutation, mean and true obliquity).
 
 ## Physics (stage P)
 
@@ -81,5 +80,5 @@ Derived against IAU 2006 for comparison: ψ̄ rate 5038.4670 against 5038.4815�
 | Workload | main ns | rewrite ns | ratio |
 |---|---:|---:|---:|
 | greenwichMeanSiderealTime | 19.3 | 2.0 | 0.10 |
-| meanObliquity(T) | 6.0 | 5.5 | 0.92 |
+| meanObliquity(jd) (main: obliquityOfEcliptic) | 6.0 | 5.5 | 0.92 |
 | nutation (main: Δψ only, 13 terms; ours: Δψ and Δε, 46 terms) | 233 | 156 | 0.66 |

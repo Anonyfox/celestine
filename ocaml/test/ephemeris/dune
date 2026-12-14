@@ -1,6 +1,12 @@
-; Module 5 exam: apparent positions vs JPL Horizons (main's fixtures, copied verbatim) and the
-; light-time step vs exact evaluation.
+; Module 5 exam: apparent positions vs JPL Horizons (main's fixtures, copied verbatim), speeds,
+; light time and the lunar points. `dune test` sweeps 1000–3000 at a tenth of the density;
+; `dune build @exam` runs the full-density certificates (CELESTINE_EXAM=full, ≈ 3 min).
 (test
  (name ephemeris_test)
- (libraries celestine)
+ (libraries celestine celestine_test_support)
  (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json)))
+
+(rule
+ (alias exam)
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json))
+ (action (setenv CELESTINE_EXAM full (run %{exe:ephemeris_test.exe}))))

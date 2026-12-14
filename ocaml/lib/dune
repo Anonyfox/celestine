@@ -10,34 +10,7 @@
  (melange.compile_flags (:standard -unsafe))
  (modes :standard melange))
 
-(rule
- (targets delta_t_record.ml)
- (deps ../gen/inputs/usno_delta_t.tsv ../gen/inputs/smh2016_table_s15.txt)
- (action
-  (with-stdout-to
-   %{targets}
-   (run
-    ../gen/delta_t_gen.exe
-    ../gen/inputs/usno_delta_t.tsv
-    ../gen/inputs/smh2016_table_s15.txt))))
-
-; Module 4: precession, obliquity, nutation and sidereal time derived from the oracle (≈2 min).
-(rule
- (targets frames_data.ml)
- (deps ../gen/inputs/epoch_states.tsv)
- (action
-  (with-stdout-to
-   %{targets}
-   (run ../gen/frames_gen.exe ../gen/inputs/epoch_states.tsv 1000))))
-
-; Modules 5–7: Sun, Moon, planets, Pluto, small bodies, lunar points, derived from the oracle (≈ 20 min, parallel; the Moon dominates).
-; ≈ 25 min; progress per body and round goes to _build/default/ocaml/lib/ephemeris_gen.log as it runs
-(rule
- (targets ephemeris_data.ml ephemeris_gen.log)
- (deps ../gen/inputs/epoch_states.tsv)
- (action
-  (with-stderr-to
-   ephemeris_gen.log
-   (with-stdout-to
-    ephemeris_data.ml
-    (run ../gen/ephemeris_gen.exe ../gen/inputs/epoch_states.tsv 1000)))))
+; Generated data: delta_t_record.ml (module 2), frames_data.ml (module 4) and ephemeris_data.ml
+; (modules 5–7) are derived deterministically from ocaml/gen/inputs by the generators in ocaml/gen
+; and committed here, so builds never run a generator (node scripts/rewrite/regen.mjs re-derives
+; them and compares byte for byte).

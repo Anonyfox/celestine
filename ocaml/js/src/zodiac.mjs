@@ -1,4 +1,4 @@
-// celestine/zodiac: thin binding over the Melange output of ocaml/lib/zodiac.ml (Spec.Zodiac).
+// The `zodiac` module: thin binding over the Melange output of ocaml/lib/zodiac.ml (Spec.Zodiac).
 // The engine returns the public object shapes directly; this file adds input validation,
 // the enum objects and the constant tables, all built from the engine's own tables.
 import {
@@ -80,7 +80,7 @@ export const DIGNITY_STRENGTH = /* @__PURE__ */ (() =>
 
 /** Sign, degree/minute/second and `D°MM'SS" Sign` of an ecliptic longitude (any finite value). */
 export function eclipticToZodiac(longitude) {
-  if (!Number.isFinite(longitude)) throw new Error('Invalid longitude: must be a finite number');
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude)) throw new TypeError('longitude must be a finite number');
   return ecliptic_to_zodiac(longitude);
 }
 
@@ -89,7 +89,7 @@ export function formatZodiacPosition(position, options) {
 }
 
 export function getSignInfo(sign) {
-  if (sign < 0 || sign > 11) throw new Error(`Invalid sign: ${sign}. Must be 0-11.`);
+  if (!Number.isInteger(sign) || sign < 0 || sign > 11) throw new RangeError(`sign must be an integer 0–11 (got ${sign})`);
   return SIGN_DATA[sign];
 }
 
@@ -103,7 +103,7 @@ export function getSignSymbol(sign) {
 
 const planet = (name) => {
   const p = planet_index(name);
-  if (p < 0) throw new TypeError(`Unknown planet: ${name}`);
+  if (p < 0) throw new RangeError(`unknown planet: ${name}`);
   return p;
 };
 

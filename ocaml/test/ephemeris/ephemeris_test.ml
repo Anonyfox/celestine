@@ -2,9 +2,8 @@
    Horizons, the same fixtures and columns main's precision gate uses (budgets.json precision);
    speed and retrograde against a central difference of our own longitudes. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
 
 (* rows of a fixture: (jd_tt, lon, lat, dist) from lines "[jd, "iso", lon, lat, dist, ...]," *)
 let rows file =
@@ -26,31 +25,60 @@ let rows file =
    with End_of_file -> close_in ic);
   List.rev !out
 
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
+
+(* sampling density of the domain-wide certificates: full with CELESTINE_EXAM=full (dune build
+   @exam), a tenth otherwise (dune test); the factor is not a ratio of small integers, so the coarse
+   sweep still lands on every phase of the synodic cycles *)
+let stride = match Sys.getenv_opt "CELESTINE_EXAM" with Some "full" -> 1.0 | _ -> 10.37
 
 (* The fixtures' "mean ecliptic of date" is IAU 1976 precession (Lieske ζ, θ, z) and IAU 1980
    obliquity (README); ours is the precession derived from the oracle (module 4, ≈ IAU 2006),
    whose rate differs by ≈ 0.3″/cy. Undo the fixture's documented rotation back to ICRF and apply
    ours (Frames_data Fukushima–Williams angles), so the exam measures positions, not conventions. *)
-let to_our_frame jd lon lat =
-  let as_ = Float.pi /. 648000.0 and d2r = Float.pi /. 180.0 in
-  let t = (jd -. 2451545.0) /. 36525.0 in
-  let zeta = ((2306.2181 *. t) +. (0.30188 *. t *. t) +. (0.017998 *. t *. t *. t)) *. as_
-  and z = ((2306.2181 *. t) +. (1.09468 *. t *. t) +. (0.018203 *. t *. t *. t)) *. as_
-  and theta = ((2004.3109 *. t) -. (0.42665 *. t *. t) -. (0.041833 *. t *. t *. t)) *. as_
-  and eps = (84381.448 -. (46.815 *. t) -. (0.00059 *. t *. t) +. (0.001813 *. t *. t *. t)) *. as_ in
-  let r1 a (x, y, z) = (x, (cos a *. y) +. (sin a *. z), (-.sin a *. y) +. (cos a *. z)) in
-  let r2 a (x, y, z) = ((cos a *. x) -. (sin a *. z), y, (sin a *. x) +. (cos a *. z)) in
-  let r3 a (x, y, z) = ((cos a *. x) +. (sin a *. y), (-.sin a *. x) +. (cos a *. y), z) in
-  let l = lon *. d2r and b = lat *. d2r in
-  let v = (cos b *. cos l, cos b *. sin l, sin b) in
-  (* fixture: e = R1(ε) R3(−z) R2(θ) R3(−ζ) x  ⇒  x = R3(ζ) R2(−θ) R3(z) R1(−ε) e *)
-  let x = r3 zeta (r2 (-.theta) (r3 z (r1 (-.eps) v))) in
-  let horner c = Array.fold_right (fun a acc -> a +. (t *. acc)) c 0.0 in
-  let g = horner Celestine.Frames_data.fw_gamma *. as_ and ph = horner Celestine.Frames_data.fw_phi *. as_
-  and ps = horner Celestine.Frames_data.fw_psi *. as_ in
-  let (x, y, z) = r3 (-.ps) (r1 ph (r3 g x)) in
-  (Float.atan2 y x /. d2r, Float.atan2 z (Float.sqrt ((x *. x) +. (y *. y))) /. d2r)
+(* The state-based osculating points (exact rate identities ḣ = r × a, ė = (a × h + v × ḣ)/μ with the
+   Sun's tidal acceleration on the Earth–Moon pair, [Spec.Moon.momentum_rate],
+   [eccentricity_rate]): an independent construction the shipped series are checked against. *)
+(** True (osculating) ascending node and apogee of the Moon's geometric geocentric orbit, with
+    exact rates: h = r × v, e = (v × h)/μ − r̂, ḣ = r × a, ė = (a × h + v × ḣ)/μ, a the Sun's tidal
+    acceleration on the Earth–Moon pair ([Spec.Moon.momentum_rate], [eccentricity_rate]). Built in
+    the inertial J2000 frame; h, e and their rates are then rotated into the frame of date
+    (M x, M ẋ + Ṁ x), so no velocity of the rotating axes enters. Returns (node °, node °/day,
+    apogee °, apogee °/day). *)
+let true_points (m, md) t (e : float array) =
+  let open Ephemeris in
+  let g = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+  Ephemeris_eval.state Ephemeris_data.moon t g;
+  let mu = Ephemeris_data.moon.mu in
+  let cross ax ay az bx by bz = ((ay *. bz) -. (az *. by), (az *. bx) -. (ax *. bz), (ax *. by) -. (ay *. bx)) in
+  let rx = g.(0) and ry = g.(1) and rz = g.(2) and vx = g.(3) and vy = g.(4) and vz = g.(5) in
+  let hx, hy, hz = cross rx ry rz vx vy vz in
+  let rho = Float.sqrt ((rx *. rx) +. (ry *. ry) +. (rz *. rz)) in
+  let cx, cy, cz = cross vx vy vz hx hy hz in
+  let ex = (cx /. mu) -. (rx /. rho) and ey = (cy /. mu) -. (ry /. rho) and ez = (cz /. mu) -. (rz /. rho) in
+  (* the Sun's tidal acceleration: S = −Earth (geocentric Sun) *)
+  let sx = -.e.(0) and sy = -.e.(1) and sz = -.e.(2) in
+  let dx = sx -. rx and dy = sy -. ry and dz = sz -. rz in
+  let d3 = let d = Float.sqrt ((dx *. dx) +. (dy *. dy) +. (dz *. dz)) in d *. d *. d in
+  let s3 = let s = Float.sqrt ((sx *. sx) +. (sy *. sy) +. (sz *. sz)) in s *. s *. s in
+  let ax = gm_sun *. ((dx /. d3) -. (sx /. s3)) and ay = gm_sun *. ((dy /. d3) -. (sy /. s3))
+  and az = gm_sun *. ((dz /. d3) -. (sz /. s3)) in
+  let hdx, hdy, hdz = cross rx ry rz ax ay az in
+  let p1x, p1y, p1z = cross ax ay az hx hy hz and p2x, p2y, p2z = cross vx vy vz hdx hdy hdz in
+  let edx = (p1x +. p2x) /. mu and edy = (p1y +. p2y) /. mu and edz = (p1z +. p2z) /. mu in
+  (* into the frame of date: rows 0 and 1 suffice for ecliptic longitudes *)
+  let rot i x y z = (m.(3 * i) *. x) +. (m.((3 * i) + 1) *. y) +. (m.((3 * i) + 2) *. z) in
+  let rotd i x y z xd yd zd = rot i xd yd zd +. (md.(3 * i) *. x) +. (md.((3 * i) + 1) *. y) +. (md.((3 * i) + 2) *. z) in
+  let hX = rot 0 hx hy hz and hY = rot 1 hx hy hz in
+  let hXd = rotd 0 hx hy hz hdx hdy hdz and hYd = rotd 1 hx hy hz hdx hdy hdz in
+  let eX = rot 0 ex ey ez and eY = rot 1 ex ey ez in
+  let eXd = rotd 0 ex ey ez edx edy edz and eYd = rotd 1 ex ey ez edx edy edz in
+  (* node along ẑ × h = (−h_y, h_x, 0); apogee along −e *)
+  let node = Float.atan2 hX (-.hY) *. rad_to_deg in
+  let node_rate = ((hX *. hYd) -. (hY *. hXd)) /. ((hX *. hX) +. (hY *. hY)) *. rad_to_deg in
+  let apo = Float.atan2 (-.eY) (-.eX) *. rad_to_deg in
+  let apo_rate = ((eX *. eYd) -. (eY *. eXd)) /. ((eX *. eX) +. (eY *. eY)) *. rad_to_deg in
+  (Numerics.norm_deg node, node_rate, Numerics.norm_deg apo, apo_rate)
+
 
 (* main's budgets (budgets.json precision, arcsec) for comparison *)
 let bodies =
@@ -92,7 +120,7 @@ let () =
       worst := Float.max !worst (Float.abs (fd -. p.longitude_speed));
       if (fd < 0.0) <> p.is_retrograde && Float.abs fd > 1e-6 then incr flips;
       incr n;
-      jd := !jd +. 1.7
+      jd := !jd +. (1.7 *. stride)
     done;
     Printf.printf "speed check: max |analytic − difference| %.2e °/day, retrograde mismatches %d of %d\n" !worst !flips !n;
     check "speed" (!worst < 1e-5);
@@ -124,11 +152,12 @@ let () =
       let x = (m.(0) *. x0) +. (m.(1) *. y0) +. (m.(2) *. z0) and y = (m.(3) *. x0) +. (m.(4) *. y0) +. (m.(5) *. z0)
       and z = (m.(6) *. x0) +. (m.(7) *. y0) +. (m.(8) *. z0) in
       let lon = Float.atan2 y x *. 180.0 /. Float.pi and lat = Float.atan2 z (Float.sqrt ((x *. x) +. (y *. y))) *. 180.0 /. Float.pi in
-      let a = Ephemeris.apparent fr d !jd e ~speed:false ~nutation:false in
+      let a = Ephemeris.apparent fr d !jd e ~speed:false Ephemeris.no_nutation in
       worst := Float.max !worst (Float.max (Float.abs (wrap (a.longitude -. lon))) (Float.abs (a.latitude -. lat)) *. 3600.0);
-      jd := !jd +. 3.1
+      jd := !jd +. (3.1 *. stride)
     done) [ Ephemeris.Mercury; Ephemeris.Venus; Ephemeris.Mars; Ephemeris.Jupiter; Ephemeris.Pluto ];
   Printf.printf "light-time step vs exact fixed point: max %.2e″\n" !worst;
+  check "light-time step" (!worst < 1e-3);
   (* the Moon's apparent place G − τĠ ([Spec.Moon]) against the exact construction: the Moon at
      t − τ (fixed point) seen from Earth at t, plus annual aberration; every 0.9 days over 1000–3000 *)
   let worst = ref 0.0 in
@@ -151,9 +180,9 @@ let () =
     let rx = (m.(0) *. x0) +. (m.(1) *. y0) +. (m.(2) *. z0) and ry = (m.(3) *. x0) +. (m.(4) *. y0) +. (m.(5) *. z0)
     and rz = (m.(6) *. x0) +. (m.(7) *. y0) +. (m.(8) *. z0) in
     let lon = Float.atan2 ry rx *. 180.0 /. Float.pi and lat = Float.atan2 rz (Float.sqrt ((rx *. rx) +. (ry *. ry))) *. 180.0 /. Float.pi in
-    let a = Ephemeris.moon_apparent fr !jd ~speed:false ~nutation:false in
+    let a = Ephemeris.moon_apparent fr !jd ~speed:false Ephemeris.no_nutation in
     worst := Float.max !worst (Float.max (Float.abs (wrap (a.longitude -. lon))) (Float.abs (a.latitude -. lat)) *. 3600.0);
-    jd := !jd +. 0.9
+    jd := !jd +. (0.9 *. stride)
   done;
   Printf.printf "Moon apparent G − τĠ vs exact light time + aberration: max %.2e″\n" !worst;
   check "moon apparent" (!worst < 1e-3);
@@ -165,7 +194,7 @@ let () =
       let p = Ephemeris.position b !jd in
       let a = Ephemeris.position ~speed:false b (!jd -. 0.01) and c = Ephemeris.position ~speed:false b (!jd +. 0.01) in
       worst := Float.max !worst (Float.abs ((wrap (c.longitude -. a.longitude) /. 0.02) -. p.longitude_speed));
-      jd := !jd +. 1.3
+      jd := !jd +. (1.3 *. stride)
     done;
     Printf.printf "%s: max |analytic rate − difference| %.2e °/day\n" name !worst;
     check (name ^ " rate") (!worst < tol))
@@ -247,12 +276,15 @@ let () =
     let t = (!jd -. 2451545.0) /. 36525.0 in
     let e = Array.make 6 0.0 in
     Ephemeris.earth_state t e;
-    let (n, _, a, _) = Ephemeris.true_points (Ephemeris.date_frame t) t e in
+    let (n, _, a, _) = true_points (Ephemeris.date_frame t) t e in
     dn := Float.max !dn (Float.abs (wrap (n -. (Ephemeris.true_node_of !jd).north_node)) *. 3600.0);
     da := Float.max !da (Float.abs (wrap (a -. (Ephemeris.true_lilith_of !jd).a_longitude)) *. 3600.0);
-    jd := !jd +. 2.3
+    jd := !jd +. (2.3 *. stride)
   done;
   Printf.printf "true points: series vs state-based osculating, 1000–3000: node max %.1f″, apogee max %.1f″\n" !dn !da;
+  (* the series' truncation (docs/ephemeris.md: terms kept for speed against main) *)
+  check "true node series vs osculating" (!dn < 125.0);
+  check "true apogee series vs osculating" (!da < 1800.0);
   (* the nutation series carried in the ephemeris data against module 4's, and its analytic rate *)
   let dv = ref 0.0 and dr = ref 0.0 in
   let jd = ref 2086310.5 in
@@ -261,10 +293,9 @@ let () =
     dv := Float.max !dv (Float.abs (v -. (Frames.nutation !jd).longitude) *. 3600.0);
     let a, _ = Ephemeris.nutation_lon (!jd -. 0.01) and c, _ = Ephemeris.nutation_lon (!jd +. 0.01) in
     dr := Float.max !dr (Float.abs (r -. ((c -. a) /. 0.02)));
-    jd := !jd +. 7.3
+    jd := !jd +. (7.3 *. stride)
   done;
   Printf.printf "nutation in longitude vs module 4: max %.2e″; rate vs difference %.2e °/day\n" !dv !dr;
   check "nutation series" (!dv < 1e-5);
   check "nutation rate" (!dr < 1e-9);
-  check "light-time step" (!worst < 1e-3);
   if !failures > 0 then exit 1

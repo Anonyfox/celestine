@@ -3,7 +3,7 @@
 Spec: [formal/Spec/TimeCalendar.lean](../../formal/Spec/TimeCalendar.lean),
 [formal/Spec/Time.lean](../../formal/Spec/Time.lean). Engine: [calendar.ml](../lib/calendar.ml),
 [delta_t.ml](../lib/delta_t.ml). Inputs: [earth_rotation.ml](../lib/inputs/earth_rotation.ml),
-[usno_delta_t.tsv](../gen/inputs/usno_delta_t.tsv). Public subpath: `celestine/time`.
+[usno_delta_t.tsv](../gen/inputs/usno_delta_t.tsv). Root namespace `time` (the package has one entry, `celestine`).
 
 ## Physics and derivation
 
@@ -78,7 +78,7 @@ timings tests ΔT before 1657 independently of the spline.
 | toTT | 21.4 | 11.3 | 0.531 |
 | toUT | 67.4 | 27.7 | 0.419 |
 
-Size: the whole `celestine/time` bundle is 3,666 B min / 2,029 B gzip-9. Main's same surface is
+Size: the whole `time` bundle is 3,666 B min / 2,029 B gzip-9. Main's same surface is
 2,570 / 1,334 (1.52×). The growth comes from the measured record (106 knots covering 1000–2026 at
 tighter targets, against main's 47 knots from 1800 plus fitted polynomials) and from the ΔT physics.
 

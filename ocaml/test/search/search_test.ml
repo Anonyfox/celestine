@@ -4,8 +4,8 @@
    every event found, none spurious, directions, timing within tol, refinement evaluations within
    the proven bound (Spec.Search.halvings_enough). *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
 
 let check name ok =
   if not ok then begin

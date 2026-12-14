@@ -105,12 +105,8 @@ export declare function getMeanLilith(jd: number): LilithPosition;
 /** True Lilith: the apogee of the Moon's osculating geocentric orbit, exact rate. */
 export declare function getTrueLilith(jd: number): LilithPosition;
 
-/** An observer: geodetic latitude and east longitude in degrees, height above the WGS84 ellipsoid in metres. */
-export interface Observer {
-  latitude: number;
-  longitude: number;
-  elevation?: number;
-}
+import type { Horizon, Observer } from './shared/types.js';
+export type { Horizon, Observer } from './shared/types.js';
 /** Topocentric apparent place: RA and Dec (true equator and equinox of date), airless geometric
  * altitude, azimuth north through east, west-positive hour angle in [−180, 180] (degrees), and
  * the geometric topocentric range (AU). */
@@ -129,7 +125,6 @@ export interface Phase {
   illumination: number;
   waxing: boolean;
 }
-export type Horizon = 'sunrise' | 'moonrise' | 'civil' | 'nautical' | 'astronomical' | number;
 /** Topocentric apparent place of a body for an observer at a TT Julian Date (Earth rotation at UT1 = TT − ΔT). */
 export declare function observe(body: Planet, jd: number, observer: Observer): TopocentricPlace;
 /** Phase of a body at a TT Julian Date, geocentric or for an observer. */

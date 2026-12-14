@@ -96,4 +96,36 @@ theorem residual (f l : ℝ) : |f - o.anomaly l| ≤ |o.clock f - l| / (1 - o.e)
 
 end Ecc
 
+/-- The eccentric longitude's partial derivatives at fixed λ (used for the slow elements' drift of
+    a Kepler orbit): if F(h) solves λ = F + h cos F − k sin F for every h near h₀ and has derivative
+    F′ there, then F′ · (1 − h sin F − k cos F) = −cos F, i.e. ∂F/∂h = −cos F / R; likewise
+    ∂F/∂k = sin F / R (`kepler_partial_k`). -/
+theorem kepler_partials (F : ℝ → ℝ) (F' h₀ k l : ℝ) (hF : HasDerivAt F F' h₀)
+    (hsol : ∀ h, F h + h * cos (F h) - k * sin (F h) = l) :
+    F' * (1 - h₀ * sin (F h₀) - k * cos (F h₀)) = -cos (F h₀) := by
+  have hd : HasDerivAt (fun h => F h + h * cos (F h) - k * sin (F h))
+      (F' + (1 * cos (F h₀) + h₀ * (-sin (F h₀) * F')) - k * (cos (F h₀) * F')) h₀ := by
+    have hc := (hasDerivAt_cos (F h₀)).comp h₀ hF
+    have hs := (hasDerivAt_sin (F h₀)).comp h₀ hF
+    exact (hF.add ((hasDerivAt_id h₀).mul hc)).sub (hs.const_mul k)
+  have hconst : HasDerivAt (fun h => F h + h * cos (F h) - k * sin (F h)) 0 h₀ := by
+    have : (fun h => F h + h * cos (F h) - k * sin (F h)) = fun _ => l := funext hsol
+    rw [this]; exact hasDerivAt_const h₀ l
+  have := hd.unique hconst
+  linarith
+
+theorem kepler_partial_k (F : ℝ → ℝ) (F' k₀ h l : ℝ) (hF : HasDerivAt F F' k₀)
+    (hsol : ∀ k, F k + h * cos (F k) - k * sin (F k) = l) :
+    F' * (1 - h * sin (F k₀) - k₀ * cos (F k₀)) = sin (F k₀) := by
+  have hd : HasDerivAt (fun k => F k + h * cos (F k) - k * sin (F k))
+      (F' + h * (-sin (F k₀) * F') - (1 * sin (F k₀) + k₀ * (cos (F k₀) * F'))) k₀ := by
+    have hc := (hasDerivAt_cos (F k₀)).comp k₀ hF
+    have hs := (hasDerivAt_sin (F k₀)).comp k₀ hF
+    exact (hF.add (hc.const_mul h)).sub ((hasDerivAt_id k₀).mul hs)
+  have hconst : HasDerivAt (fun k => F k + h * cos (F k) - k * sin (F k)) 0 k₀ := by
+    have : (fun k => F k + h * cos (F k) - k * sin (F k)) = fun _ => l := funext hsol
+    rw [this]; exact hasDerivAt_const k₀ l
+  have := hd.unique hconst
+  linarith
+
 end Spec.Orbit

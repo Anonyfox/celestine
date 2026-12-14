@@ -1,0 +1,4 @@
+; Helpers shared by the exams (never part of the engine).
+(library
+ (name celestine_test_support)
+ (libraries celestine yojson))

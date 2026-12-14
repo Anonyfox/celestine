@@ -5,7 +5,7 @@ first-order integration, retrograde flag), [formal/Spec/Orbit.lean](../../formal
 (Kepler state of equinoctial elements) and [formal/Spec/Moon.lean](../../formal/Spec/Moon.lean)
 (apparent Moon, node and eccentricity-vector identities and rates). Derivation: [ocaml/gen/ephemeris_gen.ml](../gen/ephemeris_gen.ml).
 Engine: [ephemeris_eval.ml](../lib/ephemeris_eval.ml), [ephemeris.ml](../lib/ephemeris.ml).
-JS: `celestine/ephemeris`.
+JS: the `ephemeris` namespace.
 
 ## Representation
 
@@ -128,15 +128,20 @@ longitude and 0.97″ in latitude (main: 8″ and 1.4″).
   at 0.93–1.04×. The more accurate settings measured were 69 and 74 terms, giving 12.8″ and 50.5″
   against Horizons at 1.7–2× main's time.
 - **Physics check.** The exact rate identities ḣ = r × a and ė = (a × h + v × ḣ)/μ, with the Sun's
-  tidal acceleration, are kept as an independent state-based computation in the exam. Their rates
-  match Horizons to 0.1–0.2%.
+  tidal acceleration, are an independent state-based computation in the exam (not shipped): the
+  series stay within 125″ (node) and 1800″ (apogee) of it over 1000–3000, their truncation, and
+  the rates match Horizons to 0.1–0.2%.
 
 ## Engine (stage F)
 
 - **Evaluation.** One fast sincos per argument, multiples by rotation (`Spec.Numerics.sinCosMul`),
   and each term as a product of complex exponentials.
 - **Velocity.** Analytic: the Kepler velocity scaled to the actual λ̇, plus the drift of the slow
-  elements (one extra Kepler solve), plus the series' time derivative.
+  elements in closed form (`Spec.Orbit.kepler_partials`: at fixed λ, ∂F/∂h = −cos F / R and
+  ∂F/∂k = sin F / R, with the basis's p, q derivatives), plus the series' time derivative. One
+  Kepler solve per body. It replaced a second solve as a one-day forward difference: positions
+  identical, every planet 7–10% faster (2026-12-14, Venus 0.382 → 0.349 of main, Uranus 0.294 →
+  0.247).
 - **Light time and aberration** are applied in the inertial J2000 frame. Light time is a
   second-order step, certified against the exact fixed point at < 1e-5″. Only then is the
   geocentric vector rotated into the frame of date by module 4's precession, with (M g, M ġ + Ṁ g),
@@ -186,7 +191,7 @@ flags agree away from stations.
   both is the lever. Dropping small time modulations saved 0.2 KB gzipped but cost up to 0.19″
   (Neptune), so it was not kept.
 
-## API (`celestine/ephemeris`)
+## API (the `ephemeris` namespace)
 
 All inputs are Julian Dates TT (the observation functions take UT1), angles in degrees and
 distances in AU.

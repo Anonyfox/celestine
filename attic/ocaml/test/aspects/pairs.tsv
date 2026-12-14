@@ -1,8 +1,0 @@
-# longitude1 longitude2 speed1 speed2 type deviation strength applying
-359 1 1 0 conjunction 2 75 true
-359 1 -1 0 conjunction 2 75 false
-0 89 0 12 square 1 86 true
-0 91 0 -12 square 1 86 true
-0 180 1 0 opposition 0 100 false
-0 97 0 0 square 7 0 false
-20 140 0 0 trine 0 100 false

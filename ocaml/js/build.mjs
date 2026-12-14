@@ -20,9 +20,19 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const pkg = process.argv.indexOf('--package');
 const out = pkg < 0 ? null : resolve(process.argv[pkg + 1] ?? '.');
-execFileSync('dune', ['build', '@melange'], { cwd: root, stdio: 'inherit' });
+// CELESTINE_PREBUILT: the Melange output is already in _build (e.g. a CI artifact); no toolchain
+if (!process.env.CELESTINE_PREBUILT) execFileSync('dune', ['build', '@melange'], { cwd: root, stdio: 'inherit' });
 const modules = resolve(root, '_build/default/ocaml/js/generated/node_modules');
 const pattern = /^(celestine|melange)(\.[\w.]+)?\//;
+// a declaration file for CommonJS consumers: relative imports point at the .d.cts siblings
+const cts = (text) => text.replace(/from '(\.\/[\w/]+)\.js'/g, "from '$1.cjs'");
+// the declarations every module's types share
+const shared = async (dist) => {
+  const text = await readFile(resolve(here, 'src/shared/types.d.ts'), 'utf8');
+  await mkdir(resolve(dist, 'shared'), { recursive: true });
+  await writeFile(resolve(dist, 'shared/types.d.ts'), text);
+  await writeFile(resolve(dist, 'shared/types.d.cts'), text);
+};
 
 if (!out) {
   const melange = {
@@ -57,8 +67,9 @@ if (!out) {
       continue;
     }
     await writeFile(resolve(dist, `${name}.d.ts`), text);
-    await writeFile(resolve(dist, `${name}.d.cts`), text);
+    await writeFile(resolve(dist, `${name}.d.cts`), cts(text));
   }
+  await shared(dist);
 } else {
   const dist = resolve(out, 'dist');
   await rm(dist, { recursive: true, force: true });
@@ -106,6 +117,7 @@ if (!out) {
     }
     await mkdir(dist, { recursive: true });
     await writeFile(resolve(dist, `${name}.d.ts`), text);
-    await writeFile(resolve(dist, `${name}.d.cts`), text.replace(/from '(\.\/[\w/]+)\.js'/g, "from '$1.cjs'"));
+    await writeFile(resolve(dist, `${name}.d.cts`), cts(text));
   }
+  await shared(dist);
 }

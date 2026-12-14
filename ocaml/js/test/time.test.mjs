@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import {
   deltaTAt,
   fromJulianDate,
-  julianDate,
   toJulianCenturies,
   toJulianDate,
   toTT,
@@ -33,7 +32,7 @@ const before = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 test('calendar: every day 1000–3000 against a day-by-day oracle (Spec.Time.Calendar.round_trip)', () => {
   const visit = ([y, m, d], jd) => {
-    assert.equal(julianDate(y, m, d, 12), jd, `${y}-${m}-${d}`);
+    assert.equal(toJulianDate({ year: y, month: m, day: d, hour: 12 }), jd, `${y}-${m}-${d}`);
     const c = fromJulianDate(jd + 0.25);
     assert.ok(c.year === y && c.month === m && c.day === d && c.hour === 18 && c.minute === 0);
   };
@@ -47,7 +46,7 @@ test('calendar: every day 1000–3000 against a day-by-day oracle (Spec.Time.Cal
 
 test('consumer contract: hour 84, timezone, J2000, record shape', () => {
   const a = toJulianDate({ year: 2026, month: 3, day: 1, hour: 84, minute: 0, second: 0 });
-  assert.ok(Math.abs(a - julianDate(2026, 3, 4, 12)) < 1e-9);
+  assert.ok(Math.abs(a - toJulianDate({ year: 2026, month: 3, day: 4, hour: 12 })) < 1e-9);
   assert.equal(toJulianDate({ year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0 }), 2451545);
   const z = toJulianDate({ year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0, timezone: -5 });
   assert.ok(Math.abs(z - (2451545 + 5 / 24)) < 1e-9);

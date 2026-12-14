@@ -1,15 +1,10 @@
 (* Rung 8 tests: Spec.Zodiac on binary64. Sign split exact at every boundary, the degree split
    at every arcsecond of every sign, a seeded sweep of any real longitude, main's test cases,
    and the dignity tables against the Spec's rules for all 120 planet/sign pairs. *)
+open Celestine_test_support
 open Celestine.Zodiac
 
-let failures = ref 0
 
-let check name ok =
-  if not ok then begin
-    incr failures;
-    Printf.printf "FAIL %s\n" name
-  end
 
 let pos = ecliptic_to_zodiac
 

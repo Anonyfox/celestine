@@ -41,27 +41,14 @@ let mean_day_epoch = 1820.0
    derivation from the record's autocorrelation. *)
 let residual_relaxation = 30.0
 
-(* Source: assumption: equal tidal lag for solar and lunar tides (solar torque ∝ field²). *)
-let equal_tidal_lag = true
-
-(* Source: IERS Conventions 2010, Table 1.1: Earth's dynamical form factor J2 (zero-tide). *)
-let earth_j2 = 1.0826359e-3
-
 (* Source: LP150Q lunar gravity field with permanent tide, unnormalized, JPL D-32296 (Williams
    et al. 2005), as used for the Moon's figure (Spec.Dynamics.Figure.locked). Reference radius km. *)
 let moon_j2 = 2.033542482111609e-4
 let moon_c22 = 2.240509900845084e-5
 let moon_radius = 1738.0
 
-(* Source: Simon et al. 1994, A&A 282:663 (mean lunar longitude L and mean node Ω, mean ecliptic
-   and equinox of date; degrees and degrees per Julian century) and IAU 2006 (Capitaine et al. 2003)
-   general precession in longitude p_A (arcsec per century) and J2000 obliquity ε0 (arcsec).
-   Used only to orient the Moon's figure (Cassini state). *)
-let moon_mean_longitude_j2000 = 218.3164477
-let moon_mean_longitude_rate = 481267.88123421
-let moon_node_j2000 = 125.0445479
-let moon_node_rate = -1934.1362891
-let precession_longitude_rate = 5028.796195
+(* Source: IAU 2006 (Capitaine et al. 2003): the J2000 obliquity ε0 (arcsec), orienting the Moon's
+   figure in the oracle (Cassini state). *)
 let obliquity_j2000 = 84381.406
 
 (* Source: Williams et al. 2001 / lunar laser ranging, Cassini-state inclination of the lunar
@@ -92,8 +79,7 @@ let de440_moon_tide_lag = 0.14519388258636395
    from VLBI precession (MHB2000). Used in the torque turning the spin axis. *)
 let earth_dynamical_ellipticity = 3.273795e-3
 
-(* Source: IERS Conventions 2010, eq. 5.21 / Table 5.? frame bias of the J2000 mean pole and mean
-   equinox relative to the ICRF: ξ0, η0 (pole offsets) and dα0 (equinox offset), arcsec. *)
+(* Source: IERS Conventions 2010, eq. 5.21: frame bias of the J2000 mean pole relative to the ICRF,
+   pole offsets ξ0, η0 (arcsec). *)
 let frame_bias_xi0 = -0.0166170
 let frame_bias_eta0 = -0.0068192
-let frame_bias_dalpha0 = -0.01460

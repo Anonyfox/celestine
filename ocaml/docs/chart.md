@@ -4,8 +4,8 @@ Specs: [Chart.lean](../../formal/Spec/Chart.lean), [Transits.lean](../../formal/
 [Progressions.lean](../../formal/Spec/Progressions.lean). Engines: [chart.ml](../lib/chart.ml),
 [transits.ml](../lib/transits.ml), [progressions.ml](../lib/progressions.ml). Bindings:
 [chart.mjs](../js/src/chart.mjs), [transits.mjs](../js/src/transits.mjs),
-[progressions.mjs](../js/src/progressions.mjs). Public subpaths: `celestine/chart`,
-`celestine/transits` (which also holds main's `celestine/retrograde`) and `celestine/progressions`.
+[progressions.mjs](../js/src/progressions.mjs). Root namespaces (the package has one entry, `celestine`): `chart`,
+`transits` (which also holds main's `celestine/retrograde`) and `progressions`.
 
 This module is composition. Every number comes from an examined module:
 

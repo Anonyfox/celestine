@@ -2,7 +2,7 @@
 
 Test-only; never shipped.
 
-`horizons-shadows.json` is copied verbatim from main's `src/events/__fixtures__/`. Provenance and method are in that directory's README.md, section "Retrograde shadows".
+`horizons-shadows.json` is copied verbatim from main's `src/events/__fixtures__/`. Provenance and method are in `../events/MAIN-README.md` (main's README, copied verbatim), section "Retrograde shadows".
 
 The fixture holds ten retrograde periods from 2025–2027. For each period:
 

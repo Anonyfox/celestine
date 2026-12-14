@@ -3,5 +3,5 @@
 ; only ocaml/, so the original cannot be a dependency).
 (test
  (name houses_test)
- (libraries celestine)
+ (libraries celestine celestine_test_support)
  (deps %{project_root}/ocaml/test/fixtures/houses/erfa-angles.json))

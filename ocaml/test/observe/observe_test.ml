@@ -7,10 +7,8 @@
       ERFA);
    2. phase angle, illuminated fraction and angular diameter. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
-let wrap x = x -. (360.0 *. Float.round (x /. 360.0))
 
 let () =
   let ic = open_in "../fixtures/horizons/observer_tables.json" in

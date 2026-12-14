@@ -1,4 +1,4 @@
-// celestine/aspects: thin binding over the Melange output of ocaml/lib/aspects.ml
+// The `aspects` module: thin binding over the Melange output of ocaml/lib/aspects.ml
 // (Spec.Aspects). The engine reads the caller's objects and returns the public shapes directly;
 // this file passes JS `null` (which OCaml cannot spell), fills config defaults and builds the
 // constant tables from the engine's own tables.

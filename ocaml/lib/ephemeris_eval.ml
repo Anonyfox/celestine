@@ -130,6 +130,60 @@ let components (args : float array array) (kmax : int array) (comps : comp array
       +. (c.q *. ((Array.unsafe_get acc (k + 1) /. (10.0 *. day_per_century)) +. Array.unsafe_get acc (k + 2))))
   done
 
+(** The Kepler position K of mean elements [el] = (a, h, k, p, q, λ) ([Spec.Orbit.state]) with its
+    full rate for element rates [eld] (per day) into [out.(0..5)]: the Kepler velocity n ∂K/∂λ
+    scaled to the actual λ̇ (long-period terms included) plus the drift of the slow elements,
+    Σ ∂K/∂e · ė over a, h, k, p, q, in closed form. At fixed λ, Kepler's equation
+    λ = F + h cos F − k sin F gives ∂F/∂h = −cos F / R and ∂F/∂k = sin F / R with
+    R = 1 − k cos F − h sin F ([Spec.Orbit.kepler_partials]); one solve, no second evaluation. *)
+let kepler_drift (el : float array) (eld : float array) (out : float array) =
+  let a = el.(0) and h = el.(1) and k = el.(2) and p = el.(3) and q = el.(4) in
+  let f = Celestine_core.Orbit.eccentric_longitude el.(5) h k 4 in
+  let sf = Float.sin f and cf = Float.cos f in
+  let e2 = (h *. h) +. (k *. k) in
+  let sq = Float.sqrt (1.0 -. e2) in
+  let beta = 1.0 /. (1.0 +. sq) in
+  let hkb = h *. k *. beta and hhb = 1.0 -. (h *. h *. beta) and kkb = 1.0 -. (k *. k *. beta) in
+  (* in-plane coordinates over a, and their F-derivatives *)
+  let x = (hhb *. cf) +. (hkb *. sf) -. k and y = (kkb *. sf) +. (hkb *. cf) -. h in
+  let xf = (hkb *. cf) -. (hhb *. sf) and yf = (kkb *. cf) -. (hkb *. sf) in
+  let rr = 1.0 -. (k *. cf) -. (h *. sf) in
+  (* velocity n a ∂(x, y)/∂F / R, scaled to the actual mean motion λ̇ *)
+  let w = eld.(5) *. a /. rr in
+  let vx1 = w *. xf and vy1 = w *. yf in
+  (* slow-element partials at fixed λ *)
+  let fh = -.cf /. rr and fk = sf /. rr in
+  let bh = beta *. beta *. h /. sq and bk = beta *. beta *. k /. sq in
+  let xh = (-.2.0 *. h *. beta *. cf) -. (h *. h *. bh *. cf) +. (k *. beta *. sf) +. (h *. k *. bh *. sf) +. (xf *. fh)
+  and yh = (-.k *. k *. bh *. sf) +. (k *. beta *. cf) +. (h *. k *. bh *. cf) -. 1.0 +. (yf *. fh)
+  and xk = (-.h *. h *. bk *. cf) +. (h *. beta *. sf) +. (h *. k *. bk *. sf) -. 1.0 +. (xf *. fk)
+  and yk = (-.2.0 *. k *. beta *. sf) -. (k *. k *. bk *. sf) +. (h *. beta *. cf) +. (h *. k *. bk *. cf) +. (yf *. fk) in
+  let dx1 = (eld.(0) *. x) +. (a *. ((xh *. eld.(1)) +. (xk *. eld.(2))))
+  and dy1 = (eld.(0) *. y) +. (a *. ((yh *. eld.(1)) +. (yk *. eld.(2)))) in
+  let x1 = a *. x and y1 = a *. y in
+  (* the orbit's basis f̂, ĝ ([Spec.Orbit.basis]) and its p, q derivatives *)
+  let s = 1.0 /. (1.0 +. (p *. p) +. (q *. q)) in
+  let f0 = 1.0 -. (p *. p) +. (q *. q) and f1 = 2.0 *. p *. q and f2 = -2.0 *. p in
+  let g0 = f1 and g1 = 1.0 +. (p *. p) -. (q *. q) and g2 = 2.0 *. q in
+  let sp = -2.0 *. p *. s *. s and sq_ = -2.0 *. q *. s *. s in
+  let pd = eld.(3) and qd = eld.(4) in
+  (* d(s F)/dt = (s_p ṗ + s_q q̇) F + s (∂F/∂p ṗ + ∂F/∂q q̇) *)
+  let ds = (sp *. pd) +. (sq_ *. qd) in
+  let df0 = (ds *. f0) +. (s *. ((-2.0 *. p *. pd) +. (2.0 *. q *. qd)))
+  and df1 = (ds *. f1) +. (s *. ((2.0 *. q *. pd) +. (2.0 *. p *. qd)))
+  and df2 = (ds *. f2) +. (s *. (-2.0 *. pd))
+  and dg0 = (ds *. g0) +. (s *. ((2.0 *. q *. pd) +. (2.0 *. p *. qd)))
+  and dg1 = (ds *. g1) +. (s *. ((2.0 *. p *. pd) -. (2.0 *. q *. qd)))
+  and dg2 = (ds *. g2) +. (s *. (2.0 *. qd)) in
+  let fx = s *. f0 and fy = s *. f1 and fz = s *. f2 and gx = s *. g0 and gy = s *. g1 and gz = s *. g2 in
+  Array.unsafe_set out 0 ((x1 *. fx) +. (y1 *. gx));
+  Array.unsafe_set out 1 ((x1 *. fy) +. (y1 *. gy));
+  Array.unsafe_set out 2 ((x1 *. fz) +. (y1 *. gz));
+  let vx = vx1 +. dx1 and vy = vy1 +. dy1 in
+  Array.unsafe_set out 3 ((vx *. fx) +. (vy *. gx) +. (x1 *. df0) +. (y1 *. dg0));
+  Array.unsafe_set out 4 ((vx *. fy) +. (vy *. gy) +. (x1 *. df1) +. (y1 *. dg1));
+  Array.unsafe_set out 5 ((vx *. fz) +. (vy *. gz) +. (x1 *. df2) +. (y1 *. dg2))
+
 (** Heliocentric position (AU) and velocity (AU/day) of [b] at T (TDB centuries) into [out.(0..5)]. *)
 let state (b : body) t (out : float array) =
   let pd = [| 0.0; 0.0 |] in
@@ -141,17 +195,7 @@ let state (b : body) t (out : float array) =
     Array.unsafe_set eld i (Array.unsafe_get pd 1 /. day_per_century)
   done;
   let k = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
-  Celestine_core.Orbit.state b.mu el.(0) el.(1) el.(2) el.(3) el.(4) el.(5) 4 k;
-  (* Kepler velocity: n ∂K/∂λ scaled to the actual λ̇ (long-period terms included) *)
-  let n = Float.sqrt (b.mu /. (el.(0) *. el.(0) *. el.(0))) in
-  let scale = eld.(5) /. n in
-  for i = 3 to 5 do Array.unsafe_set k i (Array.unsafe_get k i *. scale) done;
-  (* the slow elements a, h, k, p, q drift too (most at the span's ends): their part of K̇ as a
-     one-day forward difference at fixed λ *)
-  let k2 = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
-  Celestine_core.Orbit.state b.mu (el.(0) +. eld.(0)) (el.(1) +. eld.(1)) (el.(2) +. eld.(2)) (el.(3) +. eld.(3))
-    (el.(4) +. eld.(4)) el.(5) 4 k2;
-  for i = 0 to 2 do Array.unsafe_set k (i + 3) (Array.unsafe_get k (i + 3) +. Array.unsafe_get k2 i -. Array.unsafe_get k i) done;
+  kepler_drift el eld k;
   let cv = [| 0.0; 0.0; 0.0 |] and cd = [| 0.0; 0.0; 0.0 |] in
   components b.args b.kmax b.comps b.terms b.coef t cv cd;
   (* local frame of K and its rotation *)

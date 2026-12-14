@@ -87,12 +87,3 @@ let sin_cos_into x (out : float array) i =
   | 2 -> Array.unsafe_set out i (-.s); Array.unsafe_set out (i + 1) (-.c)
   | _ -> Array.unsafe_set out i (-.c); Array.unsafe_set out (i + 1) s
 
-(** sin x alone. *)
-let sin_fast x =
-  let k = Float.floor ((x *. two_over_pi) +. 0.5) in
-  let r = x -. (k *. pio2_hi) -. (k *. pio2_lo) in
-  match int_of_float k land 3 with
-  | 0 -> sin_poly r
-  | 1 -> cos_poly r
-  | 2 -> -.sin_poly r
-  | _ -> -.cos_poly r

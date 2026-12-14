@@ -1,7 +1,7 @@
 # Aspects (module 10)
 
 Spec: [formal/Spec/Aspects.lean](../../formal/Spec/Aspects.lean). Engine: [aspects.ml](../lib/aspects.ml).
-Binding: [aspects.mjs](../js/src/aspects.mjs). Public subpath: `celestine/aspects` (main's full surface:
+Binding: [aspects.mjs](../js/src/aspects.mjs). Root namespace `aspects` (the package has one entry, `celestine`) (main's full surface:
 separation helpers, orbs and strength, `detectAspect`, `findAllAspects`, `calculateAspects`, filters,
 summaries, formatting, all seven pattern detectors, `findPatterns`, enums, tables).
 

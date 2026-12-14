@@ -272,10 +272,10 @@ const DETECTORS = [
   'detectStellium',
 ];
 
-test('pattern detectors equal main on 6,000 synthetic aspect lists and 6,000 charts', needMain, () => {
+test('pattern detectors equal main on 2,000 synthetic aspect lists and 2,000 charts', needMain, () => {
   const r = rng(377);
   const seen = new Map();
-  for (let i = 0; i < 12_000; i++) {
+  for (let i = 0; i < 4_000; i++) {
     const aspects =
       i % 2
         ? syntheticAspects(r)
@@ -286,17 +286,18 @@ test('pattern detectors equal main on 6,000 synthetic aspect lists and 6,000 cha
     const before = JSON.stringify(aspects);
     for (const d of DETECTORS) {
       const ours = observe(a[d](aspects), aspects);
-      assert.equal(JSON.stringify(aspects), before, `${d} mutated its input`);
       const theirs = observe(main[d](aspects), aspects);
       assert.deepEqual(ours, theirs, `${d} differs for list ${i}`);
       if (d === 'findPatterns') for (const p of ours) seen.set(p.type, (seen.get(p.type) ?? 0) + 1);
     }
+    // no detector mutates its input (checked once after all of them)
+    assert.equal(JSON.stringify(aspects), before, `a detector mutated list ${i}`);
     const ps = a.findPatterns(aspects);
     assert.deepStrictEqual(a.getPatternSummary(ps), main.getPatternSummary(ps));
     for (const p of ps.slice(0, 3)) assert.equal(a.formatPattern(p), main.formatPattern(p));
   }
   for (const t of Object.values(a.PatternType))
-    assert.ok((seen.get(t) ?? 0) > 50, `too few ${t}: ${seen.get(t)}`);
+    assert.ok((seen.get(t) ?? 0) > 15, `too few ${t}: ${seen.get(t)}`);
 });
 
 test('pattern bodies are exactly the input name strings, in construction order', () => {

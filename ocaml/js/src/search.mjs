@@ -4,7 +4,7 @@
 import * as S from 'celestine/search.js';
 
 const finite = (x, name) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RangeError(`${name} must be a finite number`);
+  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${name} must be a finite number`);
 };
 const positive = (x, name) => {
   finite(x, name);

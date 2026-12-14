@@ -1,10 +1,10 @@
 (* Module 2 exam. Calendar: against a naive day-by-day oracle over 1000–3000 CE (stage O for pure
    arithmetic). ΔT: every USNO record point within the stated precision target; inverse TT→UT;
    join continuity; and a hold-out measurement of extrapolation (record cut at 2000.0). *)
+open Celestine_test_support
 open Celestine.Calendar
 open Celestine.Delta_t
 
-let failures = ref 0
 
 let check name ok =
   if not ok then begin

@@ -1,7 +1,7 @@
 # Event search (module 11, ephemeris-independent layer)
 
 Spec: [formal/Spec/Search.lean](../../formal/Spec/Search.lean). Engine: [search.ml](../lib/search.ml).
-Internal JS entry `search` (tests and bench only; the public `celestine/events` comes with the
+Internal JS entry `search` (tests and bench only; the public `events` comes with the
 ephemeris). Inputs: none.
 
 Every event is a time at which a function of time given by the caller does something: an

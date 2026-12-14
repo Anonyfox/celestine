@@ -258,11 +258,6 @@ let newton_between g a b =
     Float.max !lo (Float.min !hi !x)
   end
 
-(** The single root of a function monotone on [a, b] (NaN if it keeps its sign). *)
-let root_between g a b =
-  let ev = Search.roots ~f:(fun t (smp : Search.sample) -> smp.value <- g t; smp.rate <- 0.0) ~t0:a ~t1:b ~step:(b -. a) ~tol:1e-7 in
-  if Array.length ev.times > 0 then ev.times.(0) else Float.nan
-
 (** Whether a body's centre is above the geometric horizon at some instant of [a, b]: at an end,
     or across a crossing inside (the rise/set search is complete). *)
 let above b ob a e =

@@ -48,7 +48,3 @@ export declare function campanusHouses(
   latitude: number,
   obliquity: number,
 ): HouseCusps;
-/** Mean obliquity of the ecliptic in degrees at T Julian centuries (TT) from J2000. */
-export declare function meanObliquity(T: number): number;
-/** Mean obliquity of the ecliptic in degrees at a TT Julian Date. */
-export declare function obliquityOfEcliptic(jd: number): number;

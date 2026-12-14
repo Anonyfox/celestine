@@ -8,5 +8,5 @@ the textbook form, and proves every approximation's error bound. Plan: [../REWRI
 lake build        # from this directory; uses ~/.elan (Lean v4.24.0, mathlib v4.24.0)
 ```
 
-The previous proof tree (N-body model, table certificates) is in `../attic/formal/`; lift
-results from it only through the rung workflow.
+The previous proof tree (N-body model, table certificates) is in git history only (tag
+`rewrite-snapshot-2026-12-12`, `attic/formal/`); what was useful is lifted and cited by file.

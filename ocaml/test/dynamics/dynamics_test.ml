@@ -1,16 +1,11 @@
 (* Module 3 exam (stage O). Integrator checks: Newtonian energy conservation and step halving.
    Model error: geocentric direction of every body against JPL Horizons (DE441 / JPL small-body
    solutions) over 1000–3000 (small bodies 1600–2500), reported per body and century band. *)
+open Celestine_test_support
 module D = Celestine_oracle.Dynamics
 
 let sys = D.read "../../gen/inputs/epoch_states.tsv"
-let failures = ref 0
 
-let check name ok =
-  if not ok then begin
-    incr failures;
-    Printf.printf "FAIL %s\n" name
-  end
 
 let read_fixture name =
   let ic = open_in (Printf.sprintf "../fixtures/dynamics/%s.tsv" name) in

@@ -2,9 +2,8 @@
    and nut00b (table in fixtures/erfa). Differences are model error (rigid vs real Earth, oracle vs
    IAU fits); nothing is tuned against them. *)
 open Celestine
+open Celestine_test_support
 
-let failures = ref 0
-let check name ok = if not ok then (incr failures; Printf.printf "FAIL %s\n" name)
 let as2r = Float.pi /. 648000.0
 let r2as = 648000.0 /. Float.pi
 let wrap x period = x -. (period *. Float.round (x /. period))
@@ -70,8 +69,7 @@ let () =
   for i = 0 to 200_000 do
     let x = (float_of_int i -. 100_000.0) *. 0.5123 in
     Numerics.sin_cos_into x o 0;
-    worst := Float.max !worst (Float.max (Float.abs (o.(0) -. sin x)) (Float.abs (o.(1) -. cos x)));
-    worst := Float.max !worst (Float.abs (Numerics.sin_fast x -. sin x))
+    worst := Float.max !worst (Float.max (Float.abs (o.(0) -. sin x)) (Float.abs (o.(1) -. cos x)))
   done;
   Printf.printf "fast sincos |x| ≤ 51230 rad: max abs error %.2e\n" !worst;
   check "fast sincos" (!worst < 1e-10);

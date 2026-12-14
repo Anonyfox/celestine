@@ -10,14 +10,16 @@ Tick a box only when `npm run rewrite:check` is green for it.
 formal/Spec/<Module>.lean   P + D + F math: equations, transformations, bounds. `lake build` green.
 ocaml/lib/inputs/           irreducible physical inputs (library celestine.inputs), each sourced.
 ocaml/gen/inputs/           measured records used by generators (e.g. USNO ΔT), each sourced.
-ocaml/gen/                  generators (dune rules) deriving shipped data from inputs at build time.
+ocaml/gen/                  generators deriving the shipped data (ocaml/lib/*_data.ml,
+                            delta_t_record.ml, committed) from the inputs.
+scripts/rewrite/regen.mjs   re-derives the committed data and compares it byte for byte (≈ 25 min);
+                            no build runs a generator.
 ocaml/lib/                  the fast engine (F). One module per spec; cites Lean names.
-ocaml/test/oracle/          slow faithful solvers (O). Never shipped.
+ocaml/oracle/               slow faithful solver (O): the N-body model. Never shipped.
 ocaml/test/fixtures/        reference data for the exam, from committed fetch scripts. Never shipped.
 ocaml/js/                   Melange bindings, entries.mjs, build.mjs, .d.ts, JS tests.
 ocaml/docs/<module>.md      one page: equations → derivation → tricks (with sources) → measurements.
 scripts/rewrite/            rewrite:check gate, cold-per-call bench vs main, size, fixture fetchers.
-attic/                      previous attempt (tag rewrite-snapshot-2026-12-12). Read-only quarry.
 src/                        main's TypeScript: untouched baseline until cutover.
 ```
 
@@ -36,6 +38,18 @@ src/                        main's TypeScript: untouched baseline until cutover.
 
 A module may land **F₀ = slow but correct** first (stages P, O, D-trivial) and then go through
 F₁, F₂, … where each step is a proven equivalence with a measured speedup. Ticking requires item 6.
+
+## Commands
+
+| Command | What | Time |
+|---|---|---:|
+| `npm run rewrite:check` | static lint, Lean, `dune build @default @runtest` (fast exam tier), JS build + tests, size, bench vs main | ≈ 6 min (bench ≈ 5) |
+| `npm run rewrite:check -- --no-bench` | the same without the bench | ≈ 1 min |
+| `npm run rewrite:check -- --exam` | adds `dune build @exam`: full-density certificates and the oracle's model error | +8 min |
+| `node scripts/rewrite/regen.mjs [--write]` | re-derives the committed data and compares it; `--write` accepts | ≈ 25 min |
+| `node ocaml/js/build.mjs --package <dir>` | the published package (root ES module graph, CJS bundle, types) | seconds |
+
+CI (proposal: scripts/rewrite/ci.yml) runs each part only when its inputs change.
 
 ## The ladder (bottom up)
 
@@ -216,10 +230,8 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | sin/cos multiples by rotation | classical | `Spec.Numerics.sinCosMul_eq` | numerics | 0.77× vs per-term Math.sin (16 multiples) |
 | exact-remainder angle reduction | IEEE fmod exactness | `Spec.Numerics.normDeg_of_rem` | numerics | 0.80× |
 | retrograde = sign(x·ẏ − y·ẋ) | d/dt atan2(y,x) = (xẏ−yẋ)/(x²+y²) | todo | 5, 11 | removes 2 of main's 3 evaluations |
-| Laplace coefficients by recurrence | Brouwer & Clemence | todo | 5 | candidate |
-| non-iterative Kepler starter | Markley 1995; attic `Principles/Solver` | lift | 3, 5 | candidate |
-| minimax atan2 with proven bound | Remez + Taylor remainder | todo | 5, 6 | candidate |
-| Estrin polynomial evaluation (ILP) | Estrin 1960 | todo | all | candidate |
+| one Kepler solve per body: the slow elements' drift by exact partials | implicit differentiation of Kepler's equation | `Spec.Orbit.kepler_partials`, `kepler_partial_k` | 5–7 | every planet 7–10% faster; velocity exact |
+| Halley/rotor Kepler steps (fewer sincos) | Markley 1995; attic `Solver`, `Rotor` | lift | 3, 5 | candidate (≈ 3 sincos per solve) |
 | JS without bounds-check helpers: Melange `-unsafe`, array literals for fixed sizes, compact argument table | Melange codegen (`Caml_array.get`/`make`) | — (native build keeps checks) | 5–11 | Sun ≈ 0.57×, Moon ≈ 0.75× per call (A/B in one process) |
 | float arrays via `Array.create_float` or literals, never `Array.make` | V8 allocation-site feedback: Melange's one `Caml_array.make` learns generic elements from any record-valued caller, after which every float table it makes boxes its doubles | — | all | getMoonPhase after event searches 16.5 → 11.1 µs |
 | one term list shared by ρ, ℓ, β (each argument product once) | — | `Spec.Frames.combination` | 5–7, 11 | series evaluation 0.80× (Moon), 0.85× (Earth); results identical to 1e-16 |
@@ -308,8 +320,45 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
   `findProgressionEvents(natalChart, startJD, endJD, options)` replace main's ~70 helpers. Year
   365.242192 d (main 365.25), tertiary rate one tropical month per day (main 12), angles by a
   correct sidereal time (main passed the JD as GMST), arcs lifted exactly, ΔT applied (main none).
+- Package (module 13): one entry, the root, an ES module graph that bundlers shake; the
+  `celestine/<module>` subpaths (with `precise` and `retrograde`) are gone, the modules are
+  namespaces of the root and every name is also exported flat.
+- Consistency pass (2026-12-14):
+  - Horizons: one vocabulary, `'standard' | 'civil' | 'nautical' | 'astronomical' | number`, for
+    `horizonAltitude` and `findRiseSet` (ephemeris had `'sunrise' | 'moonrise'`, which were the
+    same).
+  - time: `julianDate` and `calendarDate` (duplicates of `toJulianDate` and `fromJulianDate`) are
+    gone; `toJulianDate` defaults hour, minute and second to 0. `meanObliquity(jd)` (TT Julian
+    Date) sits next to `trueObliquity(jd)`; houses' `meanObliquity(T)` and
+    `obliquityOfEcliptic(jd)` are gone.
+  - `findTransitPasses` takes orbs in (0°, 90°).
+  - `localDayBounds` reads its date in the library's calendar (Julian before 1582-10-15), as
+    `toJulianDate` does; it used the proleptic Gregorian calendar. Civil dates are validated in
+    that calendar (1500-02-30 and the reform's skipped days throw).
+  - Errors: TypeError for a value of the wrong kind, RangeError for one out of its domain,
+    everywhere (zodiac and houses threw plain Errors).
+  - Type names are unique across modules: `StationEvent` (events), `LongitudePass`
+    (`findTransitPasses`), `RetrogradeStation` (transits), `ChartDignity` (chart); a progressed
+    station event has `type`, as the events' stations.
 - Search kernel (module 11): every step is at least the forced minimum `tol`. Before, a step
   bounded by two levels a few ulps apart could underflow the spacing of Julian Dates and hang.
+
+## Evaluated and rejected (2026-12-14 audit of the previous attempt and the candidates)
+
+The previous attempt (`attic/`, tag `rewrite-snapshot-2026-12-12`) is removed from the tree. Each
+idea was checked against the current code; lifted ones are cited by file in formal/Spec.
+- Query-time integration with step certificates (attic `Principles/Skip`, `Step*`, `Drift*`,
+  `Envelope`, …): 160–185 ms per cold query in Node (attic `bench/propagation`) against ≈ 1 µs
+  for the derived series. No consumer for those certificates.
+- Certificates and packing for fitted tables (`GridCertificate`, `Packed`, `PhaseGrid`, …): the
+  tables are gone. Packing measured −349 B gz on Pluto for +42% first-call time.
+- Relativistic aberration as a Lorentz boost: (v/c)² ≈ 0.002″, below the model error.
+- ODE well-posedness proofs for the oracle: no speed, size or accuracy gain.
+- Laplace coefficients by recurrence: the generator takes perturbations by FFT of Gauss rates;
+  no runtime use.
+- Minimax atan2, Estrin evaluation: 2–3 atan2 and degree 4–12 polynomials per position, under 2%
+  of a call; not worth a Remez bound in Lean.
+- Old ΔT tables and their float proofs: ΔT is physics plus SMH 2016 and USNO now.
 
 ## Parked (do not work on these during a rung)
 

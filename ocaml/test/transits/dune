@@ -1,5 +1,5 @@
 ; Module 12 exam: transits (shadows vs JPL Horizons, passes, ingresses, snapshots).
 (test
  (name transits_test)
- (libraries celestine yojson)
+ (libraries celestine yojson celestine_test_support)
  (deps (glob_files %{project_root}/ocaml/test/fixtures/transits/*.json)))

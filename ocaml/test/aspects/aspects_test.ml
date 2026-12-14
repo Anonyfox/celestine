@@ -2,15 +2,10 @@
    symmetry and triangle inequality on a seeded sweep; applying/separating against a small-step
    difference of the exact geometry; findAllAspects against pair-by-pair detection; exact
    pattern realisations; main's test cases. *)
+open Celestine_test_support
 open Celestine.Aspects
 
-let failures = ref 0
 
-let check name ok =
-  if not ok then begin
-    incr failures;
-    Printf.printf "FAIL %s\n" name
-  end
 
 (* JS null stand-in: a fresh block, physically distinct from every value. *)
 let null = Obj.repr (ref 0)

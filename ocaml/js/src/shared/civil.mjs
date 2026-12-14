@@ -1,13 +1,19 @@
 // Civil time → UT Julian Date, with a fixed offset (hours east) or an IANA zone (host Intl data).
-// Shared by the chart, transits and progressions bindings (bundled into each; not an entry).
-import { julian_date } from 'celestine/calendar.js';
+// Calendar labels follow the library's calendar (Julian before 1582-10-15, Gregorian from then,
+// Spec.Time.Calendar); Intl only supplies the zone's UTC offset at an instant.
+import { from_julian_date, julian_date } from 'celestine/calendar.js';
 
 const formatters = new Map();
-// seconds east of UTC at a UNIX second in an IANA zone
-const offsetIn = (timeZone) => {
+/** The UTC offset (seconds east) of an IANA zone at a UNIX second; throws RangeError for an
+ * unknown zone. */
+export function offsetIn(timeZone) {
   let f = formatters.get(timeZone);
   if (!f) {
-    f = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', { timeZone, era: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
+    try {
+      f = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', { timeZone, era: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
+    } catch {
+      throw new RangeError(`unknown time zone: ${timeZone}`);
+    }
     formatters.set(timeZone, f);
   }
   return (sec) => {
@@ -18,7 +24,15 @@ const offsetIn = (timeZone) => {
     local.setUTCHours(+p.hour, +p.minute, +p.second);
     return local.getTime() / 1000 - Math.round(sec);
   };
-};
+}
+
+/** Whether {year, month, day} is a date of the library's calendar (the reform's skipped days and
+ * days past a month's end are not). */
+export function isCalendarDate(year, month, day) {
+  if (![year, month, day].every(Number.isInteger) || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = from_julian_date(julian_date(year, month, day, 12, 0, 0, 0));
+  return d.year === year && d.month === month && d.day === day;
+}
 
 const int = (x, lo, hi, what) => {
   if (!Number.isInteger(x) || x < lo || x > hi) throw new RangeError(`${what} must be an integer in ${lo}–${hi}`);
@@ -36,9 +50,7 @@ export function civilToUT(t, what = 'time') {
   int(year, -4000, 4000, 'year');
   int(month, 1, 12, 'month');
   int(day, 1, 31, 'day');
-  const probe = new Date(0);
-  probe.setUTCFullYear(year, month - 1, day);
-  if (probe.getUTCDate() !== day && !(year < 1583)) throw new RangeError(`${year}-${month}-${day} is not a calendar date`);
+  if (!isCalendarDate(year, month, day)) throw new RangeError(`${year}-${month}-${day} is not a calendar date`);
   real(hour, 0, 24, 'hour');
   real(minute, 0, 60, 'minute');
   real(second, 0, 60, 'second');
@@ -47,8 +59,7 @@ export function civilToUT(t, what = 'time') {
     return julian_date(year, month, day, hour, minute, second, timezone);
   }
   if (typeof timezone !== 'string') throw new TypeError('timezone must be hours east of UT or an IANA zone name');
-  let offset;
-  try { offset = offsetIn(timezone); } catch { throw new RangeError(`unknown time zone: ${timezone}`); }
+  const offset = offsetIn(timezone);
   const naive = julian_date(year, month, day, hour, minute, second, 0);
   const u0 = (naive - 2440587.5) * 86400;
   // every offset lies in [−12 h, +14 h] and transitions are months apart: the instant is u0 − o

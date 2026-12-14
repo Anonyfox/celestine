@@ -1,7 +1,12 @@
-; Module 3 exam: oracle model error against JPL Horizons over 1000–3000 (slow, ~1.5 min).
-(test
+; Module 3 exam: oracle model error against JPL Horizons over 1000–3000 (≈ 5 min). Depends only on
+; the oracle and its inputs: part of `dune build @exam`, not of `dune test`.
+(executable
  (name dynamics_test)
- (libraries celestine_oracle)
+ (libraries celestine_oracle celestine_test_support))
+
+(rule
+ (alias exam)
  (deps
   %{project_root}/ocaml/gen/inputs/epoch_states.tsv
-  (glob_files %{project_root}/ocaml/test/fixtures/dynamics/*.tsv)))
+  (glob_files %{project_root}/ocaml/test/fixtures/dynamics/*.tsv))
+ (action (run %{exe:dynamics_test.exe})))
