@@ -130,6 +130,42 @@ let components (args : float array array) (kmax : int array) (comps : comp array
       +. (c.q *. ((Array.unsafe_get acc (k + 1) /. (10.0 *. day_per_century)) +. Array.unsafe_get acc (k + 2))))
   done
 
+(** sin F and cos F of the eccentric longitude solving λ = F + h cos F − k sin F, into [o.(0)],
+    [o.(1)] ([Spec.Orbit.halley_rotor], [halley_fixed]). Tracks D = F − λ (small, so no cancellation against a
+    large λ): the starter D₀ = k sin λ − h cos λ, then Halley steps on g(D) = D + h cos F − k sin F,
+    each a rotation of (sin F, cos F) by the step δ through its Taylor polynomials (exact below
+    1e-16 for |δ| ≤ 0.05; larger steps rotate by a sincos). Two sincos (libm: the fast polynomial
+    sincos leaves 1e-11 rad here) where Newton took six; converged when |δ| ≤ 1e-14 (cubic: the
+    second step for the planets, the third for Chiron's e = 0.38). *)
+let kepler_sin_cos lam h k (o : float array) =
+  let sl = Float.sin lam and cl = Float.cos lam in
+  let d = ref ((k *. sl) -. (h *. cl)) in
+  let sd = Float.sin !d and cd = Float.cos !d in
+  let s = ref ((sl *. cd) +. (cl *. sd)) and c = ref ((cl *. cd) -. (sl *. sd)) in
+  let go = ref true and n = ref 0 in
+  while !go && !n < 6 do
+    let g = !d +. (h *. !c) -. (k *. !s) in
+    let gp = 1.0 -. (h *. !s) -. (k *. !c) in
+    let gpp = (k *. !s) -. (h *. !c) in
+    let st = -.(2.0 *. g *. gp) /. ((2.0 *. gp *. gp) -. (g *. gpp)) in
+    let ss, cs =
+      if Float.abs st <= 0.05 then begin
+        let t2 = st *. st in
+        (st *. (1.0 -. (t2 /. 6.0 *. (1.0 -. (t2 /. 20.0 *. (1.0 -. (t2 /. 42.0 *. (1.0 -. (t2 /. 72.0)))))))),
+         1.0 -. (t2 /. 2.0 *. (1.0 -. (t2 /. 12.0 *. (1.0 -. (t2 /. 30.0 *. (1.0 -. (t2 /. 56.0))))))))
+      end else begin
+        (Float.sin st, Float.cos st)
+      end in
+    let s0 = !s and c0 = !c in
+    s := (s0 *. cs) +. (c0 *. ss);
+    c := (c0 *. cs) -. (s0 *. ss);
+    d := !d +. st;
+    incr n;
+    if Float.abs st <= 1e-14 then go := false
+  done;
+  Array.unsafe_set o 0 !s;
+  Array.unsafe_set o 1 !c
+
 (** The Kepler position K of mean elements [el] = (a, h, k, p, q, λ) ([Spec.Orbit.state]) with its
     full rate for element rates [eld] (per day) into [out.(0..5)]: the Kepler velocity n ∂K/∂λ
     scaled to the actual λ̇ (long-period terms included) plus the drift of the slow elements,
@@ -140,8 +176,9 @@ let components (args : float array array) (kmax : int array) (comps : comp array
     (as in the generator: the series are relative to that frame). *)
 let kepler_drift (el : float array) (eld : float array) (out : float array) =
   let a = el.(0) and h = el.(1) and k = el.(2) and p = el.(3) and q = el.(4) in
-  let f = Celestine_core.Orbit.eccentric_longitude el.(5) h k 4 in
-  let sf = Float.sin f and cf = Float.cos f in
+  let sc = [| 0.0; 0.0 |] in
+  kepler_sin_cos el.(5) h k sc;
+  let sf = sc.(0) and cf = sc.(1) in
   let e2 = (h *. h) +. (k *. k) in
   let sq = Float.sqrt (1.0 -. e2) in
   let beta = 1.0 /. (1.0 +. sq) in

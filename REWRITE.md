@@ -239,7 +239,7 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | exact-remainder angle reduction | IEEE fmod exactness | `Spec.Numerics.normDeg_of_rem` | numerics | 0.80× |
 | retrograde = sign(x·ẏ − y·ẋ) | d/dt atan2(y,x) = (xẏ−yẋ)/(x²+y²) | todo | 5, 11 | removes 2 of main's 3 evaluations |
 | one Kepler solve per body: the slow elements' drift by exact partials | implicit differentiation of Kepler's equation | `Spec.Orbit.kepler_partials`, `kepler_partial_k` | 5–7 | every planet 7–10% faster; velocity exact |
-| Halley/rotor Kepler steps (fewer sincos) | Markley 1995; attic `Solver`, `Rotor` | lift | 3, 5 | candidate (≈ 3 sincos per solve) |
+| Halley steps by rotation: (sin F, cos F) carried through the steps, D = F − λ tracked | Halley; attic `Solver`, `Rotor` | `Spec.Orbit.halley_rotor`, `halley_fixed`, `Ecc.residual` | 5–7 | 2 sincos per solve instead of 6; planets 2–5% faster; 1.3e-14 rad vs converged Newton |
 | JS without bounds-check helpers: Melange `-unsafe`, array literals for fixed sizes, compact argument table | Melange codegen (`Caml_array.get`/`make`) | — (native build keeps checks) | 5–11 | Sun ≈ 0.57×, Moon ≈ 0.75× per call (A/B in one process) |
 | float arrays via `Array.create_float` or literals, never `Array.make` | V8 allocation-site feedback: Melange's one `Caml_array.make` learns generic elements from any record-valued caller, after which every float table it makes boxes its doubles | — | all | getMoonPhase after event searches 16.5 → 11.1 µs |
 | one term list shared by ρ, ℓ, β (each argument product once) | — | `Spec.Frames.combination` | 5–7, 11 | series evaluation 0.80× (Moon), 0.85× (Earth); results identical to 1e-16 |

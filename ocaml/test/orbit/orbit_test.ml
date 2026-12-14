@@ -1,6 +1,8 @@
 (* Spec.Orbit round trip: state → elements → state, over random bound orbits (e up to 0.6,
    all inclinations short of retrograde-polar). *)
 open Celestine_core
+open Celestine_test_support
+
 let () =
   let rng = Random.State.make [| 7 |] in
   let worst_r = ref 0.0 and worst_v = ref 0.0 in
@@ -23,4 +25,26 @@ let () =
     worst_v := Float.max !worst_v ((d 3 +. d 4 +. d 5) /. vn)
   done;
   Printf.printf "orbit round trip: max relative position %.2e, velocity %.2e\n" !worst_r !worst_v;
-  if !worst_r > 1e-12 || !worst_v > 1e-12 then exit 1
+  check "orbit round trip" (!worst_r <= 1e-12 && !worst_v <= 1e-12);
+  (* the engine's Kepler solver (Halley steps by rotation, Celestine.Ephemeris_eval.kepler_sin_cos)
+     against 60 Newton steps with libm sin/cos, e up to 0.45, λ in [−40, 40] rad; and the
+     a-posteriori certificate |F − F*| ≤ |clock F − λ| / (1 − e) (Spec.Orbit.residual) on its
+     result, with F recovered from (sin F, cos F) *)
+  let worst_sc = ref 0.0 and worst_res = ref 0.0 in
+  let seed = ref 3 in
+  let rnd () = seed := (!seed * 1103515245 + 12345) land 0x3fffffff; float_of_int !seed /. float_of_int 0x40000000 in
+  let o = [| 0.0; 0.0 |] in
+  for _ = 1 to 200_000 do
+    let e = 0.45 *. rnd () and w = 2.0 *. Float.pi *. rnd () and lam = (rnd () -. 0.5) *. 80.0 in
+    let h = e *. Float.sin w and k = e *. Float.cos w in
+    let f = Orbit.eccentric_longitude lam h k 60 in
+    Celestine.Ephemeris_eval.kepler_sin_cos lam h k o;
+    worst_sc := Float.max !worst_sc (Float.max (Float.abs (o.(0) -. Float.sin f)) (Float.abs (o.(1) -. Float.cos f)));
+    let fr = lam +. Float.atan2 ((o.(0) *. Float.cos lam) -. (o.(1) *. Float.sin lam)) ((o.(1) *. Float.cos lam) +. (o.(0) *. Float.sin lam)) in
+    let clock = fr +. (h *. Float.cos fr) -. (k *. Float.sin fr) in
+    worst_res := Float.max !worst_res (Float.abs (clock -. lam) /. (1.0 -. e))
+  done;
+  Printf.printf "Halley rotor vs 60 Newton steps: max |Δ sin|, |Δ cos| %.2e; certificate |F − F*| ≤ %.2e rad\n" !worst_sc !worst_res;
+  check "Halley rotor" (!worst_sc < 1e-13);
+  check "Halley certificate" (!worst_res < 1e-12);
+  finish ()

@@ -128,4 +128,18 @@ theorem kepler_partial_k (F : ℝ → ℝ) (F' k₀ h l : ℝ) (hF : HasDerivAt 
   have := hd.unique hconst
   linarith
 
+/-- The engine's Kepler solver (`Ephemeris_eval.kepler_sin_cos`) carries (sin F, cos F) through
+    its steps by rotation: a step δ turns them by the angle-addition formulas, so no sincos of F is
+    taken after the starter (the step's own sin δ, cos δ come from their Taylor polynomials, which
+    the tests check below 1e-16 for |δ| ≤ 0.05, or from a sincos for larger steps). -/
+theorem halley_rotor (F δ : ℝ) :
+    sin (F + δ) = sin F * cos δ + cos F * sin δ ∧ cos (F + δ) = cos F * cos δ - sin F * sin δ :=
+  ⟨sin_add F δ, cos_add F δ⟩
+
+/-- Halley's step δ = −2 g g′ / (2 g′² − g g″) vanishes at a root: the solution of Kepler's
+    equation is a fixed point of the iteration (convergence is cubic near it; the a-posteriori
+    certificate `Ecc.residual` bounds the error of the result). -/
+theorem halley_fixed (g gp gpp : ℝ) (hg : g = 0) : -(2 * g * gp) / (2 * gp ^ 2 - g * gpp) = 0 := by
+  simp [hg]
+
 end Spec.Orbit
