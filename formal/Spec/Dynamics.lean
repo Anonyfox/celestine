@@ -55,9 +55,13 @@ barycentric ICRF axes. Inputs: DE440 μ and one barycentric state per body at JD
    Moon's uniform rotation. It acts on Earth, with the reaction on the Moon. It vanishes for a
    circular synchronous orbit, so it acts through the eccentricity (optical libration).
 
-Constants for items 4, 6, 7 and 9 are DE440's own (header.440). Not modelled (to be added only if
+10. **The Sun's oblateness:** every body at heliocentric `r` feels the Sun's J₂ field, the same
+    `quad` as item 4 with `μ☉`, DE440's J₂☉ and R☉, and `k` the IAU solar pole (fixed in the ICRF).
+    The Sun feels the reaction; its spin axis is not integrated.
+
+Constants for items 4, 6, 7, 9 and 10 are DE440's own (header.440). Not modelled (to be added only if
 the exam's model error shows they matter): free and forced physical libration dynamics, the lunar
-core, Earth J₃/J₄, solar J₂ and Lense–Thirring.
+core, Earth J₃/J₄ and Lense–Thirring.
 -/
 
 namespace Spec.Dynamics

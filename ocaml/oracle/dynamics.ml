@@ -45,6 +45,7 @@ type options = {
   relativity : bool;
   tides : bool;
   oblateness : bool;
+  solar_oblateness : bool;
   figure : bool;
   cassini : bool;
   lagged_tides : bool;
@@ -56,6 +57,7 @@ let full =
     relativity = true;
     tides = true;
     oblateness = true;
+    solar_oblateness = true;
     figure = true;
     cassini = true;
     lagged_tides = true;
@@ -192,6 +194,33 @@ let accelerations sys opts ~earth ~moon ~tide ~time p v k acc dk =
   dk.(0) <- 0.0;
   dk.(1) <- 0.0;
   dk.(2) <- 0.0;
+  if opts.solar_oblateness then begin
+    (* the Sun's J2 field on every body, with its reaction on the Sun (Spec.Dynamics.quad about the
+       Sun's fixed pole; the torque on the Sun's spin is negligible) *)
+    let mu_s = sys.gm.(0) in
+    let r_s = I.de440_sun_radius_km /. au_km in
+    let kk = 1.5 *. mu_s *. I.de440_sun_j2 *. r_s *. r_s in
+    let ra = I.sun_pole_ra *. Float.pi /. 180.0 and de = I.sun_pole_dec *. Float.pi /. 180.0 in
+    let k0 = Float.cos de *. Float.cos ra and k1 = Float.cos de *. Float.sin ra and k2 = Float.sin de in
+    for b = 1 to n - 1 do
+      let x = p.(3 * b) -. p.(0) and y = p.((3 * b) + 1) -. p.(1) and z = p.((3 * b) + 2) -. p.(2) in
+      let q = (x *. x) +. (y *. y) +. (z *. z) in
+      let w = 1.0 /. (q *. q *. Float.sqrt q) in
+      let kr = (k0 *. x) +. (k1 *. y) +. (k2 *. z) in
+      let radial = 1.0 -. (5.0 *. kr *. kr /. q) and axial = 2.0 *. kr in
+      let f = -.(kk *. w) in
+      let ax = f *. ((radial *. x) +. (axial *. k0))
+      and ay = f *. ((radial *. y) +. (axial *. k1))
+      and az = f *. ((radial *. z) +. (axial *. k2)) in
+      let back = sys.gm.(b) /. mu_s in
+      acc.(3 * b) <- acc.(3 * b) +. ax;
+      acc.((3 * b) + 1) <- acc.((3 * b) + 1) +. ay;
+      acc.((3 * b) + 2) <- acc.((3 * b) + 2) +. az;
+      acc.(0) <- acc.(0) -. (back *. ax);
+      acc.(1) <- acc.(1) -. (back *. ay);
+      acc.(2) <- acc.(2) -. (back *. az)
+    done
+  end;
   if opts.oblateness then begin
     let mu_e = sys.gm.(earth) in
     let r_e = I.earth_radius /. au_km in

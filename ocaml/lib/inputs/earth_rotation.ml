@@ -71,6 +71,15 @@ let de440_earth_j2 = 0.00108262539
 let de440_moon_j2 = 0.000203214360135
 let de440_moon_c22 = 2.2380850528171017e-05
 
+(* Source: DE440 header (as above): the Sun's J2 (J2SUN) and its reference radius (ASUN, km). *)
+let de440_sun_j2 = 2.1961391516529825e-07
+let de440_sun_radius_km = 696000.0
+
+(* Source: IAU WGCCRE 2015 (Archinal et al. 2018, Celest. Mech. Dyn. Astr. 130:22): the Sun's north
+   pole in the ICRF, right ascension and declination (degrees). *)
+let sun_pole_ra = 286.13
+let sun_pole_dec = 63.87
+
 (* Source: DE440 header (as above): lunar degree-2 Love number K2M and its time lag TAUM (days). *)
 let de440_moon_k2 = 0.02419
 let de440_moon_tide_lag = 0.14519388258636395

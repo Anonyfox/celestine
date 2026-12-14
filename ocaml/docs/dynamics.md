@@ -15,6 +15,7 @@ fast forms from this model and are measured against this oracle.
 | Moon's figure (J₂ about the pole, C₂₂ on the body axes) in the Cassini orientation derived from the integrated orbit | `Figure.field`, `Figure.locked` | optical libration included; physical libration dynamics omitted |
 | Lagged Earth tides raised by Moon and Sun: zonal, diurnal and semidiurnal bands | `band0..2`, `addition_theorem`, `homogeneous_gradient` | ṅ is an output |
 | Tides raised on the Moon by Earth (k₂ₘ, lag) | same machinery, one full P₂ band | acts through the eccentricity |
+| Sun's J₂ on every body, with reaction, about the IAU solar pole | `quad` | Mercury 0.054″ → 0.015″ (1800–2200) |
 
 Irreducible inputs: DE440 GM of 27 massive bodies and one barycentric ICRF state per body at
 JD 2451545.0 TDB from JPL Horizons (DE441 and JPL small-body solutions):
@@ -23,7 +24,7 @@ JD 2451545.0 TDB from JPL Horizons (DE441 and JPL small-body solutions):
 Mars to Pluto system barycentres; Chiron (massless); and the 16 most massive asteroids. Constants in
 [`earth_rotation.ml`](../lib/inputs/earth_rotation.ml): Earth and lunar figure and tide constants
 from the DE440 header (J2E, J2M, C22M, K2E0/1/2, orbital lags TAUE0/1/2, rotational lags
-TAUER1/2, K2M, TAUM). Also C/MR², the spin rate, the radii, the Cassini inclination of the lunar
+TAUER1/2, K2M, TAUM) and the Sun's J2SUN and ASUN; the Sun's pole from IAU WGCCRE 2015. Also C/MR², the spin rate, the radii, the Cassini inclination of the lunar
 equator, and the obliquity at J2000.
 
 Each effect was added because the exam showed it was needed (Moon, max geocentric error):
@@ -67,45 +68,45 @@ Geocentric direction error over 5,333 epochs at 137-day spacing, 1000–3000 (th
 
 | Body | geocentric max ″ 1000–3000 | max ″ 1800–2200 | max ″ 1900–2100 | RMS ″ | epochs |
 |---|---:|---:|---:|---:|---:|
-| Sun | 0.125 | 0.006 | 0.002 | 0.052 | 5333 |
-| Moon | 24.614 | 3.811 | 1.888 | 8.829 | 5333 |
-| Mercury | 0.372 | 0.055 | 0.030 | 0.100 | 5333 |
-| Venus | 0.197 | 0.024 | 0.012 | 0.060 | 5333 |
-| Mars-system | 1.375 | 0.275 | 0.057 | 0.163 | 5333 |
-| Jupiter-system | 0.143 | 0.025 | 0.012 | 0.057 | 5333 |
-| Saturn-system | 0.032 | 0.002 | 0.001 | 0.009 | 5333 |
-| Uranus-system | 0.126 | 0.026 | 0.010 | 0.062 | 5333 |
-| Neptune-system | 0.568 | 0.072 | 0.043 | 0.248 | 5333 |
+| Sun | 0.145 | 0.010 | 0.004 | 0.053 | 5333 |
+| Moon | 25.839 | 3.854 | 1.872 | 9.294 | 5333 |
+| Mercury | 0.275 | 0.015 | 0.005 | 0.073 | 5333 |
+| Venus | 0.171 | 0.010 | 0.004 | 0.059 | 5333 |
+| Mars-system | 1.404 | 0.281 | 0.059 | 0.164 | 5333 |
+| Jupiter-system | 0.148 | 0.026 | 0.013 | 0.057 | 5333 |
+| Saturn-system | 0.035 | 0.002 | 0.001 | 0.009 | 5333 |
+| Uranus-system | 0.125 | 0.026 | 0.010 | 0.062 | 5333 |
+| Neptune-system | 0.568 | 0.072 | 0.043 | 0.249 | 5333 |
 | Pluto-system | 0.557 | 0.102 | 0.023 | 0.255 | 5333 |
-| Chiron | 0.024 | 0.004 | 0.002 | 0.004 | 2400 |
-| Ceres | 0.260 | 0.106 | 0.051 | 0.085 | 2400 |
-| Pallas | 0.097 | 0.034 | 0.016 | 0.019 | 2400 |
-| Juno | 0.035 | 0.013 | 0.006 | 0.006 | 2400 |
-| Vesta | 0.113 | 0.050 | 0.024 | 0.034 | 2400 |
+| Chiron | 0.025 | 0.004 | 0.001 | 0.004 | 2400 |
+| Ceres | 0.254 | 0.104 | 0.050 | 0.085 | 2400 |
+| Pallas | 0.093 | 0.033 | 0.015 | 0.019 | 2400 |
+| Juno | 0.029 | 0.010 | 0.004 | 0.006 | 2400 |
+| Vesta | 0.108 | 0.047 | 0.023 | 0.033 | 2400 |
 
 Moon by century (signed along-track error, distance error):
 
 ```
-  Moon 1000–1100: signed error     -4.21 …     -2.73 ″, |Δr| ≤     0.33 km
-  Moon 1100–1200: signed error     -5.01 …     -3.67 ″, |Δr| ≤     0.44 km
-  Moon 1200–1300: signed error     -5.45 …     -4.30 ″, |Δr| ≤     0.50 km
-  Moon 1300–1400: signed error     -5.60 …     -4.56 ″, |Δr| ≤     0.52 km
-  Moon 1400–1500: signed error     -5.58 …     -4.40 ″, |Δr| ≤     0.53 km
-  Moon 1500–1600: signed error     -5.28 …     -3.94 ″, |Δr| ≤     0.50 km
-  Moon 1600–1700: signed error     -4.81 …     -3.37 ″, |Δr| ≤     0.48 km
-  Moon 1700–1800: signed error     -3.94 …     -2.45 ″, |Δr| ≤     0.38 km
-  Moon 1800–1900: signed error     -2.97 …     -1.44 ″, |Δr| ≤     0.30 km
-  Moon 1900–2000: signed error     -1.52 …      0.00 ″, |Δr| ≤     0.15 km
-  Moon 2000–2100: signed error      0.00 …      1.89 ″, |Δr| ≤     0.19 km
-  Moon 2100–2200: signed error      1.62 …      3.81 ″, |Δr| ≤     0.38 km
-  Moon 2200–2300: signed error      3.26 …      6.19 ″, |Δr| ≤     0.64 km
-  Moon 2300–2400: signed error      5.09 …      8.43 ″, |Δr| ≤     0.90 km
-  Moon 2400–2500: signed error      6.87 …     11.08 ″, |Δr| ≤     1.14 km
-  Moon 2500–2600: signed error      8.97 …     13.61 ″, |Δr| ≤     1.46 km
-  Moon 2600–2700: signed error     10.90 …     16.25 ″, |Δr| ≤     1.75 km
-  Moon 2700–2800: signed error     13.06 …     18.95 ″, |Δr| ≤     2.04 km
-  Moon 2800–2900: signed error     15.01 …     21.39 ″, |Δr| ≤     2.38 km
-  Moon 2900–3000: signed error     17.36 …     24.61 ″, |Δr| ≤     2.79 km
+  Moon 1000–1100: signed error     -5.31 …     -3.73 ″, |Δr| ≤     0.46 km
+  Moon 1100–1200: signed error     -5.99 …     -4.52 ″, |Δr| ≤     0.55 km
+  Moon 1200–1300: signed error     -6.34 …     -5.05 ″, |Δr| ≤     0.61 km
+  Moon 1300–1400: signed error     -6.44 …     -5.19 ″, |Δr| ≤     0.61 km
+  Moon 1400–1500: signed error     -6.36 …     -4.93 ″, |Δr| ≤     0.62 km
+  Moon 1500–1600: signed error     -5.93 …     -4.33 ″, |Δr| ≤     0.56 km
+  Moon 1600–1700: signed error     -5.30 …     -3.61 ″, |Δr| ≤     0.54 km
+  Moon 1700–1800: signed error     -4.22 …     -2.55 ″, |Δr| ≤     0.41 km
+  Moon 1800–1900: signed error     -3.10 …     -1.46 ″, |Δr| ≤     0.31 km
+  Moon 1900–2000: signed error     -1.54 …      0.00 ″, |Δr| ≤     0.16 km
+  Moon 2000–2100: signed error      0.00 …      1.87 ″, |Δr| ≤     0.19 km
+  Moon 2100–2200: signed error      1.61 …      3.85 ″, |Δr| ≤     0.39 km
+  Moon 2200–2300: signed error      3.29 …      6.29 ″, |Δr| ≤     0.66 km
+  Moon 2300–2400: signed error      5.17 …      8.62 ″, |Δr| ≤     0.92 km
+  Moon 2400–2500: signed error      7.02 …     11.39 ″, |Δr| ≤     1.18 km
+  Moon 2500–2600: signed error      9.22 …     14.07 ″, |Δr| ≤     1.51 km
+  Moon 2600–2700: signed error     11.26 …     16.92 ″, |Δr| ≤     1.83 km
+  Moon 2700–2800: signed error     13.60 …     19.83 ″, |Δr| ≤     2.15 km
+  Moon 2800–2900: signed error     15.70 …     22.40 ″, |Δr| ≤     2.50 km
+  Moon 2900–3000: signed error     18.18 …     25.84 ″, |Δr| ≤     2.93 km
 ```
 
 Every body except the Moon is already well inside main's precision budgets (Mercury 1.21″,

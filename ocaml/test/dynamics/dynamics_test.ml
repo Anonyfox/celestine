@@ -86,7 +86,7 @@ let span_years = try float_of_string (Sys.getenv "ORACLE_SPAN") with Not_found -
 let off = try String.split_on_char ',' (Sys.getenv "ORACLE_OFF") with Not_found -> []
 let opts =
   { D.relativity = not (List.mem "relativity" off); tides = not (List.mem "tides" off);
-    oblateness = not (List.mem "oblateness" off); figure = not (List.mem "figure" off);
+    oblateness = not (List.mem "oblateness" off); solar_oblateness = not (List.mem "solar_oblateness" off); figure = not (List.mem "figure" off);
     cassini = not (List.mem "cassini" off); lagged_tides = not (List.mem "lagged" off);
     moon_tides = not (List.mem "moontides" off) }
 let quick = Sys.getenv_opt "ORACLE_QUICK" <> None
@@ -149,7 +149,7 @@ let () =
       check "step halving" (!worst < 0.1))
     [ 1.0; -1.0 ];
   (* integrator: Newtonian energy over 100 years *)
-  let opts = { D.relativity = false; tides = false; oblateness = false; figure = false; cassini = false; lagged_tides = false; moon_tides = false } in
+  let opts = { D.relativity = false; tides = false; oblateness = false; solar_oblateness = false; figure = false; cassini = false; lagged_tides = false; moon_tides = false } in
   let e0 = ref nan and e1 = ref nan in
   let steps = int_of_float (36525.0 /. step) in
   D.integrate ~opts sys ~h:step ~steps (fun s p v _ ->

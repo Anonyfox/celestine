@@ -66,9 +66,9 @@ displacement such as the great inequality leaves no quadratic cross terms
 | Saturn | 294 | 1.14″ (0.59″) |
 | Uranus | 169 | 1.68″ (1.22″) |
 | Neptune | 103 | 1.68″ (1.68″) |
-| Pluto | 424 | 1.95″ (1.14″) |
-| Chiron (1800–2200) | 619 | 0.69″ |
-| Ceres, Pallas, Juno, Vesta (1800–2200) | 496, 887, 821, 442 | 0.92″, 0.55″, 0.73″, 0.54″ |
+| Pluto | 424 | 1.77″ (1.28″) |
+| Chiron (1800–2200) | 619 | 0.67″ |
+| Ceres, Pallas, Juno, Vesta (1800–2200) | 496, 887, 821, 442 | 0.92″, 0.55″, 0.74″, 0.54″ |
 
 The small bodies (2026-12-14) follow the same derivation with sub-arcsecond targets: Ceres and Vesta
 0.25″, Pallas and Juno 0.12″, Chiron 0.35″, 16 identification rounds (their spectra are dense), the
@@ -182,7 +182,7 @@ IAU 1976/1980 frame is undone to compare positions, not conventions.
 | Chiron (1950–2050) | 0.20 (21000) | 0.16 (2400) |
 
 **Small bodies against Horizons** (`ocaml/test/small`, geometric geocentric directions, 1067 epochs
-over 1800–2200): Chiron 0.69″, Ceres 0.37″, Pallas 0.58″, Juno 0.49″, Vesta 0.54″, each below
+over 1800–2200): Chiron 0.67″, Ceres 0.37″, Pallas 0.58″, Juno 0.49″, Vesta 0.54″, each below
 main's `celestine/precise` Chebyshev model (0.70″, 0.83″, 0.77″, 0.81″, 0.76″; main's default
 small bodies are Keplerian, degrees off). The oracle itself is within 0.03–0.26″ of Horizons there.
 

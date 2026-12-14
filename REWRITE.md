@@ -380,7 +380,7 @@ idea was checked against the current code; lifted ones are cited by file in form
 - Non-rigid Earth nutation (fluid core / free core nutation transfer function): ≤ 0.19″ in Δψ,
   true-equinox outputs only.
 
-- Solar spin, Lense–Thirring and other effects below the model error that O measures.
+- Lense–Thirring and other effects below the model error that O measures.
   Add them only when the exam shows they are needed.
 - Certificates for fitted tables (`attic/formal/Celestine/GridCertificate`, `Packed`, …).
 - Floating-point refinement proofs of OCaml/Melange as a whole.
