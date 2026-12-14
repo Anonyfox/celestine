@@ -35,7 +35,7 @@ What this module adds is stated and proven below.
 Behaviour:
 
 - Placidus and Koch become Porphyry inside the polar circles (|φ| ≥ 90° − ε), and `houses.system` and `warnings` say so. Main had three disagreeing limits (66.0°, 66.5° and ≈ 66.56°) and dropped its warnings.
-- Small bodies of the default set outside their modelled span (1600–2500 CE) are left out with a warning.
+- Small bodies of the default set outside their modelled span (1800–2200 CE) are left out with a warning.
 - Aspects run between the planets, the points (without the south nodes, which repeat the north nodes') and the ascendant and midheaven.
 - The summary counts the planets, as main's does.
 

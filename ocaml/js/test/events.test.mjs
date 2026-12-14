@@ -120,7 +120,7 @@ test('input validation', () => {
   assert.throws(() => ev.findSignIngresses('Vulcan', T0, T0 + 1), RangeError);
   assert.throws(() => ev.findSignIngresses('Mars', T0 + 1, T0), RangeError);
   assert.throws(() => ev.findSeasons(Number.NaN, T0), TypeError);
-  assert.throws(() => ev.findSignIngresses('Ceres', 2700000, 2700010), RangeError); // 2680 CE: outside 1600–2500
+  assert.throws(() => ev.findSignIngresses('Ceres', 2700000, 2700010), RangeError); // 2680 CE: outside 1800–2200
 });
 
 test('rise, set, twilight, culminations: alternate, consistent with altitude, polar behaviour', () => {

@@ -1,0 +1,5 @@
+; Small bodies (Chiron, Ceres, Pallas, Juno, Vesta) as shipped against JPL Horizons.
+(test
+ (name small_test)
+ (libraries celestine celestine_test_support)
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/dynamics/*.tsv)))

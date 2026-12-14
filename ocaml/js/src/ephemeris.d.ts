@@ -29,7 +29,7 @@ export declare const DEFAULT_BODIES: readonly Planet[];
 /**
  * Geocentric apparent position (light time and annual aberration applied) in the mean ecliptic
  * and equinox of date, or the true equinox with `includeNutation`. Every field is NaN outside the
- * body's span: 1000–3000 CE (Sun, Moon, planets, Pluto), 1600–2500 CE (Chiron, Ceres, Pallas, Juno, Vesta).
+ * body's span: 1000–3000 CE (Sun, Moon, planets, Pluto), 1800–2200 CE (Chiron, Ceres, Pallas, Juno, Vesta).
  */
 export interface PlanetPosition {
   /** Ecliptic longitude, degrees [0, 360). */

@@ -24,7 +24,6 @@ module N = Celestine_gen.Naff
 let arcsec = Float.pi /. 648000.0
 let log fmt = Printf.eprintf (fmt ^^ "\n%!")
 let deg = 4 (* Legendre degree of mean elements and residual polynomials, in u = T/10 *)
-let small_deg = 4
 let frac = try float_of_string (Sys.getenv "EPH_FRAC") with Not_found -> 0.03
 let rounds = 3
 
@@ -51,6 +50,20 @@ type kind = Planet | Small | Lunar
 let inner_perts = [ "Mercury"; "Venus"; "Earth"; "Mars-system"; "Jupiter-system"; "Saturn-system"; "Uranus-system"; "Neptune-system";
                     "asteroid-1"; "asteroid-2"; "asteroid-4"; "asteroid-10" ]
 let outer_perts = [ "Jupiter-system"; "Saturn-system"; "Uranus-system"; "Neptune-system"; "Pluto-system" ]
+(* main-belt bodies: the inner planets pass close enough to leave lines above the target too, and
+   the large asteroids perturb each other *)
+let belt_perts = [ "Venus"; "Earth"; "Mars-system"; "Jupiter-system"; "Saturn-system"; "Uranus-system"; "Neptune-system";
+                   "asteroid-1"; "asteroid-2"; "asteroid-4" ]
+(* The small bodies (Chiron, Ceres, Pallas, Juno, Vesta) over 1800–2200, main's `precise` span:
+   heliocentric limits that put their geocentric error under main's precise Chebyshev model
+   (model max 0.70–0.83″, scripts/chiron/ASTEROIDS.md on main), with the degree of the mean-element
+   polynomials per body. Measured 2026-12-14: Chiron's eccentric, Saturn-crossing orbit needs degree
+   12 (degree 4 left 1.4″ of slow residual); degree 8 made Ceres and Vesta worse. Longer spans
+   leave broadband residual the series cannot follow (1600–2500: Pallas 6.3″, Juno 5.2″, Chiron
+   3.2″ at the same targets). *)
+let small_deg = function "chiron" -> 12 | _ -> 4
+let small_lim = function "chiron" -> 0.35 | "pallas" | "juno" -> 0.12 | _ -> 0.25
+let small_span = (-73050.0, 73050.0)
 let bodies =
   [ ("Mercury", "mercury", 5.0, (0.97, 0.61), Planet, inner_perts);
     ("Venus", "venus", 5.0, (0.22, 0.17), Planet, inner_perts);
@@ -61,13 +74,13 @@ let bodies =
     ("Uranus-system", "uranus", 20.0, (3.42, 0.67), Planet, outer_perts);
     ("Neptune-system", "neptune", 20.0, (4.75, 0.37), Planet, outer_perts);
     ("Pluto-system", "pluto", 40.0, (3.3, 0.36), Planet, outer_perts);
-    ("Chiron", "chiron", 20.0, (3000.0, 3000.0), Small, outer_perts);
+    ("Chiron", "chiron", 20.0, (small_lim "chiron", small_lim "chiron"), Small, outer_perts);
     (* the Moon, geocentric: a quarter of main's precision (8″/1.4″, Meeus) as the limit *)
     ("Moon", "moon", 1.0, (2.0, 0.35), Lunar, [ "Venus"; "Earth"; "Mars-system"; "Jupiter-system"; "Saturn-system" ]);
-    ("asteroid-1", "ceres", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
-    ("asteroid-2", "pallas", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
-    ("asteroid-3", "juno", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts);
-    ("asteroid-4", "vesta", 20.0, (200.0, 200.0), Small, "Mars-system" :: outer_perts) ]
+    ("asteroid-1", "ceres", 20.0, (small_lim "ceres", small_lim "ceres"), Small, belt_perts);
+    ("asteroid-2", "pallas", 20.0, (small_lim "pallas", small_lim "pallas"), Small, belt_perts);
+    ("asteroid-3", "juno", 20.0, (small_lim "juno", small_lim "juno"), Small, belt_perts);
+    ("asteroid-4", "vesta", 20.0, (small_lim "vesta", small_lim "vesta"), Small, belt_perts) ]
 
 let short = function
   | "Mercury" -> "Me" | "Venus" -> "V" | "Earth" -> "E" | "Mars-system" -> "Ma" | "Jupiter-system" -> "J"
@@ -225,18 +238,23 @@ let () =
   let leg_eval c u = let o = Array.make (Array.length c) 0.0 in F.legendre (Array.length c - 1) u o 0;
     let s = ref 0.0 in Array.iteri (fun j x -> s := !s +. (x *. o.(j))) c; !s in
   let span_of name = match List.find_opt (fun (n, _, _, _, _, _) -> n = name) bodies with
-    | Some (_, _, _, _, Small, _) -> (-146100.0, 182625.0) | _ -> (-.years *. 365.25, years *. 365.25) in
+    | Some (_, _, _, _, Small, _) -> small_span | _ -> (-.years *. 365.25, years *. 365.25) in
   (* mean-element polynomials are Legendre in u = t/uscale: T/10 over two millennia, T/5 over the
      small bodies' 900 years *)
-  let uscale n = if fst (span_of n) > -.years *. 365.25 then 182625.0 else 365250.0 in
-  let means = Hashtbl.create 32 in
-  List.iter (fun n ->
-    let lo, hi = span_of n in
+  let is_small n = match List.find_opt (fun (m, _, _, _, _, _) -> m = n) bodies with Some (_, _, _, _, Small, _) -> true | _ -> false in
+  let uscale n = if is_small n then 182625.0 else 365250.0 in
+  (* Two sets of mean elements for a small body: over 1600–2500 at degree 4, for the perturbation
+     arguments of the bodies it perturbs (they span 1000–3000; a short fit extrapolates badly),
+     and over its own span at its own degree, as the base orbit of its series ([base]). *)
+  let fit_means ~own = Hashtbl.create 32 |> fun means -> List.iter (fun n ->
+    if own && not (is_small n) then () else
+    let lo, hi = if own then span_of n else if is_small n then (-146100.0, 182625.0) else span_of n in
     let r = Array.of_list (List.filter (fun (t, _) -> t >= lo && t <= hi) (Array.to_list (Hashtbl.find rows n))) in
     let ts = Array.map fst r in
     let els = Array.map (fun (_, s) -> Orb.elements_of_state (mu_of n) s) r in
     let lam = F.unwrap (Array.map (fun e -> e.(5)) els) in
-    let deg = if fst (span_of n) > -.years *. 365.25 then small_deg else deg in
+    let deg = match List.find_opt (fun (m, _, _, _, _, _) -> m = n) bodies with
+      | Some (_, out, _, _, Small, _) -> if own then small_deg out else 4 | _ -> deg in
     let sc = uscale n in
     let fit ys = F.least_squares (deg + 1) (fun t o -> F.legendre deg (t /. sc) o 0) ts ys in
     if n = "Moon" then begin
@@ -249,10 +267,12 @@ let () =
       Hashtbl.replace means n [| Array.init (deg + 1) (fun i -> if i = 0 then a0 else 0.0); zero; zero; zero; zero; fit lon |]
     end else
     Hashtbl.replace means n (Array.init 6 (fun e ->
-      fit (if e = 5 then lam else Array.map (fun x -> x.(e)) els)))) names;
+      fit (if e = 5 then lam else Array.map (fun x -> x.(e)) els)))) names; means in
+  let means = fit_means ~own:false and bases = fit_means ~own:true in
   let mean n = Hashtbl.find means n in
-  let nmean n = let c = (mean n).(5) and sc = uscale n in (leg_eval c (1.0 /. sc) -. leg_eval c (-1.0 /. sc)) /. 2.0 in
-  let el_at n u = Array.map (fun c -> leg_eval c u) (mean n) in
+  let base n = match Hashtbl.find_opt bases n with Some b -> b | None -> mean n in
+  let nmean_of m n = let c = (m n).(5) and sc = uscale n in (leg_eval c (1.0 /. sc) -. leg_eval c (-1.0 /. sc)) /. 2.0 in
+  let nmean = nmean_of mean and el_at n u = Array.map (fun c -> leg_eval c u) (mean n) in
   (* the Moon's Delaunay arguments (module 4, arcsec polynomials in T) for Earth's lunar reflex *)
   let lunar = [| ("D", Frames_data.arg_d); ("l", Frames_data.arg_l); ("l'", Frames_data.arg_lp); ("F", Frames_data.arg_f) |] in
   let derive (name, out, cad, (lim_lon, lim_lat), kind, perts) =
@@ -273,7 +293,8 @@ let () =
     let arg_names = Array.of_list ((name :: perts) @ (if lunar_args then Array.to_list (Array.map fst lunar) else [])) in
     let mod2pi c = let c = Array.copy c in c.(0) <- c.(0) -. (2.0 *. Float.pi *. Float.round (c.(0) /. (2.0 *. Float.pi))); c in
     let arg_polys = Array.of_list
-      ((List.map (fun n -> let c = (mean n).(5) in mod2pi (F.legendre_to_power (Array.length c - 1) (uscale n /. 36525.0) c)) (name :: perts))
+      ((List.map (fun (n, m) -> let c = (m n).(5) in mod2pi (F.legendre_to_power (Array.length c - 1) (uscale n /. 36525.0) c))
+          ((name, base) :: List.map (fun p -> (p, mean)) perts))
        @ (if lunar_args then Array.to_list (Array.map (fun (_, c) -> Array.map (fun x -> x *. arcsec) c) lunar) else [])) in
     let na = Array.length arg_polys in
     let argtab = Array.map (fun c -> Array.map (fun t -> horner c (t /. 36525.0)) ts) arg_polys in
@@ -285,7 +306,7 @@ let () =
     let res = Array.init 3 (fun _ -> Array.make ns 0.0) in
     let k = Array.make 6 0.0 in
     let kepler j =
-      let e x = leg_eval (mean name).(x) (ts.(j) /. uscale name) in
+      let e x = leg_eval (base name).(x) (ts.(j) /. uscale name) in
       Orb.state mu (e 0) (e 1) (e 2) (e 3) (e 4) argtab.(0).(j) 30 k;
       let kn = Float.sqrt ((k.(0) *. k.(0)) +. (k.(1) *. k.(1)) +. (k.(2) *. k.(2))) in
       let ux = k.(0) /. kn and uy = k.(1) /. kn and uz = k.(2) /. kn in
@@ -322,12 +343,12 @@ let () =
         let v = canon v in
         Hashtbl.replace args v (Float.max size (Option.value (Hashtbl.find_opt args v) ~default:0.0))
       end in
-    let e0 = el_at name 0.0 in
+    let e0 = Array.map (fun c -> leg_eval c 0.0) (base name) in
     let ecc = Float.sqrt ((e0.(1) *. e0.(1)) +. (e0.(2) *. e0.(2))) in
     if kind <> Lunar then begin
     for j = 1 to 4 do let v = Array.make na 0 in v.(0) <- j; add v infinity done;
     List.iteri (fun pi p ->
-      let terms = theory ~n:64 ~mu_i:mu ~ei:e0 ~ni:(nmean name) ~gk:(gm p) ~mu_k:(mu_of p) ~ek:(el_at p 0.0) ~nk:(nmean p) in
+      let terms = theory ~n:64 ~mu_i:mu ~ei:e0 ~ni:(nmean_of base name) ~gk:(gm p) ~mu_k:(mu_of p) ~ek:(el_at p 0.0) ~nk:(nmean p) in
       List.iter (fun (ps, qs, s) ->
         for j = -2 to 2 do
           let sz = if abs j = 2 then s *. ecc else s in
@@ -414,7 +435,8 @@ let () =
     let others = Array.init na Fun.id |> Array.to_list |> List.filter (fun a -> a > 0) in
     (* the Moon's spectrum is dense: more rounds, and half a frequency bin to match (neighbouring
        lines shift a peak estimate by a fraction of a bin) *)
-    let rounds = if kind = Lunar then 6 else rounds in
+    (* dense spectra: the Moon's, and the small bodies' at their sub-arcsecond targets *)
+    let rounds = match kind with Lunar -> 6 | Small -> 16 | Planet -> rounds in
     let npeaks = if kind = Lunar then 16 else 6 in
     let window = if kind = Lunar then 0.5 else 0.25 in
     for round = 1 to rounds do
@@ -560,7 +582,7 @@ let () =
     Printf.bprintf ebuf "let %s : Ephemeris_types.body = {\n  mu = %s;\n  el = [|%s|];\n  args = [|%s|];\n  kmax = %s;\n  comps = [|%s;\n    %s;\n    %s|];\n  terms = %s;\n  coef = %s;\n}\n\n"
       out (lit mu)
       (String.concat ";" (Array.to_list ((fun e c -> let pc = F.legendre_to_power (Array.length c - 1) (uscale name /. 36525.0) c in
-        parr (if e = 0 then 1e-11 *. Float.abs pc.(0) else 1e-11) (if e = 5 then mod2pi pc else pc)) |> fun f -> Array.mapi f (mean name))))
+        parr (if e = 0 then 1e-11 *. Float.abs pc.(0) else 1e-11) (if e = 5 then mod2pi pc else pc)) |> fun f -> Array.mapi f (base name))))
       (String.concat ";" (Array.to_list (Array.map (fun j -> parr 1e-11 arg_polys.(j)) kept)))
       (iarr (Array.map (fun j -> used.(j)) kept)) (comp_rec qcomps.(0)) (comp_rec qcomps.(1)) (comp_rec qcomps.(2))
       (iarr shared_terms) (iarr shared_coef);

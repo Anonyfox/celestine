@@ -67,8 +67,16 @@ displacement such as the great inequality leaves no quadratic cross terms
 | Uranus | 169 | 1.68″ (1.22″) |
 | Neptune | 103 | 1.68″ (1.68″) |
 | Pluto | 424 | 1.95″ (1.14″) |
-| Chiron (1600–2500) | 341 | 2848″ |
-| Ceres, Pallas, Juno, Vesta (1600–2500) | 34, 106, 55, 16 | 108″, 378″, 285″, 170″ |
+| Chiron (1800–2200) | 619 | 0.69″ |
+| Ceres, Pallas, Juno, Vesta (1800–2200) | 496, 887, 821, 442 | 0.92″, 0.55″, 0.73″, 0.54″ |
+
+The small bodies (2026-12-14) follow the same derivation with sub-arcsecond targets: Ceres and Vesta
+0.25″, Pallas and Juno 0.12″, Chiron 0.35″, 16 identification rounds (their spectra are dense), the
+inner planets and the large asteroids among the asteroids' perturbers (Pallas: 17″ → 6″), and one
+base orbit per body over 1800–2200 at its own degree (Chiron 12), fitted beside the long-span mean
+orbit that the other bodies' perturbation arguments use. Over 1600–2500 the same targets left
+broadband residual the series cannot follow (Pallas 6.3″, Juno 5.2″, Chiron 3.2″), so the span is
+main's `precise` span, 1800–2200.
 
 ### What was tried and dropped
 
@@ -77,7 +85,10 @@ displacement such as the great inequality leaves no quadratic cross terms
   because second-order terms are missing.
 - **The hybrid.** Analytic short-period terms plus oracle-fitted long-period ones: 8–15″ for Mars to
   Uranus.
-- **Higher-degree element polynomials for Chiron.** No gain; edge oscillation for the asteroids.
+- **Higher-degree element polynomials for the asteroids.** Degree 8 made Ceres and Vesta worse;
+  Chiron needs 12 (on a 400-year span).
+- **Segmented (B-spline) base orbits for the small bodies.** Ceres 61–114″ against 4.6″ for the
+  global mean orbit at the same target: the series' arguments come from the global mean motions.
 
 ## The Moon (module 6)
 
@@ -165,7 +176,17 @@ IAU 1976/1980 frame is undone to compare positions, not conventions.
 | Uranus | 1.314 (3.60) | 0.202 (0.70) |
 | Neptune | 1.192 (4.90) | 0.058 (0.38) |
 | Pluto | 1.113 (3.40) | 0.332 (0.37) |
-| Chiron | 1178 (21000) | 239 (2400) |
+| Chiron (1950–2050) | 0.20 (21000) | 0.16 (2400) |
+
+**Small bodies against Horizons** (`ocaml/test/small`, geometric geocentric directions, 1067 epochs
+over 1800–2200): Chiron 0.69″, Ceres 0.37″, Pallas 0.58″, Juno 0.49″, Vesta 0.54″, each below
+main's `celestine/precise` Chebyshev model (0.70″, 0.83″, 0.77″, 0.81″, 0.76″; main's default
+small bodies are Keplerian, degrees off). The oracle itself is within 0.03–0.26″ of Horizons there.
+
+**The local frame.** (u, v, w) is oriented by the Kepler velocity at fixed elements, as in the
+generator; the full rate (with the slow elements' drift) moves u. Orienting it by the full
+velocity tilted the frame by the drift: under 0.1″ for the planets, about 1″ for Chiron's
+degree-12 elements.
 
 **Speed and retrograde.** Over 1000–3000 every 1.7 days (430 000 samples per body), the analytic
 speed agrees with a central difference within 2.3e-6 °/day, and the retrograde flag never
@@ -184,11 +205,9 @@ flags agree away from stations.
 
 ### Open
 
-- **Chiron.** Its period wanders with its Saturn and Uranus encounters beyond what degree-4 mean
-  elements follow, so a quasi-periodic series converges slowly (341 terms for 2848″). It needs its
-  own base orbit.
-- **Size.** Pluto (424 terms) and Chiron (341) are the largest records. A better base orbit for
-  both is the lever. Dropping small time modulations saved 0.2 KB gzipped but cost up to 0.19″
+- **Size.** The small bodies are the largest records (442–887 terms, ≈ 6–10 KB gzipped each):
+  sub-arcsecond small bodies cost ≈ 30 KB of the ephemeris, about what main's `celestine/precise`
+  costs (30.7 KB). Dropping small time modulations saved 0.2 KB gzipped but cost up to 0.19″
   (Neptune), so it was not kept.
 
 ## API (the `ephemeris` namespace)

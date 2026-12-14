@@ -103,7 +103,11 @@ atan2, Estrin), not before.
 - D: mean Kepler orbit + orbit-frame series (ρ, ℓ, β) whose arguments come from first-order
   perturbation theory and residual lines, amplitudes by least squares against the oracle. Every
   body beats main against Horizons; faster on every workload; 1.37× main's size gzipped (within
-  the 2× Fox accepted; open: Pluto and Chiron base orbits).
+  the 2× Fox accepted).
+- Small bodies (2026-12-14, Fox: "Yes, derive them"): Chiron, Ceres, Pallas, Juno, Vesta over
+  1800–2200 within 0.37–0.69″ of Horizons geocentric, each below main's `celestine/precise`
+  Chebyshev model (0.70–0.83″); they were 108–3100″. Cost ≈ 30 KB gzipped, about main's precise:
+  the ephemeris is 72.6 KB against main's ephemeris + precise 51.8 KB (1.40×).
 - F: one sin/cos per fundamental argument; analytic velocity; retrograde flag from the sign of
   x·ẏ − y·ẋ (main uses three evaluations and a finite difference, `precision.ts:348`).
 - Beat: `getMercuryPosition`, `getPlutoPosition`, `ephemeris.getAllPositions` (ten bodies), precise
@@ -254,8 +258,10 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
   and its Horizons fixtures use IAU 1976 precession and the IAU 1980 obliquity, whose
   general-precession rate is ≈ 0.30″/century faster: ecliptic longitudes differ by ≈ 0.3″ × |T|
   (0.6″ in 1800, 3″ in 1000 CE). The exam undoes the fixtures' documented IAU 1976 rotation.
-- Ephemeris span: NaN outside 1000–3000 CE (Sun, planets, Pluto, Moon) and 1600–2500 CE (Chiron,
-  Ceres, Pallas, Juno, Vesta; ≈ 1–5′, Chiron ≈ 20′, where main's Kepler orbits are degrees off). Main evaluates its truncated theories at any date. Light time and
+- Ephemeris span: NaN outside 1000–3000 CE (Sun, planets, Pluto, Moon) and 1800–2200 CE (Chiron,
+  Ceres, Pallas, Juno, Vesta: main's `celestine/precise` span, where every one now beats main's
+  precise Chebyshev model, 2026-12-14; they were 1600–2500 at 1–50′ before, and main's default
+  Kepler orbits are degrees off). Main evaluates its truncated theories at any date. Light time and
   aberration are always applied (as in main, whose `includeAberration`/`includeLightTime`
   options are ignored); those two options are dropped.
 
@@ -359,6 +365,11 @@ idea was checked against the current code; lifted ones are cited by file in form
 - Minimax atan2, Estrin evaluation: 2–3 atan2 and degree 4–12 polynomials per position, under 2%
   of a call; not worth a Remez bound in Lean.
 - Old ΔT tables and their float proofs: ΔT is physics plus SMH 2016 and USNO now.
+- Segmented base orbits for the small bodies (2026-12-14): each mean element as a cubic B-spline
+  with knots every 4 or 10 years, the series refitted on top. Ceres reached 61″ and 114″, against
+  4.6″ for the global mean orbit with the same target: the series' arguments come from the global
+  mean motions, and a base that follows the slow wander moves the residual off those lines. What
+  closed the gap was more identification rounds and a tighter target (see ephemeris.md).
 
 ## Parked (do not work on these during a rung)
 

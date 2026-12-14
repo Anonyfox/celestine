@@ -67,7 +67,8 @@ test('options, spans and errors', () => {
   const n = e.getMarsPosition(jd, { includeNutation: true });
   assert.ok(Math.abs(wrap(n.longitude - e.getMarsPosition(jd).longitude)) < 0.01);
   assert.ok(Number.isNaN(e.getMarsPosition(2086000).longitude), 'before 1000 CE');
-  assert.ok(Number.isNaN(e.getCeresPosition(2305000).longitude), 'small bodies before 1600');
+  assert.ok(Number.isNaN(e.getCeresPosition(2341973).longitude), 'small bodies before 1700');
+  assert.ok(Number.isNaN(e.getCeresPosition(2524594 + 400).longitude), 'small bodies after 2200');
   assert.ok(Number.isFinite(e.getCeresPosition(jd).longitude));
   assert.throws(() => e.getPosition('Vulcan', jd), RangeError);
   assert.throws(() => e.getAllPositions(jd, ['Vulcan']), RangeError);

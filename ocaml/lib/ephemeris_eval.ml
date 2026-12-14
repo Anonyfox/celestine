@@ -135,7 +135,9 @@ let components (args : float array array) (kmax : int array) (comps : comp array
     scaled to the actual λ̇ (long-period terms included) plus the drift of the slow elements,
     Σ ∂K/∂e · ė over a, h, k, p, q, in closed form. At fixed λ, Kepler's equation
     λ = F + h cos F − k sin F gives ∂F/∂h = −cos F / R and ∂F/∂k = sin F / R with
-    R = 1 − k cos F − h sin F ([Spec.Orbit.kepler_partials]); one solve, no second evaluation. *)
+    R = 1 − k cos F − h sin F ([Spec.Orbit.kepler_partials]); one solve, no second evaluation.
+    [out.(6..8)]: the Kepler velocity direction at fixed elements, which orients the local frame
+    (as in the generator: the series are relative to that frame). *)
 let kepler_drift (el : float array) (eld : float array) (out : float array) =
   let a = el.(0) and h = el.(1) and k = el.(2) and p = el.(3) and q = el.(4) in
   let f = Celestine_core.Orbit.eccentric_longitude el.(5) h k 4 in
@@ -179,6 +181,9 @@ let kepler_drift (el : float array) (eld : float array) (out : float array) =
   Array.unsafe_set out 0 ((x1 *. fx) +. (y1 *. gx));
   Array.unsafe_set out 1 ((x1 *. fy) +. (y1 *. gy));
   Array.unsafe_set out 2 ((x1 *. fz) +. (y1 *. gz));
+  Array.unsafe_set out 6 ((vx1 *. fx) +. (vy1 *. gx));
+  Array.unsafe_set out 7 ((vx1 *. fy) +. (vy1 *. gy));
+  Array.unsafe_set out 8 ((vx1 *. fz) +. (vy1 *. gz));
   let vx = vx1 +. dx1 and vy = vy1 +. dy1 in
   Array.unsafe_set out 3 ((vx *. fx) +. (vy *. gx) +. (x1 *. df0) +. (y1 *. dg0));
   Array.unsafe_set out 4 ((vx *. fy) +. (vy *. gy) +. (x1 *. df1) +. (y1 *. dg1));
@@ -194,7 +199,7 @@ let state (b : body) t (out : float array) =
     Array.unsafe_set el i (Array.unsafe_get pd 0);
     Array.unsafe_set eld i (Array.unsafe_get pd 1 /. day_per_century)
   done;
-  let k = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+  let k = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
   kepler_drift el eld k;
   let cv = [| 0.0; 0.0; 0.0 |] and cd = [| 0.0; 0.0; 0.0 |] in
   components b.args b.kmax b.comps b.terms b.coef t cv cd;
@@ -202,9 +207,14 @@ let state (b : body) t (out : float array) =
   let kx = k.(0) and ky = k.(1) and kz = k.(2) and vx = k.(3) and vy = k.(4) and vz = k.(5) in
   let r = Float.sqrt ((kx *. kx) +. (ky *. ky) +. (kz *. kz)) in
   let ux = kx /. r and uy = ky /. r and uz = kz /. r in
+  (* the frame's normal from the Kepler velocity at fixed elements (the generator's frame); the
+     full rate (drift included) moves u *)
+  let ex = k.(6) and ey = k.(7) and ez = k.(8) in
+  let nx = (ky *. ez) -. (kz *. ey) and ny = (kz *. ex) -. (kx *. ez) and nz = (kx *. ey) -. (ky *. ex) in
+  let nn = Float.sqrt ((nx *. nx) +. (ny *. ny) +. (nz *. nz)) in
+  let wx = nx /. nn and wy = ny /. nn and wz = nz /. nn in
   let hx = (ky *. vz) -. (kz *. vy) and hy = (kz *. vx) -. (kx *. vz) and hz = (kx *. vy) -. (ky *. vx) in
   let hn = Float.sqrt ((hx *. hx) +. (hy *. hy) +. (hz *. hz)) in
-  let wx = hx /. hn and wy = hy /. hn and wz = hz /. hn in
   let vvx = (wy *. uz) -. (wz *. uy) and vvy = (wz *. ux) -. (wx *. uz) and vvz = (wx *. uy) -. (wy *. ux) in
   let rdot = ((ux *. vx) +. (uy *. vy) +. (uz *. vz)) in
   let om = hn /. (r *. r) in

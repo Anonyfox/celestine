@@ -1,7 +1,7 @@
 // The `ephemeris` module: thin binding over the Melange output of ocaml/lib/ephemeris.ml
 // (Spec.Ephemeris). Geocentric apparent positions (light time, annual aberration) in the mean
 // ecliptic and equinox of date, optionally the true equinox (nutation). Input: Julian Date TT.
-// Outside a body's derived span (1000–3000 CE; small bodies 1600–2500) every field is NaN.
+// Outside a body's derived span (1000–3000 CE; small bodies 1800–2200) every field is NaN.
 import {
   body_names, domain_at, heliocentric_at, kepler_anomalies, lunar_arguments_at, mean_elements_at, mean_lilith_of,
   mean_node_of, position_at, positions_at, true_lilith_of, true_node_of,
