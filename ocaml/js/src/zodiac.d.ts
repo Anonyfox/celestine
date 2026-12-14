@@ -28,18 +28,9 @@ export declare enum Polarity {
   Positive = 'Positive',
   Negative = 'Negative',
 }
-export declare enum Planet {
-  Sun = 'Sun',
-  Moon = 'Moon',
-  Mercury = 'Mercury',
-  Venus = 'Venus',
-  Mars = 'Mars',
-  Jupiter = 'Jupiter',
-  Saturn = 'Saturn',
-  Uranus = 'Uranus',
-  Neptune = 'Neptune',
-  Pluto = 'Pluto',
-}
+/** The ten traditional and modern planets of dignities (string values, as in celestine/ephemeris). */
+export type Planet = 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto';
+export declare const Planet: { readonly [P in Planet]: P };
 export declare enum DignityState {
   Domicile = 'Domicile',
   Exaltation = 'Exaltation',
