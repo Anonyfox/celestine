@@ -111,6 +111,8 @@ behind it is not.
   Size is reported against main (everything, and the main imports through the root); shrink it
   through the math and data, not the packaging. Up to 2× main is accepted as long as the accuracy
   and speed gains hold; never trade those for bytes (Fox, 2026-12-13).
+  The ephemeris and the root are compared with main's ephemeris plus `celestine/precise`
+  (Fox, 2026-12-14), since the rewrite's ephemeris includes sub-arcsecond small bodies.
 - Breaking API changes are welcome when they make the library clearer or safer. The production
   consumer contract below is preserved by a thin compatibility layer at cutover.
 

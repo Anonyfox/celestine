@@ -214,6 +214,10 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
 
 ## Decisions (Fox, 2026-12-12)
 
+- **Size baseline (Fox, 2026-12-14: "Yes, that baseline"):** the ephemeris, and the package root
+  that contains it, are measured against main's ephemeris plus its `celestine/precise` small
+  bodies, which the rewrite includes at better accuracy. The 2× rule applies to that baseline.
+
 - **D1/D2 (superseded):** Pluto and the five small bodies are ordinary bodies of the module 3
   model. No separate theory, no fit.
 - **D3 ΔT (confirmed by Fox, 2026-12-12):** physics part derived (tides via lunar ṅ, J̇₂). The

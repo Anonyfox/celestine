@@ -91,4 +91,11 @@ export const sizes = [
       'ephemeris',
     ),
   },
+  // the size baseline for the ephemeris (Fox, 2026-12-14): main's ephemeris plus its opt-in
+  // `celestine/precise` small bodies, which the rewrite's ephemeris includes at better accuracy
+  {
+    name: 'ephemeris vs main ephemeris + precise (whole)',
+    main: "export * from './dist/ephemeris/index.js';\nexport { PRECISE_RANGE, getChironPosition as preciseChiron, getCeresPosition as preciseCeres, getPallasPosition as precisePallas, getJunoPosition as preciseJuno, getVestaPosition as preciseVesta } from './dist/precise/index.js';",
+    rewrite: "export * from './ocaml/js/dist/ephemeris.js';",
+  },
 ];
