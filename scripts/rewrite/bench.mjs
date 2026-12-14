@@ -73,7 +73,7 @@ if (!existsSync(resolve(root, 'dist/index.js'))) {
 }
 const main = { ...(await import(pathToFileURL(resolve(root, 'dist/index.js')).href)) };
 // subpaths main does not re-export from its root (e.g. events)
-for (const sub of ['events']) {
+for (const sub of ['events', 'retrograde']) {
   const f = resolve(root, 'dist', sub, 'index.js');
   if (!main[sub] && existsSync(f)) main[sub] = await import(pathToFileURL(f).href);
 }

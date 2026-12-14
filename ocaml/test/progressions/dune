@@ -1,0 +1,4 @@
+; Module 12 exam: progressions and directions (composition identities, derived year and month).
+(test
+ (name progressions_test)
+ (libraries celestine))

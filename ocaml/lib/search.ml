@@ -402,6 +402,12 @@ let crossings ~(f : (float -> sample -> unit)) ~(targets : float array) ~periodi
             end
           end
         in
+        (* every step is at least the forced minimum tol (or the rest of the window): a certified
+           step bounded by a second level a few ulps above the first can be shorter than the
+           spacing of binary64 times and would not advance t. The levels a forced step passes are
+           still found by the sign-change pass below (Spec.Search.sign_change); only two crossings
+           of one level within tol go unseen, the documented exception. *)
+        let h = if h < tol then fmin tol room else h in
         let t' = if h >= room then t1 else !t +. h in
         let h = t' -. !t in
         let v0 = !v and r0 = !r and ta = !t in

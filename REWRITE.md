@@ -125,8 +125,17 @@ void-of-course, transit passes, eclipses from the D-forms. Beat: `findStationPoi
 - [x] D: ascendant signs, signs during, transit passes, local-day bounds. `searchTransitPasses`
   and `chartToNatalPoints` move to module 12 (they read charts and the transit orbs).
 
-### 12. Chart, transits, progressions, retrograde progress
+### 12. Chart, transits, progressions, retrograde progress — [x] done ([docs](ocaml/docs/chart.md))
 Composition only. Beat: `calculateChart`.
+- [x] `celestine/chart`: one TT, one frame (mean or true equinox throughout), sect from the Sun's
+  altitude, lots, IANA zones. Exam: 40 Horizons charts 1800–2024 (whole chain from UT); every row
+  beats main or lies within module 5's accuracy. 0.40× main.
+- [x] `celestine/transits` (with main's `celestine/retrograde`): snapshots, orb passes (one certified
+  sweep per body for all natal points, aspects and orb edges; 0.11× main), house ingresses,
+  retrograde periods with shadows (Horizons), progress, next exact hit, `chartToNatalPoints`.
+- [x] `celestine/progressions`: secondary, tertiary, minor, solar arc; year and month derived from
+  module 4; lifted arcs; angles by solar arc (longitude, RA) or Naibod; progressed and directed
+  events as certified events of the progressed sky. 0.48× main.
 
 ### 13. Package and cutover
 Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, then main's
@@ -161,6 +170,9 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | JS without bounds-check helpers: Melange `-unsafe`, array literals for fixed sizes, compact argument table | Melange codegen (`Caml_array.get`/`make`) | — (native build keeps checks) | 5–11 | Sun ≈ 0.57×, Moon ≈ 0.75× per call (A/B in one process) |
 | float arrays via `Array.create_float` or literals, never `Array.make` | V8 allocation-site feedback: Melange's one `Caml_array.make` learns generic elements from any record-valued caller, after which every float table it makes boxes its doubles | — | all | getMoonPhase after event searches 16.5 → 11.1 µs |
 | one term list shared by ρ, ℓ, β (each argument product once) | — | `Spec.Frames.combination` | 5–7, 11 | series evaluation 0.80× (Moon), 0.85× (Earth); results identical to 1e-16 |
+| all levels of a body in one crossings sweep; passes from crossing directions | kernel's sorted targets | `Spec.Transits.levels_union`, `band_after_crossing_up/down` | 12 | year of transits 0.11 s (main 6.2 s); 0.11× on passes |
+| progressed events = events of the progressed sky mapped by an affine time | — | `Spec.Progressions.progressed_inverse`, `progressed_deriv` | 12 | exact events where main estimated by mean motion |
+| directions as crossings of the progressed Sun with synthetic levels | — | `Spec.Progressions.solar_arc_level` | 12 | all directed pairs in one sweep |
 
 ## Behaviour changes to confirm with Fox at cutover (module 13)
 
@@ -221,6 +233,30 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
     returns TT bounds for the searches as well as UT;
   - eclipse events from `findEclipses` are taken as they are by the local functions (no second
     search); a Julian Date still resolves to the nearest eclipse.
+
+- Chart API (`celestine/chart`): `calculateChart(birth, options)` keeps the contract fields
+  (`planets[].name/signName/degree/formatted/isRetrograde`, `angles.ascendant.*`, nodes outside
+  `planets[]`) and otherwise is new: `bodies`/`points` lists replace the include flags; points are
+  named as in `celestine/ephemeris` (`TrueNorthNode`, `Lilith`); `timezone` also takes an IANA
+  zone; one frame (`includeNutation`) for bodies, sidereal time and obliquity (main mixed mean
+  angles with TT bodies and UT `calculated`); `isDaytime` is the Sun's altitude (main: ecliptic
+  arc, wrong inside the polar circles); aspects include the ascendant and midheaven and leave out
+  the south nodes; `aspects` is the plain array (main: `{ all, byBody, byType, count, summary }`);
+  `warnings` are returned (main dropped them); lots carry no formula string;
+  `calculateChartAt(jd, place)` takes TT. Dropped helpers: `formatChart`, filters, group-bys.
+- Transits API (`celestine/transits`): `getTransits` (snapshot; phase applying/separating from the
+  deviation's rate, main's rule was wrong for every aspect but the conjunction),
+  `searchTransits` (passes with every exact hit; main's legacy search never found conjunctions or
+  oppositions and duplicated entries), `findHouseIngresses`, `findRetrogradePeriods` (stations and
+  shadow in one object), `getRetrogradeProgress` (moved from `celestine/retrograde`; `progress` in
+  [0, 1]), `findNextTransit` (a search, replacing the one-call estimate `estimateNextAspect`).
+  `findStationPoints` and `estimateNextAspect` are the compatibility layer's (module 13).
+- Progressions API (`celestine/progressions`): `calculateProgression(natalChart, jd, options)` and
+  `findProgressionEvents(natalChart, startJD, endJD, options)` replace main's ~70 helpers. Year
+  365.242192 d (main 365.25), tertiary rate one tropical month per day (main 12), angles by a
+  correct sidereal time (main passed the JD as GMST), arcs lifted exactly, ΔT applied (main none).
+- Search kernel (module 11): every step is at least the forced minimum `tol`. Before, a step
+  bounded by two levels a few ulps apart could underflow the spacing of Julian Dates and hang.
 
 ## Parked (do not work on these during a rung)
 
