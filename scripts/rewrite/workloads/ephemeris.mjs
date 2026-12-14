@@ -22,7 +22,17 @@ const noSpeed = (name) => ({
     return (x) => f(x, o);
   },
 });
-const PLANETS = ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
+const PLANETS = [
+  'Sun',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+];
 
 const point = (fn) => ({
   name: `ephemeris.${fn}`,
@@ -32,7 +42,18 @@ const point = (fn) => ({
 });
 
 export const workloads = [
-  ...['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].map(one),
+  ...[
+    'Sun',
+    'Moon',
+    'Mercury',
+    'Venus',
+    'Mars',
+    'Jupiter',
+    'Saturn',
+    'Uranus',
+    'Neptune',
+    'Pluto',
+  ].map(one),
   ...['getMeanNode', 'getTrueNode', 'getMeanLilith', 'getTrueLilith'].map(point),
   ...['Sun', 'Mars', 'Saturn'].map(noSpeed),
   {

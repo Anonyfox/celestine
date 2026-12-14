@@ -2,11 +2,17 @@
 // dist/<entry>.js (ESM) and dist/<entry>.cjs, plus the hand-written <entry>.d.ts / .d.cts.
 // No internal module graph, no chunks: a consumer imports `celestine/<entry>` and nothing else.
 import { execFileSync } from 'node:child_process';
-import { copyFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { entries } from './entries.mjs';
+import { entries, internal } from './entries.mjs';
+
+// `node build.mjs`: ocaml/js/dist/<entry>.{js,cjs,d.ts,d.cts} (tests, bench, gate).
+// `node build.mjs --package <dir>`: the published layout under <dir>/dist: the root at
+// dist/index.*, every public subpath at dist/<entry>/index.*, internal entries left out.
+const pkg = process.argv.indexOf('--package');
+const out = pkg < 0 ? null : resolve(process.argv[pkg + 1] ?? '.');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -22,9 +28,11 @@ const melange = {
   },
 };
 
-const dist = resolve(here, 'dist');
+const dist = out ? resolve(out, 'dist') : resolve(here, 'dist');
 await rm(dist, { recursive: true, force: true });
+const target = (name, ext) => (out ? (name === 'index' ? `index.${ext}` : `${name}/index.${ext}`) : `${name}.${ext}`);
 for (const [name, file] of Object.entries(entries)) {
+  if (out && internal.includes(name)) continue;
   const path = resolve(here, file);
   for (const [format, ext] of [
     ['esm', 'js'],
@@ -32,7 +40,7 @@ for (const [name, file] of Object.entries(entries)) {
   ]) {
     await build({
       entryPoints: [path],
-      outfile: resolve(dist, `${name}.${ext}`),
+      outfile: resolve(dist, target(name, ext)),
       bundle: true,
       platform: 'neutral',
       target: 'es2020',
@@ -42,8 +50,15 @@ for (const [name, file] of Object.entries(entries)) {
     });
   }
   const types = path.replace(/\.mjs$/, '.d.ts');
+  let text;
   try {
-    await copyFile(types, resolve(dist, `${name}.d.ts`));
-    await copyFile(types, resolve(dist, `${name}.d.cts`));
-  } catch {}
+    text = await readFile(types, 'utf8');
+  } catch {
+    continue;
+  }
+  // the root's type re-exports point at the subpaths' declarations
+  const to = (ext) => (out && name === 'index' ? text.replace(/from '\.\/([a-z]+)\.js'/g, `from './$1/index.${ext}'`) : text);
+  await mkdir(dirname(resolve(dist, target(name, 'd.ts'))), { recursive: true });
+  await writeFile(resolve(dist, target(name, 'd.ts')), to('js'));
+  await writeFile(resolve(dist, target(name, 'd.cts')), to('cjs'));
 }

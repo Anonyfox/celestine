@@ -140,6 +140,33 @@ Composition only. Beat: `calculateChart`.
 ### 13. Package and cutover
 Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, then main's
 `npm run check` against the new build.
+- [x] Package layout: `node ocaml/js/build.mjs --package <dir>` writes main's layout
+  (`dist/index.*`, `dist/<subpath>/index.{js,cjs,d.ts,d.cts}`) for every public subpath plus the
+  root (`ocaml/js/src/index.mjs`: the eight namespaces and the most used functions by name).
+- [x] Compatibility for the consumer contract: `ephemeris.CelestialBody`, `ephemeris.getNorthNode`,
+  `transits.findStationPoints`, `transits.estimateNextAspect` (now an exact search), and the
+  `celestine/precise` and `celestine/retrograde` subpaths as aliases.
+- [ ] Cutover, waiting on Fox (dry run of main's gates on the new `dist`, 2026-12-14):
+  - **consumer:** passes the contract calls, ESM and CJS. It fails where it requires every
+    subpath export to be the same object as the root namespace's (a module graph), and where it
+    requires `getRetrogradeProgress` to be absent from `transits`.
+  - **size:** every entry is over main's budget; the entries are mostly import slices. Whole
+    subpaths are 0.9–2.0× main (module rows above). The self-contained root is 75.7 KB gzip
+    against main's 58.9 KB "full"; any import through the root costs that (main 0.4 KB for
+    `toJulianDate`).
+  - **api:** 1505 removed, 78 changed, 225 added (the clean API).
+  - **perf:** skipped on Node 24 (Node 20 baselines).
+  - **types, coverage:** still run on main's `src/`, which the cutover deletes with its tests.
+  - Packaging options measured (gzip):
+
+    | Option | full root | `toJulianDate` via root | all subpaths together |
+    |---|---:|---:|---:|
+    | 1. self-contained root (current) | 75.7 KB | 75.4 KB | 352.7 KB |
+    | 2. root re-exports the subpath bundles | 215.0 KB | 34.6 KB | 352.7 KB |
+    | 3. ESM shared chunks (main's style) | 75.3 KB | 75.0 KB | 85.6 KB |
+
+    Melange's top-level initialisers are not marked pure, so no option shakes a single function
+    out of the root. Only 2 and 3 give the object identity the consumer gate checks.
 
 ## Decisions (Fox, 2026-12-12)
 

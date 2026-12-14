@@ -196,3 +196,9 @@ export declare function keplerAnomalies(
 ): { eccentricAnomaly: number; trueAnomaly: number; radiusRatio: number };
 /** The modelled Julian Date span (TT) of a body; positions outside it are NaN. */
 export declare function getSupportedRange(body: Planet | 'Earth'): { start: number; end: number };
+
+/** Main's name for the body enum (compatibility). */
+export declare const CelestialBody: typeof Planet;
+export type CelestialBody = Planet;
+/** Main's `getNorthNode`: the true node (compatibility; prefer `getTrueNode`). */
+export declare function getNorthNode(jd: number): LunarNodePosition;

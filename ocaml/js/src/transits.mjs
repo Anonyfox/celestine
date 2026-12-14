@@ -4,7 +4,7 @@
 // apparent, mean ecliptic and equinox of date unless `includeNutation: true`.
 import { angles as aspect_angles, calculate_strength, is_out_of_sign, symbols, type_index, type_names } from 'celestine/aspects.js';
 import { body_names, domain_at, position_at, positions_at } from 'celestine/ephemeris.js';
-import { to_ut } from 'celestine/events.js';
+import { stations_at, to_ut } from 'celestine/events.js';
 import { house_ingresses_at, next_exact_at, passes_at, retrograde_periods_at, snapshot_at } from 'celestine/transits.js';
 import { sign_names } from 'celestine/zodiac.js';
 
@@ -240,4 +240,26 @@ export function getRetrogradeProgress(body, jd, options) {
   const period = periodOf(body, p);
   const phase = jd < p.pre || jd > p.post ? 'outside' : jd < p.r_jd ? 'pre-shadow' : jd <= p.d_jd ? 'retrograde' : 'post-shadow';
   return { period, phase, progress: Math.min(1, Math.max(0, (jd - p.r_jd) / (p.d_jd - p.r_jd))) };
+}
+
+// ---- compatibility (AGENTS.md consumer contract; REWRITE.md module 13) ----
+
+/** Main's `findStationPoints`: stations as { body, type: 'station-retrograde' | 'station-direct',
+ * jd, jdUT, longitude } in [startJD, endJD]; [] for bodies without stations or an empty window
+ * (prefer celestine/events `findStations`). */
+export function findStationPoints(body, startJD, endJD, options) {
+  const i = index[body];
+  if (i === undefined || STATIONARY.has(body) || !Number.isFinite(startJD) || !Number.isFinite(endJD) || startJD > endJD) return [];
+  window(startJD, endJD, [body]);
+  const ev = stations_at(i, startJD, endJD, nutation(options));
+  return ev.times.map((jd, k) => ({
+    body, type: ev.directions[k] < 0 ? 'station-retrograde' : 'station-direct', jd, jdUT: to_ut(jd), longitude: ev.values[k],
+  }));
+}
+
+/** Main's `estimateNextAspect`: the TT Julian Date of the next exact aspect, now searched exactly
+ * (main extrapolated one mean motion), or null within ten years (prefer `findNextTransit`). */
+export function estimateNextAspect(body, natalLongitude, aspectAngle, fromJD) {
+  const hit = findNextTransit(body, natalLongitude, aspectAngle, fromJD);
+  return hit === null ? null : hit.jd;
 }

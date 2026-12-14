@@ -223,3 +223,10 @@ export function getSupportedRange(body) {
   const [start, end] = domain_at(i);
   return { start, end };
 }
+
+// ---- compatibility (AGENTS.md consumer contract; REWRITE.md module 13) ----
+
+/** Main's name for the body enum (same string values as `Planet`). */
+export const CelestialBody = Planet;
+/** Main's `getNorthNode`: the true node with its south point (prefer `getTrueNode`). */
+export function getNorthNode(jd) { check(jd); return true_node_of(jd); }

@@ -122,3 +122,16 @@ export declare function findNextTransit(body: Planet, longitude: number, aspectA
 export declare function findHouseIngresses(body: Planet, cusps: readonly number[] | Chart, startJD: number, endJD: number, options?: { includeNutation?: boolean }): HouseIngress[];
 export declare function findRetrogradePeriods(body: Planet, startJD: number, endJD: number, options?: { includeNutation?: boolean }): RetrogradePeriod[];
 export declare function getRetrogradeProgress(body: Planet, jd: number, options?: { includeNutation?: boolean }): RetrogradeProgress | null;
+
+/** Main's station shape (compatibility; prefer celestine/events `findStations`). */
+export interface StationPoint {
+  body: Planet;
+  type: 'station-retrograde' | 'station-direct';
+  jd: number;
+  jdUT: number;
+  longitude: number;
+}
+/** Main's `findStationPoints` (compatibility): [] for bodies without stations or an empty window. */
+export declare function findStationPoints(body: Planet, startJD: number, endJD: number, options?: { includeNutation?: boolean }): StationPoint[];
+/** Main's `estimateNextAspect` (compatibility): the next exact hit's TT Julian Date, or null. */
+export declare function estimateNextAspect(body: Planet, natalLongitude: number, aspectAngle: number, fromJD: number): number | null;
