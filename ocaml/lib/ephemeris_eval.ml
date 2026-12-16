@@ -131,7 +131,7 @@ let components (args : float array array) (kmax : int array) (comps : comp array
   done
 
 (** sin F and cos F of the eccentric longitude solving λ = F + h cos F − k sin F, into [o.(0)],
-    [o.(1)] ([Spec.Orbit.halley_rotor], [halley_fixed]). Tracks D = F − λ (small, so no cancellation against a
+    [o.(1)] (angle addition; [Spec.Orbit.residual]). Tracks D = F − λ (small, so no cancellation against a
     large λ): the starter D₀ = k sin λ − h cos λ, then Halley steps on g(D) = D + h cos F − k sin F,
     each a rotation of (sin F, cos F) by the step δ through its Taylor polynomials (exact below
     1e-16 for |δ| ≤ 0.05; larger steps rotate by a sincos). Two sincos (libm: the fast polynomial

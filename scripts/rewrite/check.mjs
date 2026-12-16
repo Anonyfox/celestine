@@ -1,8 +1,9 @@
 // The rewrite gate: `npm run rewrite:check`. See REWRITE.md "Definition of done".
-// Steps: Lean spec builds with no sorry/axiom/admit; engine lint (see AGENTS.md stages); native
-// build + exams (`dune test`: the fast tier; `--exam` adds `dune build @exam`, the full-density
-// certificates and the oracle's model error); JS build + tests; size table; cold-per-call bench vs
-// main (rewrite must be faster; `--no-bench` skips it).
+// Steps: Lean spec builds on Spec/Reals.lean alone (no Mathlib), with no sorry/axiom/admit, and
+// every cited Spec name exists; engine lint (see AGENTS.md stages); native build + exams
+// (`dune test`: the fast tier; `--exam` adds `dune build @exam`, the full-density certificates and
+// the oracle's model error); JS build + tests; size table; cold-per-call bench vs main (rewrite
+// must be faster; `--no-bench` skips it).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -44,8 +45,76 @@ for (const f of files(resolve(root, 'formal/Spec'), '.lean').concat(
   const src = readFileSync(f, 'utf8')
     .replace(/\/-[\s\S]*?-\//g, '')
     .replace(/--.*$/gm, '');
-  for (const bad of [/\bsorry\b/, /^\s*axiom\b/m, /\badmit\b/]) {
+  // the spec stands on Spec/Reals.lean (core Lean only): no Mathlib, no native_decide
+  for (const bad of [
+    /\bsorry\b/,
+    /^\s*axiom\b/m,
+    /\badmit\b/,
+    /^\s*import\s+Mathlib/m,
+    /\bnative_decide\b/,
+  ]) {
     if (bad.test(src)) problems.push(`${relative(root, f)}: contains ${bad.source}`);
+  }
+}
+
+// Citations: every `Spec.<Ns>.<name>` cited by the engine, the tests, the JS or the docs names a
+// declaration under the Lean namespace Spec.<Ns> (matched by its last segment; `name_*` and
+// `name_{a,b}` cite a family by prefix).
+const declared = new Map(); // 'Spec.X' -> short names declared anywhere under it
+for (const f of files(resolve(root, 'formal/Spec'), '.lean')) {
+  const stack = [];
+  const src = readFileSync(f, 'utf8')
+    .replace(/\/-[\s\S]*?-\//g, '')
+    .replace(/--.*$/gm, '');
+  for (const line of src.split('\n')) {
+    const ns = line.match(/^\s*namespace\s+([\w.]+)/);
+    if (ns) {
+      stack.push(...ns[1].split('.').map((p) => [p, ns[1]]));
+      continue;
+    }
+    const end = line.match(/^\s*end\s+([\w.]+)/);
+    if (end) {
+      const k = end[1].split('.').length;
+      stack.splice(stack.length - k, k);
+      continue;
+    }
+    const d = line.match(
+      /^\s*(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*(?:theorem|lemma|def|abbrev|structure|class|instance|inductive)\s+([\w'.]+)/,
+    );
+    const path = stack.map(([p]) => p);
+    if (path[0] !== 'Spec' || path.length < 2) continue;
+    const top = `Spec.${path[1]}`;
+    if (!declared.has(top)) declared.set(top, new Set());
+    const set = declared.get(top);
+    for (const p of path.slice(2)) set.add(p);
+    if (d) for (const p of d[1].split('.')) set.add(p);
+  }
+}
+const citing = [
+  ...files(resolve(root, 'ocaml'), '.ml'),
+  ...files(resolve(root, 'ocaml'), '.mjs'),
+  ...files(resolve(root, 'ocaml'), '.md'),
+  ...files(resolve(root, 'formal/Spec'), '.lean'),
+  resolve(root, 'REWRITE.md'),
+  resolve(root, 'AGENTS.md'),
+].filter((f) => !/\/(_build|node_modules|dist|\.lake)\//.test(f));
+for (const f of citing) {
+  const text = readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/\bSpec\.([A-Z]\w*)((?:\.[\w']+)*)([_*{]?)/g)) {
+    const last0 = m[2].split('.').filter(Boolean).pop();
+    // a bare module citation (`Spec.Reals`) names the file formal/Spec/<Module>.lean
+    if (!last0 && existsSync(resolve(root, `formal/Spec/${m[1]}.lean`))) continue;
+    const names = declared.get(`Spec.${m[1]}`);
+    const cite = `Spec.${m[1]}${m[2]}`;
+    if (!names) {
+      problems.push(`${relative(root, f)}: cites ${cite}: no Lean namespace Spec.${m[1]}`);
+      continue;
+    }
+    const last = m[2].split('.').filter(Boolean).pop();
+    if (!last) continue;
+    const family = m[3] !== '' || last.endsWith('_');
+    const ok = names.has(last) || (family && [...names].some((n) => n.startsWith(last)));
+    if (!ok) problems.push(`${relative(root, f)}: cites ${cite}, not declared under Spec.${m[1]}`);
   }
 }
 
@@ -93,12 +162,6 @@ if (process.argv.includes('--static-only')) {
   process.exit(0);
 }
 
-// Mathlib comes prebuilt from its cache; never compile it here (≈ 1 hour on every core). Only the
-// spec's own files build.
-if (!existsSync(resolve(root, 'formal/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean'))) {
-  console.error('rewrite:check FAILED: the prebuilt Mathlib is missing. Fetch it (no compile):\n  cd formal && lake exe cache get');
-  process.exit(1);
-}
 step('Lean spec (lake build)', 'lake', ['build'], resolve(root, 'formal'));
 step('OCaml native build + exams', 'dune', ['build', '@default', '@runtest']);
 if (fullExam) step('OCaml full exams (@exam)', 'dune', ['build', '@exam']);

@@ -16,7 +16,7 @@ summaries, formatting, all seven pattern detectors, `findPatterns`, enums, table
 | Strength | `strength`, `strength_range` | `⌊100(1 − dev/orb) + ½⌋` ∈ [0, 100] |
 | Applying | `absRate`, `sepRate`, `devRate`, `abs_local`, `sep_local`, `dev_local`, `applying_iff`, `devRate_equal_speeds` | the deviation is exactly `dev₀ + rate·t` on some (0, δ); applying ⇔ rate < 0 |
 | Out of sign | `signSeparations`, `outOfSign`, `signSeparations_harmonic`, `exact_in_sign` | admissible sign distances are `{k, 12 − k}` for aspects of 30k° |
-| Patterns | `GrandTrine`, `TSquare`, `GrandCross`, `Yod`, `Kite`, `MysticRectangle`, `grandCross_tSquares`, `kite_grandTrine`, `exact_grandTrine`, `exact_tSquare`, `exact_yod` | combinatorics on the aspect relation; each one realised exactly on the circle |
+| Patterns | `GrandTrine`, `TSquare`, `GrandCross`, `Yod`, `Kite`, `MysticRectangle`, `grandCross_tSquares`, `exact_grandTrine`, `exact_tSquare`, `exact_yod` | combinatorics on the aspect relation; each one realised exactly on the circle |
 
 Applying with bodies at `λᵢ + vᵢt`: let `y = signedDeg(λ₂ − λ₁)` and `w = v₂ − v₁`.
 `sepRate = −|w|` at `y = −180`, otherwise `absRate(y, w)`. Then `rate = absRate(|y| − A, sepRate)`.

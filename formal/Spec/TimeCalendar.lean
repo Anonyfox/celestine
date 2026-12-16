@@ -1,214 +1,167 @@
-import Mathlib
+import Spec.Reals
 
 /-!
 # Time scales (module 2): calendar part
 
-Lifted unchanged in substance from `attic/formal/Celestine/Calendar.lean` (tag
-rewrite-snapshot-2026-12-12). Integer day counts for the Julian and Gregorian calendars on a
-March-based year (leap day last, so month prefixes are year-independent), the noon Julian Day
-Number, the exact inverse `decode` and its round-trip proof, and the linear sub-day term
-(hours ≥ 24 and time zones need no normalisation: `hour_rollover`).
+Integer day counts for the Julian and Gregorian calendars on a March-based year (leap day last,
+so month prefixes are year-independent), the noon Julian Day Number `noon`, its exact inverse
+`decode` (`round_trip`), and the linear sub-day term (hours ≥ 24 and time zones need no
+normalisation: `hour_rollover`).
 
-Runtime forms: `noon` (forward) and `decode` (inverse) use only integer floor divisions by
-positive constants, exact in binary64 for |values| < 2^53.
+Runtime forms use only floor divisions by positive constants, exact in binary64 for
+|values| < 2^53 (`rounded_quotient_floor`).
 -/
 
 namespace Spec.Time.Calendar
 
+open Reals Classical
 
-/-- March = 0, ..., February = 11. Moving leap day to the end of the
-    year makes every month prefix independent of the year. -/
-def monthStart (m : ℤ) := (153*m+2)/5
+/-- Day of the year at which March-based month `m` starts (March = 0, …, February = 11). -/
+def monthStart (m : Int) : Int := (153 * m + 2) / 5
 
-def leap (greg : Bool) (y : ℤ) : Bool :=
+def leap (greg : Bool) (y : Int) : Bool :=
   y % 4 == 0 && (!greg || y % 100 != 0 || y % 400 == 0)
 
-/-- Days preceding March 1, apart from the epoch constant. Euclidean
-    division counts leap days on both sides of astronomical year zero. -/
-def years (greg : Bool) (y : ℤ) :=
-  365*y + y/4 + (if greg then y/400 - y/100 else 0)
+/-- Days preceding March 1 of year `y`, apart from the epoch constant. Euclidean division counts
+    leap days on both sides of astronomical year zero. -/
+def years (greg : Bool) (y : Int) : Int :=
+  365 * y + y / 4 + (if greg then y / 400 - y / 100 else 0)
 
-theorem year_length (g : Bool) (y : ℤ) :
-    years g (y+1) - years g y = 365 + (if leap g (y+1) then 1 else 0) := by
-  cases g <;> simp [years, leap] <;> split <;> rename_i h <;> simp_all <;> omega
+theorem year_length (g : Bool) (y : Int) :
+    years g (y + 1) - years g y = 365 + (if leap g (y + 1) then 1 else 0) := by
+  cases g <;> simp [years, leap] <;> split <;> simp_all <;> omega
 
-theorem cycle_julian (y : ℤ) : years false (y+4) = years false y + 1461 := by
-  simp [years]; omega
+/-- Month lengths March through January; February ends at the year boundary (`year_length`). -/
+theorem month_lengths : ∀ i : Fin 11, monthStart (i.val + 1) - monthStart i.val =
+    ([31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31] : List Int)[i.val]! := by decide
 
-theorem cycle_gregorian (y : ℤ) : years true (y+400) = years true y + 146097 := by
-  simp [years]; omega
-
-/-- Independent month lengths, March through January. February ends at
-    the next year boundary, whose spacing is given by year_length. -/
-theorem month_lengths : ∀ i : Fin 11, monthStart (i.val+1) - monthStart i.val =
-    ([31,30,31,30,31,31,30,31,30,31,31] : List ℤ)[i.val]! := by decide
-
-theorem february_start : monthStart 11 = 337 := by decide
-
-/-- Noon JDN, expressed using a March-based year, month and one-based day. -/
-def noon (g : Bool) (y m d : ℤ) :=
+/-- Noon JDN of March-based year `y`, month `m`, one-based day `d`. -/
+def noon (g : Bool) (y m d : Int) : Int :=
   years g y + monthStart m + d + (if g then 1721119 else 1721117)
 
+/-- 1582 October 4 (Julian) is followed by October 15 (Gregorian). -/
 theorem reform : noon false 1582 7 4 + 1 = noon true 1582 7 15 := by decide
 theorem epoch : noon true 1999 10 1 = 2451545 := by decide
 theorem jd_zero : noon false (-4713) 10 1 = 0 := by decide
 
-/-- 30.6001*(m+4) takes exactly the same integer parts as the month
-    prefix plus 122, on every month used by the conversion. -/
+/-- `⌊30.6001 (m + 4)⌋` is the month prefix plus 122 on every month. -/
 theorem month_floor : ∀ m : Fin 12,
-    (306001*((m.val : ℤ)+4))/10000 = monthStart m.val + 122 := by decide
+    (306001 * ((m.val : Int) + 4)) / 10000 = monthStart m.val + 122 := by decide
 
-/-- Floor division lets us count skipped century days with one coefficient. -/
-theorem skipped_centuries (y : ℤ) :
-    (-3*(y/100))/4 = y/400 - y/100 := by omega
+private def omitted (z : Int) : Int :=
+  let α := (4 * z - 7468865) / 146097
+  α - α / 4
 
-/-- The optimized forward kernel for integer civil dates. Its year
-    multiplication is by 365.25 and the century correction uses an exact three-quarter factor. -/
-theorem forward (g : Bool) (y d : ℤ) (m : Fin 12) :
-    (1461*y)/4 + (306001*((m.val : ℤ)+4))/10000 + d +
-      (if g then 2+(-3*(y/100))/4 else 0) + 1720995 = noon g y m.val d := by
-  rw [month_floor, skipped_centuries]
-  cases g <;> simp [noon, years] <;> omega
-
-private def omitted (z : ℤ) :=
-  let α := (4*z - 7468865)/146097
-  α - α/4
-
-private theorem omitted_mono {a b : ℤ} (h : a ≤ b) : omitted a ≤ omitted b := by
-  dsimp only [omitted]
-  have hdiv : (4*a-7468865)/146097 ≤ (4*b-7468865)/146097 := by omega
+private theorem omitted_mono {a b : Int} (h : a ≤ b) : omitted a ≤ omitted b := by
+  simp only [omitted]
+  have : (4 * a - 7468865) / 146097 ≤ (4 * b - 7468865) / 146097 := Int.ediv_le_ediv (by decide) (by omega)
   omega
+
+private theorem omitted_period (z k : Int) : omitted (z + 146097 * k) = omitted z + 3 * k := by
+  have : (4 * (z + 146097 * k) - 7468865) / 146097 = (4 * z - 7468865) / 146097 + 4 * k := by
+    rw [show 4 * (z + 146097 * k) - 7468865 = 4 * z - 7468865 + 4 * k * 146097 by omega]
+    exact Int.add_mul_ediv_right _ _ (by decide)
+  simp only [omitted]; omega
 
 private theorem omitted_year_ends : ∀ i : Fin 400,
-    let y : ℤ := i.val
-    omitted (years true y + 1721120) = y/100-y/400-3 ∧
-    omitted (years true (y+1) + 1721119) = y/100-y/400-3 := by
+    omitted (years true i.val + 1721120) = (i.val : Int) / 100 - (i.val : Int) / 400 - 3 ∧
+    omitted (years true (i.val + 1) + 1721119) = (i.val : Int) / 100 - (i.val : Int) / 400 - 3 := by
   set_option maxRecDepth 8192 in decide
 
-/-- On every Gregorian civil day, the inverse restores exactly the
-    century days dropped by the forward formula. Reduce to the monotone
-    endpoints of 400 years, then lift by whole eras. -/
-theorem inverse_gregorian_offset (y j : ℤ) (lo : 0 ≤ j)
-    (hi : j < years true (y+1) - years true y) :
-    omitted (years true y + j + 1721120) = y/100-y/400-3 := by
-  let i : Fin 400 := ⟨(y%400).toNat, by omega⟩
-  have h := omitted_year_ends i
-  have hval : (i.val : ℤ) = y%400 := by dsimp [i]; omega
-  dsimp only at h
-  rw [hval] at h
-  have h₁ : years true y = years true (y%400) + 146097*(y/400) := by simp [years]; omega
-  have h₂ : years true (y+1) = years true (y%400+1) + 146097*(y/400) := by
+/-- On every Gregorian day the inverse restores exactly the century days the forward count
+    dropped: true at both ends of each of 400 years, monotone between, periodic by eras. -/
+private theorem omitted_gregorian (y j : Int) (lo : 0 ≤ j)
+    (hi : j < years true (y + 1) - years true y) :
+    omitted (years true y + j + 1721120) = y / 100 - y / 400 - 3 := by
+  have h := omitted_year_ends ⟨(y % 400).toNat, by omega⟩
+  have hv : (((y % 400).toNat : Nat) : Int) = y % 400 := by omega
+  simp only [hv] at h
+  have h₁ : years true y = years true (y % 400) + 146097 * (y / 400) := by simp [years]; omega
+  have h₂ : years true (y + 1) = years true (y % 400 + 1) + 146097 * (y / 400) := by
     simp [years]; omega
-  have hl := omitted_mono (a := years true (y%400)+1721120)
-    (b := years true (y%400)+j+1721120) (by omega)
-  have hu := omitted_mono (a := years true (y%400)+j+1721120)
-    (b := years true (y%400+1)+1721119) (by omega)
-  rw [h.1] at hl
-  rw [h.2] at hu
-  have period (z k : ℤ) : omitted (z + 146097*k) = omitted z + 3*k := by
-    dsimp only [omitted]
-    rw [show 4*(z+146097*k)-7468865 = (4*z-7468865)+(4*k)*146097 by ring,
-      Int.add_mul_ediv_right _ _ (by decide)]
-    omega
-  rw [h₁, show years true (y%400)+146097*(y/400)+j+1721120 =
-    (years true (y%400)+j+1721120)+146097*(y/400) by ring, period, le_antisymm hu hl]
+  have hl := omitted_mono (a := years true (y % 400) + 1721120)
+    (b := years true (y % 400) + j + 1721120) (by omega)
+  have hu := omitted_mono (a := years true (y % 400) + j + 1721120)
+    (b := years true (y % 400 + 1) + 1721119) (by omega)
+  rw [h.1] at hl; rw [h.2] at hu
+  have := omitted_period (years true (y % 400) + j + 1721120) (y / 400)
+  rw [show years true y + j + 1721120 = years true (y % 400) + j + 1721120 + 146097 * (y / 400) by
+    omega, this]
   omega
 
-/-- The inverse works in the March-based Julian year after restoring
-    omitted century days. The two floor constants are the exact rationals
-    used in the runtime expression (b - 122.1) / 365.25. -/
-theorem inverse_year (y j : ℤ)
-    (lo : 0 ≤ j) (hi : j < (1461*(y+1))/4 - (1461*y)/4) :
-    (20*((1461*y)/4 + j + 1722642) - 2442)/7305 = y + 4716 := by omega
-
-/-- After decoding the year, the remainder is 122 + prefix + day.
-    This inverse month formula includes day 29 in a leap February. -/
-theorem inverse_month : ∀ m : Fin 12, ∀ j : Fin 31,
-    (j.val : ℤ) < (if m.val = 11 then 29 else monthStart (m.val+1)-monthStart m.val) →
-    (10000*(123 + monthStart m.val + j.val))/306001 = (m.val : ℤ) + 4 := by decide
-
-/-- Exact rational version of the decoder, returning March-based year,
-    March-based month, and one-based day. -/
-def decode (g : Bool) (z : ℤ) :=
+/-- Inverse of `noon`: March-based year, March-based month, one-based day. -/
+def decode (g : Bool) (z : Int) : Int × Int × Int :=
   let b := z + (if g then 1 + omitted z else 0) + 1524
-  let c := (20*b-2442)/7305
-  let rem := b - (1461*c)/4
-  let e := (10000*rem)/306001
-  (c-4716, e-4, rem - (306001*e)/10000)
+  let c := (20 * b - 2442) / 7305
+  let rem := b - (1461 * c) / 4
+  let e := (10000 * rem) / 306001
+  (c - 4716, e - 4, rem - (306001 * e) / 10000)
 
-theorem round_trip (g : Bool) (y : ℤ) (m : Fin 12) (j : Fin 31)
-    (month_ok : (j.val : ℤ) <
-      (if m.val = 11 then 29 else monthStart (m.val+1)-monthStart m.val))
-    (year_ok : monthStart m.val + j.val < years g (y+1)-years g y) :
-    decode g (noon g y m.val (j.val+1)) = (y,(m.val : ℤ),(j.val : ℤ)+1) := by
-  let t := monthStart m.val + (j.val : ℤ)
-  have ht : 0 ≤ t := by dsimp [t, monthStart]; omega
-  have ht' : t < (1461*(y+1))/4 - (1461*y)/4 := by
-    have jul (v : ℤ) : 1461*v/4 = years false v := by
+private theorem inverse_month : ∀ m : Fin 12, ∀ j : Fin 31,
+    (j.val : Int) < (if m.val = 11 then 29 else monthStart (m.val + 1) - monthStart m.val) →
+    (10000 * (123 + monthStart m.val + j.val)) / 306001 = (m.val : Int) + 4 := by decide
+
+/-- `decode` inverts `noon` on every valid day (day `j + 1` of month `m` in year `y`). -/
+theorem round_trip (g : Bool) (y : Int) (m : Fin 12) (j : Fin 31)
+    (month_ok : (j.val : Int) <
+      (if m.val = 11 then 29 else monthStart (m.val + 1) - monthStart m.val))
+    (year_ok : monthStart m.val + j.val < years g (y + 1) - years g y) :
+    decode g (noon g y m.val (j.val + 1)) = (y, (m.val : Int), (j.val : Int) + 1) := by
+  have hm : 0 ≤ monthStart m.val := by simp only [monthStart]; omega
+  have hj : 0 ≤ (j.val : Int) := by omega
+  have hb : noon g y m.val (j.val + 1) + (if g then 1 + omitted (noon g y m.val (j.val + 1)) else 0)
+      + 1524 = (1461 * y) / 4 + (monthStart m.val + j.val) + 1722642 := by
+    cases g with
+    | false => simp [noon, years]; omega
+    | true =>
+      have := omitted_gregorian y (monthStart m.val + j.val) (by omega) year_ok
+      simp only [noon, if_true] at this ⊢
+      rw [show years true y + monthStart m.val + (j.val + 1) + 1721119
+        = years true y + (monthStart m.val + j.val) + 1721120 by omega, this]
       simp [years]; omega
-    rw [jul, jul, year_length]
-    rw [year_length] at year_ok
-    dsimp [t]
-    cases g with
-    | false => exact year_ok
-    | true =>
-      simp only [leap, Bool.not_true, Bool.false_or,
-        Bool.not_false, Bool.true_or, Bool.and_true] at *
-      split_ifs at * <;> simp_all <;> omega
-  let z := noon g y m.val (j.val+1)
-  have hb : z + (if g then 1 + omitted z else 0) + 1524 =
-      (1461*y)/4 + t + 1722642 := by
-    cases g with
-    | false => dsimp [z, noon, years, t]; omega
-    | true =>
-      have hz : z = years true y + t + 1721120 := by dsimp [z,noon,t]; ring
-      rw [hz, inverse_gregorian_offset y t ht year_ok]
-      dsimp [years]; omega
-  change decode g z = _
-  dsimp only [decode]
-  rw [hb, inverse_year y t ht ht']
-  have hr : (1461*y)/4+t+1722642-(1461*(y+4716))/4 = 123+monthStart m.val+j.val := by
-    dsimp [t]; omega
+  have hlen : years g (y + 1) - years g y ≤ (1461 * (y + 1)) / 4 - (1461 * y) / 4 := by
+    have jul (v : Int) : 1461 * v / 4 = 365 * v + v / 4 := by omega
+    rw [jul, jul]; cases g <;> simp [years] <;> omega
+  have hy : (20 * ((1461 * y) / 4 + (monthStart m.val + j.val) + 1722642) - 2442) / 7305
+      = y + 4716 := by omega
+  simp only [decode]
+  rw [hb, hy]
+  have hr : (1461 * y) / 4 + (monthStart m.val + j.val) + 1722642 - (1461 * (y + 4716)) / 4
+      = 123 + monthStart m.val + j.val := by omega
   rw [hr, inverse_month m j month_ok, month_floor m]
-  simp only [Prod.mk.injEq]
-  exact ⟨by omega, by omega, by omega⟩
+  simp only [Prod.mk.injEq]; omega
 
-/-- If a rounded quotient is within 1/d of the mathematical quotient, its
-    floor is exact for integer inputs, provided exact divisions stay exact.
-    q is the Euclidean quotient and r the nonnegative integer remainder. -/
-theorem rounded_quotient_floor (q r d : ℤ) (x : ℝ)
-    (hr : 0 ≤ r) (hrd : r < d)
-    (herr : |x - ((q : ℝ) + (r : ℝ) / d)| < 1 / (d : ℝ))
-    (hexact : r = 0 → x = q) : ⌊x⌋ = q := by
+variable {R : Type} [Reals R]
+
+/-- The floor of a float quotient is exact: if `x` is within `1/d` of `q + r/d` (Euclidean
+    quotient `q`, remainder `0 ≤ r < d`) and exact when `r = 0`, then `⌊x⌋ = q`. -/
+theorem rounded_quotient_floor (q r d : Int) (x : R) (hr : 0 ≤ r) (hrd : r < d)
+    (herr : abs (x - ((q : R) + (r : R) / d)) < 1 / (d : R)) (hexact : r = 0 → x = q) :
+    floor x = q := by
   by_cases hz : r = 0
-  · rw [hexact hz, Int.floor_intCast]
-  · have hd : (0 : ℝ) < d := by exact_mod_cast (show 0 < d by omega)
-    have h₁ : (1 : ℝ) ≤ r := by exact_mod_cast (show 1 ≤ r by omega)
-    have h₂ : (r : ℝ) ≤ d - 1 := by exact_mod_cast (show r ≤ d-1 by omega)
-    obtain ⟨hl, hu⟩ := abs_lt.mp herr
-    have d₁ : (1 : ℝ)/d ≤ r/d := div_le_div_of_nonneg_right h₁ hd.le
-    have d₂ : (r : ℝ)/d ≤ (d-1)/d := div_le_div_of_nonneg_right h₂ hd.le
-    have id : ((d : ℝ)-1)/d = 1 - 1/d := by rw [sub_div, div_self hd.ne']
-    rw [id] at d₂
-    exact Int.floor_eq_iff.mpr ⟨by linarith, by linarith⟩
+  · exact floor_eq (by rw [hexact hz]; grind) (by rw [hexact hz]; grind)
+  · have hd : (0 : R) < d := by have := intCast_lt (R := R) (show 0 < d by omega); grind
+    have h₁ := div_le_div (intCast_lt (R := R) (show 0 < r by omega)) hd
+    have h₂ := div_le_div (intCast_lt (R := R) (show r < d by omega)) hd
+    have := le_abs (x - ((q : R) + (r : R) / d))
+    have e : ((r : R) + 1) / d = r / d + 1 / d := by grind
+    have e' : (d : R) / d = 1 := by grind
+    exact floor_eq (by grind) (by grind)
 
-/-- The sub-day term in the OCaml evaluation order, in days from local noon. -/
-noncomputable def subday (h minute sec zone : ℝ) :=
-  ((h-zone-12) + minute/60 + sec/3600)/24
+/-- The sub-day term in days from local noon, as the engine evaluates it. -/
+def subday (h mi s zone : R) : R := ((h - zone - 12) + mi / 60 + s / 3600) / 24
 
-theorem subday_seconds (h minute sec zone : ℝ) :
-    86400 * subday h minute sec zone = (h-zone-12)*3600 + minute*60 + sec := by
-  unfold subday; ring
+theorem hour_rollover (h mi s zone : R) : subday (h + 24) mi s zone = subday h mi s zone + 1 := by
+  unfold subday; grind
 
-theorem hour_rollover (h minute sec zone : ℝ) :
-    subday (h+24) minute sec zone = subday h minute sec zone + 1 := by
-  unfold subday; ring
-
-/-- Recovering the midnight-based civil day from a noon integer and its
-    signed remainder. Both half-day ties choose the later civil day. -/
-theorem civil_day (n : ℤ) (r : ℝ) (low : -1 < r) (high : r < 1) :
-    ⌊(n : ℝ)+r+1/2⌋ =
-      n + (if 1/2 ≤ r then 1 else if r < -(1/2) then -1 else 0) := by
-  split_ifs with h k <;> apply Int.floor_eq_iff.mpr <;> push_cast <;> constructor <;> linarith
+/-- The midnight-based civil day from a noon day number `n` and a signed remainder `r`; both
+    half-day ties choose the later day. -/
+theorem civil_day (n : Int) (r : R) (low : -1 < r) (high : r < 1) :
+    floor ((n : R) + r + 1 / 2) = n + (if 1 / 2 ≤ r then 1 else if r < -(1 / 2) then -1 else 0) := by
+  split
+  · exact floor_eq (by grind) (by grind)
+  · split
+    · exact floor_eq (by grind) (by grind)
+    · exact floor_eq (by grind) (by grind)
 
 end Spec.Time.Calendar

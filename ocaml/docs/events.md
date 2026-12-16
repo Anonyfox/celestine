@@ -33,7 +33,7 @@ longitude of date λ(t) (module 5–7 positions, mean equinox of date or true wi
 | Station | λ′ changes sign | — |
 | Void of course | from the Moon's last exact Ptolemaic aspect in a sign to its next ingress | — |
 
-**Completeness.** `Spec.Search.crossings` samples λ with its analytic rate λ′ and steps by the
+**Completeness.** `crossings` (`Spec.Search.safe_step`, `certify`) samples λ with its analytic rate λ′ and steps by the
 safe step of a curvature bound M ≥ |λ″| and the rate error: no crossing between two samples can be
 missed (`Spec.Search.safe_step`). The bound comes from the geometry:
 `longitude_accel_bound` proves |λ″| ≤ |a|/ρ + v²/ρ² for the projected geocentric vector, and
@@ -41,7 +41,7 @@ missed (`Spec.Search.safe_step`). The bound comes from the geometry:
 maximum of |λ″| measured on this model over 1000–3000 (Sun 0.001, Moon 0.8, Mercury 0.3 °/day²,
 …). In the true equinox the nutation adds at most Σ |Aᵢ| ωᵢ² = 2.27e-5 °/day² over module 4's
 series (`series_accel_bound`; it cancels in differences). The test re-measures every bound.
-Stations use `Spec.Search.extrema` with a step under 0.8× the smallest gap between stations
+Stations use `extrema` (`Spec.Search.station_kind`, `sign_change`) with a step under 0.8× the smallest gap between stations
 measured on the model (Mercury 15.8 days, …). The analytic speed agrees with the longitude's
 derivative within 2.3e-6 °/day (module 5 exam); the rate error allowance is 1e-5.
 
@@ -56,7 +56,7 @@ d the topocentric apparent direction (parallax and diurnal aberration as in the 
 layer). sin(altitude) rather than the altitude keeps s smooth through the zenith. Its rate is
 analytic: the body's apparent geocentric velocity of date minus the observer's (ω × o), the
 zenith rotating at ω, and for the standard horizon the limb's rate. The rotation bounds the
-curvature: s = a + b cos H gives |s″| ≤ θ̇² ≈ 39.7/day² (`altitude_rotation_deriv2`,
+curvature: s = a + b cos H gives |s″| ≤ θ̇² ≈ 39.7/day² (`altitude_rotation_deriv`,
 `rotation_accel_bound`); every body measures ≤ 39.7 at |φ| ≤ 80°, and the bound is 50.
 Culminations are crossings of the topocentric hour angle with 0° and 180° (|H″| ≤ 53 °/day²
 for the Moon's diurnal parallax, 0.75 for the rest).

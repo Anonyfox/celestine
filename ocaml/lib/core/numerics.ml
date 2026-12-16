@@ -1,6 +1,6 @@
 (* Shared numeric kernels. Spec: formal/Spec/Numerics.lean (Spec.Numerics). *)
 
-(** [Spec.Numerics.turn]: degrees per turn. *)
+(** Degrees per turn ([Spec.Numerics.normDeg]). *)
 let turn = 360.0
 
 (** pi rounded to binary64 (= [Float.pi]); a literal so Melange does not link its Float runtime. *)

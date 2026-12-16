@@ -13,8 +13,8 @@ Binding: [zodiac.mjs](../js/src/zodiac.mjs). Root namespace `zodiac` (the packag
 | Degrees/minutes/seconds | `dms`, `roundHalfUp` | truncate degrees and minutes, seconds `⌊s + ½⌋` clamped to 59 (main's rule) |
 | No carry ever | `dms_range` | degree ≤ 29, minute ≤ 59, second ≤ 59: the label never crosses the sign |
 | Accuracy | `dms_error`, `dms_error_unclamped`, `dms_clamped_iff` | recomposed label within 1″ always, within ½″ unless the exact seconds are ≥ 59.5 |
-| Sign properties | `element`, `modality`, `polarity`, `trine_element`, `square_modality`, `sextile_polarity`, `element_card`, `modality_card` | `s mod 4`, `s mod 3`, `s mod 2`; trines share the element, squares the modality |
-| Dignities | `rulerships`, `exaltation`, `dignity`, `detriment_opposite`, `fall_opposite`, `domicile_detriment_disjoint`, `exaltation_fall_disjoint`, `precedence_overlap`, `rulers_per_sign` | main's precedence; the order matters only for Mercury in Virgo (domicile) and Pisces (detriment) |
+| Sign properties | `element`, `modality`, `polarity`, `sign_aspects` | `s mod 4`, `s mod 3`, `s mod 2`; trines share the element, squares the modality |
+| Dignities | `rulerships`, `exaltation`, `dignity`, `detriment_fall_opposite`, `precedence_overlap` | main's precedence; the order matters only for Mercury in Virgo (domicile) and Pisces (detriment) |
 
 Everything is over ℝ. The binary64 evaluation is checked exhaustively (below).
 

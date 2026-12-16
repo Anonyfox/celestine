@@ -30,7 +30,7 @@ What this module adds is stated and proven below.
 |---|---|---|
 | Sect | `zenith_unit`, `ecliptic_altitude_sine` | day ⇔ the Sun's centre above the horizon, z·s > 0 with the zenith in the ecliptic frame. For ecliptic points z·s = c·sin(λ − ASC), so this is "Sun in houses 7–12" for β = 0. It also holds inside the polar circles. |
 | Lots | `fortune_spirit_reflect`, `lot_night_reflect` | Fortune = A + ☾ − ☉ by day, A + ☉ − ☾ by night; Spirit is the reverse. They mirror each other in the ascendant. |
-| House of a point | `fwd`, `fwd_range`, `house_unique` | half-open forward arc [cᵢ, cᵢ₊₁), exactly one house |
+| House of a point | `fwd`, `house_unique` | half-open forward arc [cᵢ, cᵢ₊₁), exactly one house |
 
 Behaviour:
 
@@ -48,7 +48,7 @@ Every question is about d(t) = λ(t) − L for fixed natal longitudes:
 | Piece | Lean | Statement |
 |---|---|---|
 | Exact hit, in orb | (definitions) | d = ±φ; \|fold d − φ\| ≤ o |
-| One sweep | `levels_union` | every level of every natal point, aspect, orientation and orb edge goes into one sorted target list. The certified crossings kernel (module 11) is complete for all of them at once. |
+| One sweep | `Spec.Search.safe_step` | every level of every natal point, aspect, orientation and orb edge goes into one sorted target list. The certified crossings kernel (module 11) is complete for all of them at once. |
 | Passes from events | `band_after_crossing_up`, `band_after_crossing_down` | membership in an orb band changes only at its edges, and the direction says which side follows. Passes are assembled from the ordered events plus one position at the window's start. |
 | Applying | `Spec.Aspects.applying_iff` | the deviation's rate is negative, with the natal point at rest |
 | Shadow | `Shadow` | from the last time at the direct station's longitude before the retrograde station to the first return to the retrograde station's longitude |

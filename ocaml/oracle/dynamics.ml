@@ -255,7 +255,7 @@ let accelerations sys opts ~earth ~moon ~tide ~time p v k acc dk =
       [ moon; 0 ];
     if opts.relativity then begin
       (* geodetic (de Sitter) precession of the spin axis: k̇ += Ω × k, Ω = 3/2 μ☉ (r × v)/(c² r³)
-         for Earth's heliocentric r, v (Spec.Dynamics.geodetic_orthogonal) *)
+         for Earth's heliocentric r, v (Spec.Dynamics.axis_rate_orthogonal) *)
       let x = p.(3 * earth) -. p.(0) and y = p.((3 * earth) + 1) -. p.(1)
       and z = p.((3 * earth) + 2) -. p.(2) in
       let vx = v.(3 * earth) -. v.(0) and vy = v.((3 * earth) + 1) -. v.(1)

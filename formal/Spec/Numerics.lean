@@ -1,168 +1,131 @@
-import Mathlib
+import Spec.Reals
 
 /-!
 # Numerics (rung 1)
 
-Shared building blocks for every later module.
+Shared building blocks.
 
-* `normDeg`: an angle in degrees reduced to `[0, 360)`. `normDeg_unique` characterises it, and
-  `normDeg_of_rem` justifies the runtime form: an exact remainder `r = x - 360·k` with
-  `|r| < 360` (IEEE `fmod`, JavaScript `%`, OCaml `Float.rem` are exact), plus one addition
-  of 360 when `r < 0`.
+* `normDeg`: an angle in degrees reduced to `[0, 360)`, characterised by `normDeg_unique`.
+  `normDeg_of_rem` is the runtime form: an exact remainder `r = x − 360k`, `|r| < 360` (IEEE
+  `fmod`, JS `%`, OCaml `Float.rem` are exact), plus 360 when `r < 0`.
 * `signedDeg`: the signed difference in `[-180, 180)`.
 * `horner`: polynomial evaluation in `n` multiply-adds, equal to the power sum.
-* `sinCosMul`: `sin (k x)`, `cos (k x)` for `k = 0, 1, 2, …` from one `sin x`, `cos x` by
-  repeated rotation (4 multiplications, 2 additions per step, no transcendental calls).
-  This is the identity that lets periodic series with integer argument multipliers
-  (nutation, lunar theory, VSOP87 written in mean longitudes) be evaluated with one sin/cos
-  per fundamental argument instead of one per term.
+* `sinCosMul`: `sin (k x)`, `cos (k x)` from one `sin x`, `cos x` by repeated rotation, so a
+  periodic series with integer multipliers costs one sin/cos per fundamental argument.
+* `floor_div_of_near`: exact integer division by multiplication with a rounded-up reciprocal.
 
-Arithmetic: statements are over ℝ. Binary64 rounding is not covered here; the runtime
-clamps the single rounding in `normDeg` (see `ocaml/lib/numerics.ml`) and the rotation
-recurrence's rounding growth is measured by the tests, not proven.
+Statements are over the reals; binary64 rounding is clamped at runtime (`normDeg`) or measured
+by the tests (the rotation recurrence).
 -/
 
 namespace Spec.Numerics
 
-open Real
+open Reals Classical
 
-/-- Degrees per turn. -/
-def turn : ℝ := 360
+variable {R : Type} [Reals R]
 
 /-- Degrees to radians. -/
-noncomputable def rad (d : ℝ) : ℝ := d * (π / 180)
+def rad (d : R) : R := d * (pi / 180)
 
 /-- An angle in degrees reduced to `[0, 360)`. -/
-noncomputable def normDeg (x : ℝ) : ℝ := turn * Int.fract (x / turn)
+def normDeg (x : R) : R := x - 360 * (floor (x / 360) : R)
 
-theorem normDeg_nonneg (x : ℝ) : 0 ≤ normDeg x := by
-  unfold normDeg turn
-  have := Int.fract_nonneg (x / 360)
-  positivity
+theorem normDeg_nonneg (x : R) : 0 ≤ normDeg x := by
+  have := floor_le (x / 360); have : x = 360 * (x / 360) := by grind
+  unfold normDeg; grind
 
-theorem normDeg_lt (x : ℝ) : normDeg x < 360 := by
-  unfold normDeg turn
-  have := Int.fract_lt_one (x / 360)
-  linarith
+theorem normDeg_lt (x : R) : normDeg x < 360 := by
+  have := lt_floor_add_one (x / 360); have : x = 360 * (x / 360) := by grind
+  unfold normDeg; grind
 
 /-- `normDeg x` differs from `x` by whole turns. -/
-theorem normDeg_congr (x : ℝ) : ∃ k : ℤ, normDeg x = x - 360 * k := by
-  refine ⟨⌊x / 360⌋, ?_⟩
-  unfold normDeg turn
-  rw [Int.fract]
-  field_simp
+theorem normDeg_congr (x : R) : ∃ k : Int, normDeg x = x - 360 * k := ⟨_, rfl⟩
 
-/-- The textbook form `x - 360 ⌊x/360⌋`. -/
-theorem normDeg_eq_floor (x : ℝ) : normDeg x = x - 360 * ⌊x / 360⌋ := by
-  unfold normDeg turn
-  rw [Int.fract]
-  field_simp
-
-/-- Uniqueness: any `y ∈ [0, 360)` congruent to `x` modulo 360 is `normDeg x`. -/
-theorem normDeg_unique (x y : ℝ) (k : ℤ) (h0 : 0 ≤ y) (h1 : y < 360) (hk : y = x - 360 * k) :
+/-- Any `y ∈ [0, 360)` congruent to `x` modulo 360 is `normDeg x`. -/
+theorem normDeg_unique (x y : R) (k : Int) (h0 : 0 ≤ y) (h1 : y < 360) (hk : y = x - 360 * k) :
     normDeg x = y := by
-  unfold normDeg turn
-  have hf : Int.fract (x / 360) = y / 360 := by
-    rw [Int.fract_eq_iff]
-    refine ⟨by positivity, by linarith [show y / 360 < 1 by rw [div_lt_one] <;> linarith], k, ?_⟩
-    rw [hk]
-    field_simp
-    ring
-  rw [hf]
-  field_simp
+  have : x = 360 * (x / 360) := by grind
+  have : floor (x / 360) = k := floor_eq (by grind) (by grind)
+  unfold normDeg; rw [this]; grind
 
-/-- Runtime form: from an exact remainder `r = x - 360 k` with `-360 < r < 360`,
-`normDeg x = r` if `r ≥ 0` and `r + 360` otherwise. -/
-theorem normDeg_of_rem (x r : ℝ) (k : ℤ) (hk : r = x - 360 * k) (hlo : -360 < r) (hhi : r < 360) :
+/-- Runtime form: from an exact remainder `r = x − 360k` with `−360 < r < 360`. -/
+theorem normDeg_of_rem (x r : R) (k : Int) (hk : r = x - 360 * k) (hlo : -360 < r) (hhi : r < 360) :
     normDeg x = if r < 0 then r + 360 else r := by
-  split_ifs with h
-  · exact normDeg_unique x (r + 360) (k - 1) (by linarith) (by linarith) (by rw [hk]; push_cast; ring)
-  · exact normDeg_unique x r k (by linarith) hhi hk
+  split
+  · exact normDeg_unique x (r + 360) (k - 1) (by grind) (by grind) (by rw [hk]; grind)
+  · exact normDeg_unique x r k (by grind) hhi hk
 
 /-- `normDeg` is invariant under whole turns. -/
-theorem normDeg_add_turns (x : ℝ) (k : ℤ) : normDeg (x + 360 * k) = normDeg x := by
-  obtain ⟨j, hj⟩ := normDeg_congr x
-  exact normDeg_unique _ _ (j + k) (normDeg_nonneg x) (normDeg_lt x) (by rw [hj]; push_cast; ring)
+theorem normDeg_add_turns (x : R) (k : Int) : normDeg (x + 360 * k) = normDeg x :=
+  normDeg_unique _ _ (floor (x / 360) + k) (normDeg_nonneg x) (normDeg_lt x)
+    (by unfold normDeg; grind)
 
 /-- Signed angle difference in `[-180, 180)`. -/
-noncomputable def signedDeg (x : ℝ) : ℝ := normDeg (x + 180) - 180
+def signedDeg (x : R) : R := normDeg (x + 180) - 180
 
-theorem signedDeg_range (x : ℝ) : -180 ≤ signedDeg x ∧ signedDeg x < 180 := by
-  unfold signedDeg
-  constructor <;> linarith [normDeg_nonneg (x + 180), normDeg_lt (x + 180)]
+theorem signedDeg_range (x : R) : -180 ≤ signedDeg x ∧ signedDeg x < 180 := by
+  have := normDeg_nonneg (x + 180); have := normDeg_lt (x + 180); unfold signedDeg; grind
 
-theorem signedDeg_congr (x : ℝ) : ∃ k : ℤ, signedDeg x = x - 360 * k := by
-  obtain ⟨k, hk⟩ := normDeg_congr (x + 180)
-  exact ⟨k, by unfold signedDeg; rw [hk]; ring⟩
+theorem signedDeg_congr (x : R) : ∃ k : Int, signedDeg x = x - 360 * k :=
+  ⟨floor ((x + 180) / 360), by unfold signedDeg normDeg; grind⟩
 
-/-- Horner evaluation of `c₀ + c₁ t + … + cₙ tⁿ` (coefficients in ascending order). -/
-def horner : List ℝ → ℝ → ℝ
+/-- Horner evaluation of `c₀ + c₁ t + … + cₙ tⁿ` (ascending coefficients). -/
+def horner : List R → R → R
   | [], _ => 0
   | c :: cs, t => c + t * horner cs t
 
-theorem horner_eq (cs : List ℝ) (t : ℝ) :
-    horner cs t = ∑ i ∈ Finset.range cs.length, cs.getD i 0 * t ^ i := by
+/-- The power sum `Σ cᵢ t^(i+j)`. -/
+def powSum : List R → R → Nat → R
+  | [], _, _ => 0
+  | c :: cs, t, j => c * t ^ j + powSum cs t (j + 1)
+
+theorem horner_eq (cs : List R) (t : R) : horner cs t = powSum cs t 0 := by
+  suffices ∀ j, powSum cs t j = t ^ j * horner cs t by rw [this]; grind
   induction cs with
-  | nil => simp [horner]
-  | cons c cs ih =>
-    rw [horner, ih, List.length_cons, Finset.sum_range_succ', Finset.mul_sum]
-    simp only [List.getD_cons_succ, List.getD_cons_zero, pow_zero, mul_one, pow_succ]
-    rw [add_comm]
-    congr 1
-    refine Finset.sum_congr rfl fun i _ => by ring
+  | nil => intro j; simp [powSum, horner]; grind
+  | cons c cs ih => intro j; simp only [powSum, horner, ih]; grind
 
 /-- `(sin (k x), cos (k x))` from `s = sin x`, `c = cos x` by repeated rotation. -/
-def sinCosMul (s c : ℝ) : ℕ → ℝ × ℝ
+def sinCosMul (s c : R) : Nat → R × R
   | 0 => (0, 1)
   | k + 1 =>
     let p := sinCosMul s c k
     (p.1 * c + p.2 * s, p.2 * c - p.1 * s)
 
-theorem sinCosMul_eq (x : ℝ) (k : ℕ) :
+theorem sinCosMul_eq (x : R) (k : Nat) :
     sinCosMul (sin x) (cos x) k = (sin (k * x), cos (k * x)) := by
   induction k with
-  | zero => simp [sinCosMul]
+  | zero => simp only [sinCosMul]; rw [show (((0 : Nat) : R) * x) = 0 by grind, sin_zero, cos_zero]
   | succ k ih =>
     simp only [sinCosMul, ih]
-    push_cast
-    rw [add_mul, one_mul, sin_add, cos_add]
-
-/-- Negative multiples follow by symmetry. -/
-theorem sinCos_neg (y : ℝ) : sin (-y) = -sin y ∧ cos (-y) = cos y := ⟨sin_neg y, cos_neg y⟩
-
-/-- Combining two fundamental arguments costs products only (angle addition). -/
-theorem sinCos_add (a b : ℝ) :
-    sin (a + b) = sin a * cos b + cos a * sin b ∧ cos (a + b) = cos a * cos b - sin a * sin b :=
-  ⟨sin_add a b, cos_add a b⟩
+    rw [show (((k + 1 : Nat) : R) * x) = k * x + x by grind, sin_add, cos_add]
 
 /-- Division by a constant as multiplication by its reciprocal rounded up: for an integer `n` and
 `d > 0`, any `x` with `|x − n/d| < 1/d` that does not fall below `n/d` when `d ∣ n` has the exact
 floor. In binary64, `x = fl(n · R)` with `R = succ(fl(1/d)) ≥ 1/d` meets both conditions for
 `0 ≤ n < 2^51` (the product overshoots `n/d` by at most `n/d · 2^-51 < 1/d`, and rounding is
 monotone, so an exact integer quotient is never undershot). -/
-theorem floor_div_of_near (n d : ℤ) (hd : 0 < d) (x : ℝ)
-    (hnear : |x - (n : ℝ) / d| < 1 / d) (hexact : n % d = 0 → (n : ℝ) / d ≤ x) :
-    ⌊x⌋ = n / d := by
-  have hdR : (0 : ℝ) < d := by exact_mod_cast hd
-  set q := n / d
-  set r := n % d
-  have hn : (n : ℝ) = d * q + r := by exact_mod_cast (Int.mul_ediv_add_emod n d).symm
-  have hr0 : 0 ≤ r := Int.emod_nonneg n hd.ne'
-  have hrd : r < d := Int.emod_lt_of_pos n hd
-  have hq : (n : ℝ) / d = q + r / d := by rw [hn]; field_simp
-  obtain ⟨hl, hu⟩ := abs_lt.mp hnear
-  rw [Int.floor_eq_iff]
-  have hrd' : (r : ℝ) + 1 ≤ d := by exact_mod_cast hrd
-  have upper : x < q + 1 := by
-    have : (r : ℝ) / d + 1 / d ≤ 1 := by rw [← add_div, div_le_one hdR]; linarith
-    linarith
-  refine ⟨?_, upper⟩
-  by_cases h0 : r = 0
-  · have := hexact h0
-    rw [hq, h0] at this
-    simpa using this
-  · have h1 : (1 : ℝ) ≤ r := by exact_mod_cast (show 1 ≤ r by omega)
-    have : (1 : ℝ) / d ≤ r / d := div_le_div_of_nonneg_right h1 hdR.le
-    linarith
+theorem floor_div_of_near (n d : Int) (hd : 0 < d) (x : R)
+    (hnear : abs (x - (n : R) / d) < 1 / d) (hexact : n % d = 0 → (n : R) / d ≤ x) :
+    floor x = n / d := by
+  have hdR : (1 : R) ≤ d := by have := intCast_lt (R := R) hd; grind
+  have hn : (n : R) = d * (n / d : Int) + (n % d : Int) := by
+    have := congrArg (fun z : Int => (z : R)) (Int.mul_ediv_add_emod n d).symm; grind
+  have hr0 : ((0 : Int) : R) ≤ (n % d : Int) := intCast_le (Int.emod_nonneg n (Int.ne_of_gt hd))
+  have hrd : ((n % d : Int) : R) + 1 ≤ d := intCast_lt (Int.emod_lt_of_pos n hd)
+  have hl := (le_abs (x - (n : R) / d)).2
+  have hu := (le_abs (x - (n : R) / d)).1
+  have hq : (n : R) / d = (n / d : Int) + ((n % d : Int) : R) / d := by rw [hn]; grind
+  have hd0 : (0 : R) < d := by grind
+  apply floor_eq
+  · by_cases h0 : n % d = 0
+    · have := hexact h0; rw [h0] at hq; grind
+    · have h1 : ((1 : Int) : R) ≤ (n % d : Int) := intCast_le (by have := Int.emod_nonneg n (Int.ne_of_gt hd); omega)
+      have := div_le_div h1 hd0
+      grind
+  · have := div_le_div hrd hd0
+    have : (((n % d : Int) : R) + 1) / d = ((n % d : Int) : R) / d + 1 / d := by grind
+    have : (d : R) / d = 1 := by grind
+    grind
 
 end Spec.Numerics

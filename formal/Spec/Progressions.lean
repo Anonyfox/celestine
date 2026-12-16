@@ -1,4 +1,4 @@
-import Mathlib
+import Spec.Reals
 
 /-!
 # Progressions (module 12)
@@ -35,36 +35,36 @@ directed aspect and directed ingress is a crossing of the progressed Sun with a 
 
 namespace Spec.Progressions
 
-/-- The progressed time of real time t: b + (t − b)/k. -/
-noncomputable def prog (b k t : ℝ) : ℝ := b + (t - b) / k
+open Reals
 
-theorem progressed_strictMono (b k : ℝ) (hk : 0 < k) : StrictMono (prog b k) := by
-  intro x y h
-  unfold prog
-  have : (x - b) / k < (y - b) / k := div_lt_div_of_pos_right (by linarith) hk
-  linarith
+variable {R : Type} [Reals R]
+
+/-- The progressed time of real time t: b + (t − b)/k. -/
+def prog (b k t : R) : R := b + (t - b) / k
+
+theorem progressed_strictMono (b k : R) (hk : 0 < k) {x y : R} (h : x < y) :
+    prog b k x < prog b k y := by
+  have := div_lt_div (show x - b < y - b by grind) hk
+  unfold prog; grind
 
 /-- The real time of progressed time q is b + k (q − b). -/
-theorem progressed_inverse (b k q : ℝ) (hk : k ≠ 0) : prog b k (b + k * (q - b)) = q := by
-  unfold prog
-  field_simp
-  ring
+theorem progressed_inverse (b k q : R) (hk : k ≠ 0) : prog b k (b + k * (q - b)) = q := by
+  unfold prog; grind
 
 /-- Rates on the real axis are progressed rates divided by k. -/
-theorem progressed_deriv (f : ℝ → ℝ) (f' b k t : ℝ) (hf : HasDerivAt f f' (prog b k t)) :
-    HasDerivAt (fun t => f (prog b k t)) (f' * (1 / k)) t := by
-  have hp : HasDerivAt (prog b k) (1 / k) t := by
-    unfold prog
-    have := ((hasDerivAt_id t).sub_const b).div_const k
-    simpa using this.const_add b
-  exact hf.comp t hp
+theorem progressed_deriv (f : R → R) (f' b k t : R) (hf : HasDeriv f f' (prog b k t)) :
+    HasDeriv (fun t => f (prog b k t)) (f' * (1 / k)) t := by
+  have hp := deriv_add (deriv_const b t)
+    (deriv_mul (deriv_add (deriv_id t) (deriv_const (-b) t)) (deriv_const k⁻¹ t))
+  rw [show (0 : R) + ((1 + 0) * k⁻¹ + (t + -b) * 0) = 1 / k by grind] at hp
+  exact deriv_comp hf (deriv_congr (fun t => by unfold prog; grind) hp)
 
 /-- The lifted arc: if the net winding past the opposite point is w, the arc is s + 360 w. -/
-theorem arc_lift (a s : ℝ) (w : ℤ) (h : a = s + 360 * w) : a - 360 * w = s := by linarith
+theorem arc_lift (a s : R) (w : Int) (h : a = s + 360 * w) : a - 360 * w = s := by grind
 
 /-- A directed body meets a natal longitude at an aspect exactly at a level of the Sun. -/
-theorem solar_arc_level (x L φ sunB sunP : ℝ) :
+theorem solar_arc_level (x L φ sunB sunP : R) :
     x + (sunP - sunB) = L + φ ↔ sunP = sunB + L + φ - x := by
-  constructor <;> intro h <;> linarith
+  constructor <;> intro h <;> grind
 
 end Spec.Progressions

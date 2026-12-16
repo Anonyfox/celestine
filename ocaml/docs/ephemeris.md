@@ -154,7 +154,7 @@ longitude and 0.97″ in latitude (main: 8″ and 1.4″).
   identical, every planet 7–10% faster (2026-12-14, Venus 0.382 → 0.349 of main, Uranus 0.294 →
   0.247).
 - **Kepler solver.** Halley steps on D = F − λ (no cancellation against a large λ), carrying
-  (sin F, cos F) by rotation (`Spec.Orbit.halley_rotor`): two sincos per solve instead of six,
+  (sin F, cos F) by rotation (angle addition, `Spec.Orbit.residual`): two sincos per solve instead of six,
   within 1.3e-14 rad of a converged Newton solve over e ≤ 0.45 (orbit exam). Planets 2–5% faster.
 - **Light time and aberration** are applied in the inertial J2000 frame. Light time is a
   second-order step, certified against the exact fixed point at < 1e-5″. Only then is the

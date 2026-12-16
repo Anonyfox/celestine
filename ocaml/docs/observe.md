@@ -15,7 +15,7 @@ named phases are `events.getMoonPhase` ([events](events.md)).
 | Sidereal angle | θ = GMST (module 4) + Δψ cos ε_A + λ | — |
 | Observer | WGS84 point at (φ, λ, h), rotated by θ; velocity ω × o | — |
 | Topocentric | d = g − o (parallax), + \|d\| v_obs/c (diurnal aberration) | — |
-| Horizontal | altitude asin(d̂·up), azimuth atan2(d·east, d·north) in the geodetic east–north–up basis | `local_basis`, `zenith_unit`, `altitude_formula` |
+| Horizontal | altitude asin(d̂·up), azimuth atan2(d·east, d·north) in the geodetic east–north–up basis | `local_basis`, `altitude_formula` |
 | Separation | atan2(\|u × v\|, u·v), full precision at every angle | `lagrange` |
 | Phase | i = angle at the body between the Sun and the observer; k = (1 + cos i)/2 | `illuminated_bounds` |
 | Disk | semidiameter asin(R/d), IAU nominal radii | — |

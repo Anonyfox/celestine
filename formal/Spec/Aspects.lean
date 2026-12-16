@@ -1,471 +1,360 @@
-import Mathlib
-import Spec.Numerics
 import Spec.Zodiac
 
 /-!
 # Aspects (rung 10)
 
-Spherical geometry on the ecliptic circle and finite combinatorics, no physics.
+Geometry on the ecliptic circle and finite combinatorics.
 
-* `separation a b = |signedDeg (b − a)|`, the shortest arc. In `[0, 180]` (`separation_range`),
-  symmetric (`separation_symm`), invariant under whole turns, the least `|b − a − 360k|`
-  (`separation_le`), and a metric: `separation_triangle`. The runtime form folds the
-  difference of the two normalised longitudes once (`separation_of_norm`); the signed form is
-  `signed_of_norm`.
-* Matching: an aspect of angle `A` and orb `o` matches iff `|sep − A| ≤ o`. Among the requested
-  types the first one of least deviation wins (`best`, `best_some`, `best_none`).
+* `separation a b = |signedDeg (b − a)|`, the shortest arc: in `[0, 180]`, symmetric, the least
+  `|b − a − 360k|` (`separation_le`), a metric (`separation_triangle`). Runtime forms fold the
+  difference of the two normalised longitudes once (`signed_of_norm`, `separation_of_norm`).
+* Matching: an aspect of angle `A` and orb `o` matches iff `|sep − A| ≤ o`; among the requested
+  types the first one of least deviation wins (`best_some`, `best_none`).
 * Strength `round½↑(100·(1 − dev/orb))` lies in `[0, 100]` (`strength_range`).
-* Applying / separating from the sign of the right derivative of the deviation, for bodies
-  moving uniformly at `v₁`, `v₂` (degrees/day). Every quantity is piecewise linear in time, so the
-  deviation is exactly `dev₀ + rate·t` on some interval `(0, δ)` (`dev_local`) and the aspect is
-  applying (the deviation decreases right after now) iff `rate < 0` (`applying_iff`). This is
-  the instantaneous rate, not main's one-day finite difference, which misreads any aspect
-  perfected within the next day (the Moon moves 12–15°/day).
-* Out of sign: an aspect whose angle is `30k` read between the signs of the two bodies; for the
-  exact multiples of 30° the table of admissible sign distances is `{k, 12 − k}`
-  (`signSeparations_harmonic`).
-* Patterns as finite combinatorics on a symmetric aspect relation (`GrandTrine`, `TSquare`,
-  `GrandCross`, `Yod`, `Kite`, `MysticRectangle`) with their containment facts and an exact
-  realisation of each on the circle.
-
-Over ℝ; the binary64 evaluation is checked by the tests (sweeps against main and against
-small-step finite differences).
+* Applying / separating, for bodies moving uniformly at `v₁`, `v₂` (degrees/day): the deviation is
+  exactly `dev₀ + rate·t` on some interval `(0, δ)` (`dev_local`), so the aspect is applying iff
+  `rate < 0` (`applying_iff`). This is the instantaneous rate, not main's one-day difference, which
+  misreads any aspect perfected within the next day.
+* Out of sign: for aspects of `30k°` the admissible sign distances are `{k, 12 − k}`.
+* Patterns on a symmetric aspect relation, with exact realisations on the circle.
 -/
 
 namespace Spec.Aspects
 
-open Spec.Numerics
+open Reals Spec.Numerics Classical
+
+variable {R : Type} [Reals R]
 
 /-! ## Separation -/
 
-/-- Uniqueness of the signed difference: any representative in `[-180, 180)` is it. -/
-theorem signedDeg_unique (x z : ℝ) (k : ℤ) (h0 : -180 ≤ z) (h1 : z < 180) (hk : z = x - 360 * k) :
-    signedDeg x = z := by
-  unfold signedDeg
-  rw [normDeg_unique (x + 180) (z + 180) k (by linarith) (by linarith) (by rw [hk]; ring)]
-  ring
+theorem abs_add (x y : R) : abs (x + y) ≤ abs x + abs y := by
+  unfold abs; repeat' split
+  all_goals grind
 
-theorem signedDeg_add_turns (x : ℝ) (k : ℤ) : signedDeg (x + 360 * k) = signedDeg x := by
-  unfold signedDeg
-  rw [show x + 360 * k + 180 = (x + 180) + 360 * k by ring, normDeg_add_turns]
+/-- Any representative of `x` modulo 360 in `[-180, 180)` is `signedDeg x`. -/
+theorem signedDeg_unique (x z : R) (k : Int) (h0 : -180 ≤ z) (h1 : z < 180) (hk : z = x - 360 * k) :
+    signedDeg x = z := by
+  unfold signedDeg; rw [normDeg_unique (x + 180) (z + 180) k (by grind) (by grind) (by grind)]; grind
 
 /-- Shortest-arc separation of two longitudes, in degrees. -/
-noncomputable def separation (a b : ℝ) : ℝ := |signedDeg (b - a)|
+noncomputable def separation (a b : R) : R := abs (signedDeg (b - a))
 
-theorem separation_range (a b : ℝ) : 0 ≤ separation a b ∧ separation a b ≤ 180 := by
+theorem separation_range (a b : R) : 0 ≤ separation a b ∧ separation a b ≤ 180 := by
+  have := signedDeg_range (b - a); unfold separation abs; split <;> grind
+
+theorem separation_symm (a b : R) : separation a b = separation b a := by
+  obtain ⟨k, hk⟩ := signedDeg_congr (b - a); have := signedDeg_range (b - a)
   unfold separation
-  obtain ⟨h0, h1⟩ := signedDeg_range (b - a)
-  exact ⟨abs_nonneg _, abs_le.mpr ⟨by linarith, by linarith⟩⟩
+  by_cases h : signedDeg (b - a) = -180
+  · rw [signedDeg_unique (a - b) (-180) (1 - k) (by grind) (by grind) (by grind), h]
+  · rw [signedDeg_unique (a - b) (-signedDeg (b - a)) (-k) (by grind) (by grind) (by grind),
+      abs_neg]
 
-theorem abs_signedDeg_neg (x : ℝ) : |signedDeg (-x)| = |signedDeg x| := by
-  obtain ⟨k, hk⟩ := signedDeg_congr x
-  obtain ⟨h0, h1⟩ := signedDeg_range x
-  rcases eq_or_lt_of_le h0 with h | h
-  · -- signedDeg x = -180: both sides are 180
-    have : signedDeg (-x) = -180 :=
-      signedDeg_unique (-x) (-180) (1 - k) le_rfl (by norm_num) (by push_cast; linarith)
-    rw [this, ← h]
-  · have : signedDeg (-x) = -signedDeg x :=
-      signedDeg_unique (-x) (-signedDeg x) (-k) (by linarith) (by linarith)
-        (by push_cast; linarith)
-    rw [this, abs_neg]
-
-theorem separation_symm (a b : ℝ) : separation a b = separation b a := by
-  unfold separation
-  rw [← abs_signedDeg_neg, neg_sub]
-
-theorem separation_add_turns (a b : ℝ) (k : ℤ) :
+theorem separation_add_turns (a b : R) (k : Int) :
     separation (a + 360 * k) b = separation a b ∧ separation a (b + 360 * k) = separation a b := by
+  obtain ⟨j, hj⟩ := signedDeg_congr (b - a); have := signedDeg_range (b - a)
   unfold separation
-  constructor
-  · rw [show b - (a + 360 * k) = (b - a) + 360 * ((-k : ℤ) : ℝ) by push_cast; ring,
-      signedDeg_add_turns]
-  · rw [show b + 360 * k - a = (b - a) + 360 * k by ring, signedDeg_add_turns]
+  rw [signedDeg_unique (b - (a + 360 * k)) (signedDeg (b - a)) (j - k) (by grind) (by grind)
+      (by grind),
+    signedDeg_unique (b + 360 * k - a) (signedDeg (b - a)) (j + k) (by grind) (by grind) (by grind)]
+  exact ⟨rfl, rfl⟩
 
 /-- The separation is the least distance between representatives. -/
-theorem separation_le (x : ℝ) (k : ℤ) : |signedDeg x| ≤ |x - 360 * k| := by
-  obtain ⟨j, hj⟩ := signedDeg_congr x
-  obtain ⟨h0, h1⟩ := signedDeg_range x
-  have hx : x - 360 * k = signedDeg x + 360 * ((j - k : ℤ) : ℝ) := by
-    rw [hj]; push_cast; ring
-  rw [hx]
-  rcases lt_trichotomy (j - k) 0 with h | h | h
-  · have : ((j - k : ℤ) : ℝ) ≤ -1 := by exact_mod_cast (show j - k ≤ -1 by omega)
-    rw [abs_of_neg (by linarith : signedDeg x + 360 * ((j - k : ℤ) : ℝ) < 0)]
-    rw [abs_le]; constructor <;> linarith
-  · rw [h]; simp
-  · have : (1 : ℝ) ≤ ((j - k : ℤ) : ℝ) := by exact_mod_cast (show 1 ≤ j - k by omega)
-    rw [abs_of_pos (by linarith : 0 < signedDeg x + 360 * ((j - k : ℤ) : ℝ))]
-    rw [abs_le]; constructor <;> linarith
+theorem separation_le (x : R) (k : Int) : abs (signedDeg x) ≤ abs (x - 360 * k) := by
+  obtain ⟨j, hj⟩ := signedDeg_congr x; have := signedDeg_range x
+  rcases Int.lt_trichotomy j k with h | h | h
+  · have := intCast_lt (R := R) h; unfold abs; repeat' split
+    all_goals grind
+  · subst h; grind
+  · have := intCast_lt (R := R) h; unfold abs; repeat' split
+    all_goals grind
 
 /-- Triangle inequality: the separation is a metric on the circle. -/
-theorem separation_triangle (a b c : ℝ) : separation a c ≤ separation a b + separation b c := by
-  unfold separation
-  obtain ⟨j, hj⟩ := signedDeg_congr (b - a)
-  obtain ⟨k, hk⟩ := signedDeg_congr (c - b)
+theorem separation_triangle (a b c : R) : separation a c ≤ separation a b + separation b c := by
+  obtain ⟨j, hj⟩ := signedDeg_congr (b - a); obtain ⟨k, hk⟩ := signedDeg_congr (c - b)
   have h := separation_le (c - a) (j + k)
-  have : c - a - 360 * ((j + k : ℤ) : ℝ) = signedDeg (b - a) + signedDeg (c - b) := by
-    rw [hj, hk]; push_cast; ring
-  rw [this] at h
-  exact h.trans (abs_add_le _ _)
-
-/-- Runtime form: fold `|normDeg a − normDeg b|` once. -/
-theorem separation_of_norm (a b : ℝ) :
-    separation a b =
-      let d := |normDeg a - normDeg b|
-      if 180 < d then 360 - d else d := by
-  obtain ⟨ka, ha⟩ := normDeg_congr a
-  obtain ⟨kb, hb⟩ := normDeg_congr b
-  have a0 := normDeg_nonneg a
-  have a1 := normDeg_lt a
-  have b0 := normDeg_nonneg b
-  have b1 := normDeg_lt b
-  set e := normDeg b - normDeg a with he
-  have hd : |normDeg a - normDeg b| = |e| := by rw [he, abs_sub_comm]
-  simp only [hd]
-  unfold separation
-  by_cases h1 : 180 ≤ e
-  · have : signedDeg (b - a) = e - 360 :=
-      signedDeg_unique _ _ (kb - ka + 1) (by linarith) (by linarith) (by push_cast; linarith)
-    rw [this, abs_of_nonneg (by linarith : 0 ≤ e)]
-    split_ifs with h
-    · rw [abs_of_neg (by linarith)]; ring
-    · rw [abs_of_nonpos (by linarith)]; linarith
-  · by_cases h2 : e < -180
-    · have : signedDeg (b - a) = e + 360 :=
-        signedDeg_unique _ _ (kb - ka - 1) (by linarith) (by linarith) (by push_cast; linarith)
-      rw [this, abs_of_neg (by linarith : e < 0), if_pos (by linarith),
-        abs_of_pos (by linarith)]
-      ring
-    · push_neg at h1 h2
-      have : signedDeg (b - a) = e :=
-        signedDeg_unique _ _ (kb - ka) h2 h1 (by push_cast; linarith)
-      rw [this, if_neg (not_lt.mpr (abs_le.mpr ⟨h2, h1.le⟩))]
+  have : c - a - 360 * ((j + k : Int) : R) = signedDeg (b - a) + signedDeg (c - b) := by grind
+  rw [this] at h; have := abs_add (signedDeg (b - a)) (signedDeg (c - b))
+  unfold separation; grind
 
 /-- Runtime form of the signed difference `b − a` in `[-180, 180)`. -/
-theorem signed_of_norm (a b : ℝ) :
+theorem signed_of_norm (a b : R) :
     signedDeg (b - a) =
       let e := normDeg b - normDeg a
       if 180 ≤ e then e - 360 else if e < -180 then e + 360 else e := by
-  obtain ⟨ka, ha⟩ := normDeg_congr a
-  obtain ⟨kb, hb⟩ := normDeg_congr b
-  have a0 := normDeg_nonneg a
-  have a1 := normDeg_lt a
-  have b0 := normDeg_nonneg b
-  have b1 := normDeg_lt b
-  simp only
-  split_ifs with h1 h2
-  · exact signedDeg_unique _ _ (kb - ka + 1) (by linarith) (by linarith) (by push_cast; linarith)
-  · exact signedDeg_unique _ _ (kb - ka - 1) (by linarith) (by linarith) (by push_cast; linarith)
-  · push_neg at h1 h2
-    exact signedDeg_unique _ _ (kb - ka) h2 h1 (by push_cast; linarith)
+  obtain ⟨ka, ha⟩ := normDeg_congr a; obtain ⟨kb, hb⟩ := normDeg_congr b
+  have := normDeg_nonneg a; have := normDeg_lt a; have := normDeg_nonneg b; have := normDeg_lt b
+  dsimp only; split
+  · exact signedDeg_unique _ _ (kb - ka + 1) (by grind) (by grind) (by grind)
+  · split
+    · exact signedDeg_unique _ _ (kb - ka - 1) (by grind) (by grind) (by grind)
+    · exact signedDeg_unique _ _ (kb - ka) (by grind) (by grind) (by grind)
+
+/-- Runtime form: fold `|normDeg a − normDeg b|` once. -/
+theorem separation_of_norm (a b : R) :
+    separation a b =
+      let d := abs (normDeg a - normDeg b)
+      if 180 < d then 360 - d else d := by
+  have := normDeg_nonneg a; have := normDeg_lt a; have := normDeg_nonneg b; have := normDeg_lt b
+  unfold separation; rw [signed_of_norm]; dsimp only; unfold abs; repeat' split
+  all_goals grind
 
 /-! ## Matching and strength -/
 
 /-- An aspect of exact angle `A` with orb `o` holds at separation `s`. -/
-def Matches (s A o : ℝ) : Prop := |s - A| ≤ o
+def Matches (s A o : R) : Prop := abs (s - A) ≤ o
 
-/-- Best match over the requested `(angle, orb)` list, scanning left to right and replacing the
-current best only on a strictly smaller deviation: the first of least deviation. Returns the
-index and the deviation. -/
-noncomputable def bestFrom (s : ℝ) : ℕ → Option (ℕ × ℝ) → List (ℝ × ℝ) → Option (ℕ × ℝ)
+/-- One scan step at index `i`: replace the current best only on a strictly smaller deviation. -/
+noncomputable def step (s : R) (i : Nat) (p : R × R) : Option (Nat × R) → Option (Nat × R)
+  | none => if abs (s - p.1) ≤ p.2 then some (i, abs (s - p.1)) else none
+  | some (j, e) =>
+    if abs (s - p.1) ≤ p.2 ∧ abs (s - p.1) < e then some (i, abs (s - p.1)) else some (j, e)
+
+noncomputable def bestFrom (s : R) : Nat → Option (Nat × R) → List (R × R) → Option (Nat × R)
   | _, acc, [] => acc
-  | i, acc, (A, o) :: rest =>
-    let d := |s - A|
-    let acc' :=
-      match acc with
-      | none => if d ≤ o then some (i, d) else none
-      | some (j, e) => if d ≤ o ∧ d < e then some (i, d) else some (j, e)
-    bestFrom s (i + 1) acc' rest
+  | i, acc, p :: rest => bestFrom s (i + 1) (step s i p acc) rest
 
-noncomputable def best (s : ℝ) (l : List (ℝ × ℝ)) : Option (ℕ × ℝ) := bestFrom s 0 none l
+/-- Best match over the requested `(angle, orb)` list, scanning left to right: the index and the
+deviation of the first one of least deviation. -/
+noncomputable def best (s : R) (l : List (R × R)) : Option (Nat × R) := bestFrom s 0 none l
 
-/-- Invariant of the scan: the accumulator is a match from the prefix, no better than any match
-seen so far. -/
-def Good (s : ℝ) (l : List (ℝ × ℝ)) (n : ℕ) (acc : Option (ℕ × ℝ)) : Prop :=
-  (∀ j (h : j < n) (hl : j < l.length), Matches s l[j].1 l[j].2 →
-      ∃ i e, acc = some (i, e) ∧ e ≤ |s - l[j].1|) ∧
+/-- Scan invariant after `n` entries: the accumulator is a match from the prefix, no worse than
+any match of the prefix. -/
+def Good (s : R) (l : List (R × R)) (n : Nat) (acc : Option (Nat × R)) : Prop :=
+  (∀ j (_ : j < n) (hl : j < l.length), Matches s l[j].1 l[j].2 →
+      ∃ i e, acc = some (i, e) ∧ e ≤ abs (s - l[j].1)) ∧
   (∀ i e, acc = some (i, e) →
-      ∃ hl : i < l.length, i < n ∧ e = |s - l[i].1| ∧ Matches s l[i].1 l[i].2)
+      ∃ hl : i < l.length, i < n ∧ e = abs (s - l[i].1) ∧ Matches s l[i].1 l[i].2)
 
-theorem bestFrom_good (s : ℝ) (l : List (ℝ × ℝ)) :
-    ∀ (n : ℕ) (acc : Option (ℕ × ℝ)), n + (l.drop n).length = l.length → Good s l n acc →
-      Good s l l.length (bestFrom s n acc (l.drop n)) := by
+theorem step_good (s : R) (l : List (R × R)) (n : Nat) (hn : n < l.length) (acc : Option (Nat × R))
+    (hg : Good s l n acc) : Good s l (n + 1) (step s n l[n] acc) := by
+  obtain ⟨g1, g2⟩ := hg
+  unfold Matches at *
+  cases acc with
+  | none =>
+    have g1' : ∀ j, j < n → ∀ hl : j < l.length, ¬ abs (s - l[j].1) ≤ l[j].2 :=
+      fun j hj hl hm => by obtain ⟨_, _, h, _⟩ := g1 j hj hl hm; cases h
+    simp only [step]; split
+    · refine ⟨fun j hj hl hm => ⟨n, _, rfl, ?_⟩, fun i e he => ?_⟩
+      · by_cases hjn : j < n
+        · exact absurd hm (g1' j hjn hl)
+        · have : j = n := by omega
+          subst this; unfold Matches at hm; grind
+      · cases he; exact ⟨hn, by omega, rfl, by assumption⟩
+    · refine ⟨fun j hj hl hm => ?_, fun i e he => by cases he⟩
+      by_cases hjn : j < n
+      · exact absurd hm (g1' j hjn hl)
+      · have : j = n := by omega
+        subst this; contradiction
+  | some p =>
+    obtain ⟨i₀, e₀⟩ := p
+    obtain ⟨hl₀, hi₀, he₀, hm₀⟩ := g2 i₀ e₀ rfl
+    have g1' : ∀ j, j < n → ∀ hl : j < l.length, abs (s - l[j].1) ≤ l[j].2 →
+        e₀ ≤ abs (s - l[j].1) :=
+      fun j hj hl hm => by obtain ⟨_, _, h, hle⟩ := g1 j hj hl hm; cases h; exact hle
+    simp only [step]; split
+    · rename_i c
+      refine ⟨fun j hj hl hm => ⟨n, _, rfl, ?_⟩, fun i e he => ?_⟩
+      · by_cases hjn : j < n
+        · have := g1' j hjn hl hm; grind
+        · have : j = n := by omega
+          subst this; unfold Matches at hm; grind
+      · cases he; exact ⟨hn, by omega, rfl, c.1⟩
+    · rename_i c
+      refine ⟨fun j hj hl hm => ⟨i₀, e₀, rfl, ?_⟩, fun i e he => ?_⟩
+      · by_cases hjn : j < n
+        · exact g1' j hjn hl hm
+        · have : j = n := by omega
+          subst this; unfold Matches at hm; grind
+      · cases he; exact ⟨hl₀, by omega, he₀, hm₀⟩
+
+theorem best_good (s : R) (l : List (R × R)) : Good s l l.length (best s l) := by
+  suffices ∀ n acc, n + (l.drop n).length = l.length → Good s l n acc →
+      Good s l l.length (bestFrom s n acc (l.drop n)) from
+    this 0 none (by simp) ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ _ h => by simp at h⟩
   intro n
   induction h : l.length - n generalizing n with
   | zero =>
     intro acc hn hg
-    have : (l.drop n).length = 0 := by omega
-    rw [List.length_eq_zero_iff.mp this]
-    simp only [bestFrom]
-    have : n = l.length := by simp at this; omega
-    rwa [← this]
+    have : l.drop n = [] := List.drop_eq_nil_of_le (by omega)
+    rw [this]; simp only [bestFrom]; rwa [show n = l.length by simp at this; omega] at hg
   | succ m ih =>
     intro acc hn hg
     have hlt : n < l.length := by omega
     rw [List.drop_eq_getElem_cons hlt]
-    obtain ⟨g1, g2⟩ := hg
-    cases acc with
-    | none =>
-      simp only [bestFrom, List.get_eq_getElem]
-      apply ih (n + 1) (by omega) _ (by simp; omega)
-      have g1' : ∀ j, j < n → ∀ hl : j < l.length, ¬ Matches s l[j].1 l[j].2 := by
-        intro j hj hl hm
-        obtain ⟨i, e, he, _⟩ := g1 j hj hl hm
-        exact Option.noConfusion he
-      by_cases c : |s - l[n].1| ≤ l[n].2
-      · rw [if_pos c]
-        constructor
-        · intro j hj hl hm
-          refine ⟨n, |s - l[n].1|, rfl, ?_⟩
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
-          · exact absurd hm (g1' j hj hl)
-          · subst hj; exact le_rfl
-        · intro i e he
-          simp only [Option.some.injEq, Prod.mk.injEq] at he
-          obtain ⟨rfl, rfl⟩ := he
-          exact ⟨hlt, by omega, rfl, c⟩
-      · rw [if_neg c]
-        constructor
-        · intro j hj hl hm
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
-          · exact absurd hm (g1' j hj hl)
-          · subst hj; exact absurd hm c
-        · intro i e he; exact Option.noConfusion he
-    | some p =>
-      obtain ⟨i₀, e₀⟩ := p
-      simp only [bestFrom, List.get_eq_getElem]
-      apply ih (n + 1) (by omega) _ (by simp; omega)
-      obtain ⟨hl₀, hi₀, he₀, hm₀⟩ := g2 i₀ e₀ rfl
-      have g1' : ∀ j, j < n → ∀ hl : j < l.length, Matches s l[j].1 l[j].2 →
-          e₀ ≤ |s - l[j].1| := by
-        intro j hj hl hm
-        obtain ⟨i, e, he, hle⟩ := g1 j hj hl hm
-        simp only [Option.some.injEq, Prod.mk.injEq] at he
-        rw [he.2]; exact hle
-      by_cases c : |s - l[n].1| ≤ l[n].2 ∧ |s - l[n].1| < e₀
-      · rw [if_pos c]
-        constructor
-        · intro j hj hl hm
-          refine ⟨n, |s - l[n].1|, rfl, ?_⟩
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
-          · linarith [g1' j hj hl hm, c.2]
-          · subst hj; exact le_rfl
-        · intro i e he
-          simp only [Option.some.injEq, Prod.mk.injEq] at he
-          obtain ⟨rfl, rfl⟩ := he
-          exact ⟨hlt, by omega, rfl, c.1⟩
-      · rw [if_neg c]
-        constructor
-        · intro j hj hl hm
-          refine ⟨i₀, e₀, rfl, ?_⟩
-          rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
-          · exact g1' j hj hl hm
-          · subst hj
-            push_neg at c
-            exact c hm
-        · intro i e he
-          simp only [Option.some.injEq, Prod.mk.injEq] at he
-          obtain ⟨rfl, rfl⟩ := he
-          exact ⟨hl₀, by omega, he₀, hm₀⟩
-
-theorem best_good (s : ℝ) (l : List (ℝ × ℝ)) : Good s l l.length (best s l) := by
-  unfold best
-  have := bestFrom_good s l 0 none (by simp) ⟨fun j h => absurd h (Nat.not_lt_zero _),
-    fun i e h => by simp at h⟩
-  simpa using this
+    exact ih (n + 1) (by omega) _ (by simp; omega) (step_good s l n hlt acc hg)
 
 /-- A returned best match is a match, and no requested aspect is closer. -/
-theorem best_some (s : ℝ) (l : List (ℝ × ℝ)) (i : ℕ) (e : ℝ) (h : best s l = some (i, e)) :
-    ∃ hl : i < l.length, e = |s - l[i].1| ∧ Matches s l[i].1 l[i].2 ∧
-      ∀ j (hj : j < l.length), Matches s l[j].1 l[j].2 → e ≤ |s - l[j].1| := by
+theorem best_some (s : R) (l : List (R × R)) (i : Nat) (e : R) (h : best s l = some (i, e)) :
+    ∃ hl : i < l.length, e = abs (s - l[i].1) ∧ Matches s l[i].1 l[i].2 ∧
+      ∀ j (hj : j < l.length), Matches s l[j].1 l[j].2 → e ≤ abs (s - l[j].1) := by
   obtain ⟨g1, g2⟩ := best_good s l
   obtain ⟨hl, _, hev, hm⟩ := g2 i e h
   refine ⟨hl, hev, hm, fun j hj hmj => ?_⟩
-  obtain ⟨i', e', he', hle⟩ := g1 j hj hj hmj
-  rw [h] at he'
-  simp only [Option.some.injEq, Prod.mk.injEq] at he'
-  rw [he'.2]
-  exact hle
+  obtain ⟨_, _, he', hle⟩ := g1 j hj hj hmj
+  rw [h] at he'; cases he'; exact hle
 
 /-- No best match iff no requested aspect matches. -/
-theorem best_none (s : ℝ) (l : List (ℝ × ℝ)) :
+theorem best_none (s : R) (l : List (R × R)) :
     best s l = none ↔ ∀ j (hj : j < l.length), ¬ Matches s l[j].1 l[j].2 := by
   obtain ⟨g1, g2⟩ := best_good s l
   constructor
-  · intro h j hj hm
-    obtain ⟨i, e, he, _⟩ := g1 j hj hj hm
-    rw [h] at he
-    exact Option.noConfusion he
+  · intro h j hj hm; obtain ⟨_, _, he, _⟩ := g1 j hj hj hm; rw [h] at he; cases he
   · intro h
     cases hb : best s l with
     | none => rfl
-    | some p =>
-      obtain ⟨i, e⟩ := p
-      obtain ⟨hl, _, _, hm⟩ := g2 i e hb
-      exact absurd hm (h i hl)
+    | some p => obtain ⟨hl, _, _, hm⟩ := g2 p.1 p.2 hb; exact absurd hm (h p.1 hl)
 
 /-- Strength in percent: linear from 100 at exact to 0 at the orb's edge, rounded half up. -/
-noncomputable def strength (dev orb : ℝ) : ℤ :=
+noncomputable def strength (dev orb : R) : Int :=
   if orb ≤ 0 then (if dev = 0 then 100 else 0)
   else if orb ≤ dev then 0
   else Spec.Zodiac.roundHalfUp (100 * (1 - dev / orb))
 
-theorem strength_range (dev orb : ℝ) (h : 0 ≤ dev) : 0 ≤ strength dev orb ∧ strength dev orb ≤ 100 := by
+theorem strength_range (dev orb : R) (h : 0 ≤ dev) :
+    0 ≤ strength dev orb ∧ strength dev orb ≤ 100 := by
   unfold strength
-  by_cases h1 : orb ≤ 0
-  · rw [if_pos h1]; split_ifs <;> norm_num
-  · rw [if_neg h1]
-    by_cases h2 : orb ≤ dev
-    · rw [if_pos h2]; norm_num
-    rw [if_neg h2]
-    unfold Spec.Zodiac.roundHalfUp
-    push_neg at h1 h2
-    have q0 : 0 ≤ dev / orb := div_nonneg h (le_of_lt h1)
-    have q1 : dev / orb < 1 := (div_lt_one h1).mpr h2
-    constructor
-    · exact Int.floor_nonneg.mpr (by linarith)
-    · have : ⌊100 * (1 - dev / orb) + 1 / 2⌋ < 101 := Int.floor_lt.mpr (by push_cast; linarith)
-      omega
+  split
+  · split <;> omega
+  · split
+    · omega
+    · have q0 := div_le_div h (show 0 < orb by grind)
+      have q1 := div_lt_div (show dev < orb by grind) (show 0 < orb by grind)
+      have : orb / orb = 1 := by grind
+      have := Spec.Zodiac.le_floor (n := 0) (x := 100 * (1 - dev / orb) + 1 / 2) (by grind)
+      have := Spec.Zodiac.floor_lt (n := 101) (x := 100 * (1 - dev / orb) + 1 / 2) (by grind)
+      unfold Spec.Zodiac.roundHalfUp; omega
 
 /-! ## Applying and separating -/
 
+/-- `P` holds on some interval `(0, δ)`. -/
+def Soon (P : R → Prop) : Prop := ∃ δ, 0 < δ ∧ ∀ t, 0 < t → t < δ → P t
+
+theorem Soon.and {P Q : R → Prop} (hp : Soon P) (hq : Soon Q) : Soon fun t => P t ∧ Q t := by
+  obtain ⟨a, a0, ha⟩ := hp; obtain ⟨b, b0, hb⟩ := hq
+  rcases Std.le_total (a := a) (b := b) with h | h
+  · exact ⟨a, a0, fun t t0 t1 => ⟨ha t t0 t1, hb t t0 (by grind)⟩⟩
+  · exact ⟨b, b0, fun t t0 t1 => ⟨ha t t0 (by grind), hb t t0 t1⟩⟩
+
+/-- `w t` stays inside `(−c, c)` for small `t > 0`. -/
+theorem soon_small {c : R} (w : R) (hc : 0 < c) : Soon fun t => -c < w * t ∧ w * t < c := by
+  have hw := le_abs w; have hb : 0 < abs w + 1 := by have := abs_nonneg w; grind
+  have : 0 < c / (abs w + 1) := by have := mul_pos' hc (inv_pos' hb); grind
+  refine ⟨c / (abs w + 1), this, fun t t0 t1 => ?_⟩
+  have := Lean.Grind.OrderedRing.mul_lt_mul_of_pos_right t1 hb
+  have : c / (abs w + 1) * (abs w + 1) = c := by grind
+  have := Lean.Grind.OrderedRing.mul_le_mul_of_nonneg_right hw.1 (Std.le_of_lt t0)
+  have := Lean.Grind.OrderedRing.mul_le_mul_of_nonneg_right hw.2 (Std.le_of_lt t0)
+  grind
+
 /-- Right derivative of `t ↦ |a + b t|` at 0. -/
-noncomputable def absRate (a b : ℝ) : ℝ := if a = 0 then |b| else if 0 < a then b else -b
+noncomputable def absRate (a b : R) : R := if a = 0 then abs b else if 0 < a then b else -b
 
-theorem abs_local (a b : ℝ) :
-    ∃ δ > 0, ∀ t, 0 < t → t < δ → |a + b * t| = |a| + absRate a b * t := by
+theorem abs_local (a b : R) : Soon fun t => abs (a + b * t) = abs a + absRate a b * t := by
   unfold absRate
-  rcases lt_trichotomy a 0 with h | h | h
-  · refine ⟨-a / (|b| + 1), div_pos (by linarith) (by positivity), fun t t0 t1 => ?_⟩
-    rw [if_neg h.ne, if_neg (not_lt.mpr h.le)]
-    have hb : |b| * t < -a := by
-      rw [lt_div_iff₀ (by positivity)] at t1
-      nlinarith [abs_nonneg b]
-    have : b * t ≤ |b| * t := mul_le_mul_of_nonneg_right (le_abs_self b) t0.le
-    rw [abs_of_neg (by linarith), abs_of_neg h]
-    ring
-  · subst h
-    refine ⟨1, one_pos, fun t t0 _ => ?_⟩
-    simp [abs_mul, abs_of_pos t0]
-  · refine ⟨a / (|b| + 1), div_pos h (by positivity), fun t t0 t1 => ?_⟩
-    rw [if_neg h.ne', if_pos h]
-    have hb : |b| * t < a := by
-      rw [lt_div_iff₀ (by positivity)] at t1
-      nlinarith [abs_nonneg b]
-    have : -(|b| * t) ≤ b * t := by
-      have := neg_abs_le b
-      nlinarith
-    rw [abs_of_pos (by linarith), abs_of_pos h]
+  by_cases h0 : a = 0
+  · subst h0
+    exact ⟨1, by grind, fun t t0 _ => by
+      dsimp only
+      rw [show (0 : R) + b * t = b * t by grind, if_pos rfl, abs_mul,
+        abs_of_nonneg (Std.le_of_lt t0), abs_of_nonneg (show (0 : R) ≤ 0 by grind)]
+      grind⟩
+  · obtain ⟨δ, δ0, hδ⟩ := soon_small b (show 0 < abs a by unfold abs; split <;> grind)
+    refine ⟨δ, δ0, fun t t0 t1 => ?_⟩
+    have := hδ t t0 t1; dsimp only at *; rw [if_neg h0]
+    rcases Std.le_total (a := 0) (b := a) with h | h
+    · rw [abs_of_nonneg h] at this
+      rw [abs_of_nonneg h, abs_of_nonneg (show 0 ≤ a + b * t by grind), if_pos (by grind)]
+    · rw [abs_of_neg (by grind)] at this
+      rw [abs_of_neg (show a < 0 by grind), abs_of_neg (show a + b * t < 0 by grind),
+        if_neg (by grind)]
+      grind
 
-/-- Signed difference `x` and relative speed `w`: the right derivative of the separation
-`|signedDeg (x + w t)|` at 0. At the opposition point (`signedDeg x = −180`) the separation can
-only decrease. -/
-noncomputable def sepRate (x w : ℝ) : ℝ :=
-  if signedDeg x = -180 then -|w| else absRate (signedDeg x) w
+/-- Right derivative at 0 of the separation `|signedDeg (x + w t)|` for signed difference `x` and
+relative speed `w`. At the opposition point (`signedDeg x = −180`) it can only decrease. -/
+noncomputable def sepRate (x w : R) : R :=
+  if signedDeg x = -180 then -abs w else absRate (signedDeg x) w
 
-theorem sep_local (x w : ℝ) :
-    ∃ δ > 0, ∀ t, 0 < t → t < δ →
-      |signedDeg (x + w * t)| = |signedDeg x| + sepRate x w * t := by
-  obtain ⟨k, hk⟩ := signedDeg_congr x
-  obtain ⟨h0, h1⟩ := signedDeg_range x
-  set y := signedDeg x with hy
+theorem sep_local (x w : R) :
+    Soon fun t => abs (signedDeg (x + w * t)) = abs (signedDeg x) + sepRate x w * t := by
+  obtain ⟨k, hk⟩ := signedDeg_congr x; have := signedDeg_range x
   unfold sepRate
-  rw [← hy]
-  by_cases hb : y = -180
-  · rw [if_pos hb, hb]
-    refine ⟨180 / (|w| + 1), div_pos (by norm_num) (by positivity), fun t t0 t1 => ?_⟩
-    have hwt : |w| * t < 180 := by
-      rw [lt_div_iff₀ (by positivity)] at t1
-      nlinarith [abs_nonneg w]
-    rcases le_or_gt 0 w with hw | hw
-    · have hwt' : w * t < 180 := by rwa [abs_of_nonneg hw] at hwt
-      have hp : 0 ≤ w * t := mul_nonneg hw t0.le
-      have : signedDeg (x + w * t) = -180 + w * t :=
-        signedDeg_unique _ _ k (by linarith) (by linarith) (by linarith [hk, hb])
-      rw [this, abs_of_nonneg hw, abs_of_neg (show -180 + w * t < 0 by linarith),
-        show |(-180 : ℝ)| = 180 by norm_num]
-      ring
-    · have hwt' : -w * t < 180 := by rwa [abs_of_neg hw] at hwt
-      have hn : w * t < 0 := mul_neg_of_neg_of_pos hw t0
-      have : signedDeg (x + w * t) = 180 + w * t :=
-        signedDeg_unique _ _ (k - 1) (by linarith) (by linarith)
-          (by push_cast; linarith [hk, hb])
-      rw [this, abs_of_neg hw, abs_of_pos (show 0 < 180 + w * t by linarith),
-        show |(-180 : ℝ)| = 180 by norm_num]
-      ring
+  by_cases hb : signedDeg x = -180
+  · obtain ⟨δ, δ0, hδ⟩ := soon_small w (show (0 : R) < 180 by grind)
+    refine ⟨δ, δ0, fun t t0 t1 => ?_⟩
+    have := hδ t t0 t1; dsimp only at *; rw [if_pos hb, hb]
+    rcases Std.le_total (a := 0) (b := w) with hw | hw
+    · have := mul_nonneg' hw (Std.le_of_lt t0)
+      rw [signedDeg_unique _ (-180 + w * t) k (by grind) (by grind) (by grind)]
+      unfold abs; repeat' split
+      all_goals grind
+    · have := Lean.Grind.OrderedRing.mul_le_mul_of_nonneg_right hw (Std.le_of_lt t0)
+      by_cases hw0 : w = 0
+      · subst hw0
+        rw [signedDeg_unique _ (-180 + 0 * t) k (by grind) (by grind) (by grind)]
+        unfold abs; repeat' split
+        all_goals grind
+      · have := mul_pos' (show 0 < -w by grind) t0
+        rw [signedDeg_unique _ (180 + w * t) (k - 1) (by grind) (by grind) (by grind)]
+        unfold abs; repeat' split
+        all_goals grind
   · rw [if_neg hb]
-    have hy0 : -180 < y := lt_of_le_of_ne h0 (Ne.symm hb)
-    obtain ⟨δ, δ0, hδ⟩ := abs_local y w
-    set m := min (y + 180) (180 - y)
-    have m0 : 0 < m := lt_min (by linarith) (by linarith)
-    refine ⟨min δ (m / (|w| + 1)), lt_min δ0 (div_pos m0 (by positivity)), fun t t0 t1 => ?_⟩
-    have t1' : t < m / (|w| + 1) := lt_of_lt_of_le t1 (min_le_right _ _)
-    have hwt : |w| * t < m := by
-      rw [lt_div_iff₀ (by positivity)] at t1'
-      nlinarith [abs_nonneg w]
-    have hwa : |w * t| < m := by rwa [abs_mul, abs_of_pos t0]
-    have ma := min_le_left (y + 180) (180 - y)
-    have mb := min_le_right (y + 180) (180 - y)
-    have := abs_lt.mp hwa
-    have : signedDeg (x + w * t) = y + w * t :=
-      signedDeg_unique _ _ k (by linarith) (by linarith) (by linarith [hk])
-    rw [this]
-    exact hδ t t0 (lt_of_lt_of_le t1 (min_le_left _ _))
+    obtain ⟨δ, δ0, hδ⟩ := (abs_local (signedDeg x) w).and
+      ((soon_small w (show 0 < signedDeg x + 180 by grind)).and
+        (soon_small w (show 0 < 180 - signedDeg x by grind)))
+    refine ⟨δ, δ0, fun t t0 t1 => ?_⟩
+    have := hδ t t0 t1; dsimp only at *
+    rw [signedDeg_unique _ (signedDeg x + w * t) k (by grind) (by grind) (by grind)]
+    exact this.1
 
 /-- Deviation from the exact aspect angle `A` at time `t` (days) for bodies at `a + v₁ t` and
 `b + v₂ t`. -/
-noncomputable def dev (a b v₁ v₂ A t : ℝ) : ℝ := |separation (a + v₁ * t) (b + v₂ * t) - A|
+noncomputable def dev (a b v₁ v₂ A t : R) : R := abs (separation (a + v₁ * t) (b + v₂ * t) - A)
 
 /-- Its right derivative at 0. -/
-noncomputable def devRate (a b v₁ v₂ A : ℝ) : ℝ :=
+noncomputable def devRate (a b v₁ v₂ A : R) : R :=
   absRate (separation a b - A) (sepRate (b - a) (v₂ - v₁))
 
 /-- The deviation is exactly linear right after now. -/
-theorem dev_local (a b v₁ v₂ A : ℝ) :
-    ∃ δ > 0, ∀ t, 0 < t → t < δ →
-      dev a b v₁ v₂ A t = dev a b v₁ v₂ A 0 + devRate a b v₁ v₂ A * t := by
-  obtain ⟨δ₁, δ₁0, h₁⟩ := sep_local (b - a) (v₂ - v₁)
-  obtain ⟨δ₂, δ₂0, h₂⟩ := abs_local (separation a b - A) (sepRate (b - a) (v₂ - v₁))
-  refine ⟨min δ₁ δ₂, lt_min δ₁0 δ₂0, fun t t0 t1 => ?_⟩
-  unfold dev devRate
-  have e : b + v₂ * t - (a + v₁ * t) = (b - a) + (v₂ - v₁) * t := by ring
-  unfold separation at *
-  rw [e, h₁ t t0 (lt_of_lt_of_le t1 (min_le_left _ _))]
-  simp only [mul_zero, add_zero]
-  rw [show |signedDeg (b - a)| + sepRate (b - a) (v₂ - v₁) * t - A =
-      (|signedDeg (b - a)| - A) + sepRate (b - a) (v₂ - v₁) * t by ring]
-  exact h₂ t t0 (lt_of_lt_of_le t1 (min_le_right _ _))
+theorem dev_local (a b v₁ v₂ A : R) :
+    Soon fun t => dev a b v₁ v₂ A t = dev a b v₁ v₂ A 0 + devRate a b v₁ v₂ A * t := by
+  obtain ⟨δ, δ0, h⟩ := (sep_local (b - a) (v₂ - v₁)).and
+    (abs_local (separation a b - A) (sepRate (b - a) (v₂ - v₁)))
+  refine ⟨δ, δ0, fun t t0 t1 => ?_⟩
+  obtain ⟨h1, h2⟩ := h t t0 t1; dsimp only at *
+  unfold dev devRate separation at *
+  rw [show b + v₂ * t - (a + v₁ * t) = b - a + (v₂ - v₁) * t by grind, h1,
+    show b + v₂ * 0 - (a + v₁ * 0) = b - a by grind, ← h2]
+  congr 1; grind
 
 /-- Applying (the deviation shrinks right after now) iff the rate is negative. -/
-theorem applying_iff (a b v₁ v₂ A : ℝ) :
-    (∃ δ > 0, ∀ t, 0 < t → t < δ → dev a b v₁ v₂ A t < dev a b v₁ v₂ A 0) ↔
-      devRate a b v₁ v₂ A < 0 := by
-  obtain ⟨δ, δ0, h⟩ := dev_local a b v₁ v₂ A
+theorem applying_iff (a b v₁ v₂ A : R) :
+    Soon (fun t => dev a b v₁ v₂ A t < dev a b v₁ v₂ A 0) ↔ devRate a b v₁ v₂ A < 0 := by
   constructor
-  · rintro ⟨δ', δ'0, h'⟩
-    by_contra hr
-    push_neg at hr
-    have hm := lt_min δ0 δ'0
-    have tδ : min δ δ' / 2 < δ := by have := min_le_left δ δ'; linarith
-    have tδ' : min δ δ' / 2 < δ' := by have := min_le_right δ δ'; linarith
-    have t0 : 0 < min δ δ' / 2 := by positivity
-    have := h' _ t0 tδ'
-    rw [h _ t0 tδ] at this
-    nlinarith
+  · intro hs
+    obtain ⟨δ, δ0, h⟩ := (dev_local a b v₁ v₂ A).and hs
+    have : δ = 2 * (δ / 2) := by grind
+    have := h (δ / 2) (by grind) (by grind); dsimp only at this
+    exact Classical.byContradiction fun c => by
+      have := mul_nonneg' (show 0 ≤ devRate a b v₁ v₂ A by grind) (show (0 : R) ≤ δ / 2 by grind)
+      grind
   · intro hr
-    exact ⟨δ, δ0, fun t t0 t1 => by rw [h t t0 t1]; nlinarith⟩
+    obtain ⟨δ, δ0, h⟩ := dev_local a b v₁ v₂ A
+    exact ⟨δ, δ0, fun t t0 t1 => by
+      have := mul_pos' (show 0 < -devRate a b v₁ v₂ A by grind) t0; have := h t t0 t1; grind⟩
 
 /-- Equal speeds never apply: the configuration is rigid. -/
-theorem devRate_equal_speeds (a b v A : ℝ) : devRate a b v v A = 0 := by
-  unfold devRate sepRate absRate
-  simp
+theorem devRate_equal_speeds (a b v A : R) : devRate a b v v A = 0 := by
+  have : v - v = 0 := by grind
+  unfold devRate sepRate absRate; rw [this]; unfold abs; repeat' split
+  all_goals grind
 
 /-! ## Out of sign -/
 
-/-- Aspect types in main's order: conjunction, sextile, square, trine, opposition, semi-sextile,
-semi-square, quintile, sesquiquadrate, biquintile, quincunx, septile, novile, decile. -/
-def signSeparations : Fin 14 → List ℕ
+/-- Admissible sign distances per aspect type, in main's order: conjunction, sextile, square,
+trine, opposition, semi-sextile, semi-square, quintile, sesquiquadrate, biquintile, quincunx,
+septile, novile, decile. -/
+def signSeparations : Fin 14 → List Nat
   | 0 => [0]
   | 1 => [2, 10]
   | 2 => [3, 9]
@@ -480,7 +369,7 @@ def signSeparations : Fin 14 → List ℕ
   | _ => [1, 2, 10, 11]
 
 /-- Angles of the aspects that are whole multiples of a sign, in signs. -/
-def harmonicSigns : Fin 14 → Option ℕ
+def harmonicSigns : Fin 14 → Option Nat
   | 0 => some 0
   | 1 => some 2
   | 2 => some 3
@@ -508,10 +397,9 @@ theorem exact_in_sign :
 
 /-! ## Patterns
 
-An aspect relation `R` on bodies (`R a b` read as "the pair is in this aspect"), symmetric as
-detected aspects are unordered pairs. -/
+On a symmetric aspect relation (`tri a b`: the pair is in trine, …). -/
 
-variable {β : Type*} (conj sext sq tri opp qx : β → β → Prop)
+variable {β : Type} (sext sq tri opp qx : β → β → Prop)
 
 /-- Three bodies pairwise in trine. -/
 def GrandTrine (a b c : β) : Prop := tri a b ∧ tri b c ∧ tri a c
@@ -520,8 +408,7 @@ def GrandTrine (a b c : β) : Prop := tri a b ∧ tri b c ∧ tri a c
 def TSquare (a b c : β) : Prop := opp a b ∧ sq a c ∧ sq b c
 
 /-- Two oppositions on disjoint pairs and the four squares between them. -/
-def GrandCross (a b c d : β) : Prop :=
-  opp a b ∧ opp c d ∧ sq a c ∧ sq a d ∧ sq b c ∧ sq b d
+def GrandCross (a b c d : β) : Prop := opp a b ∧ opp c d ∧ sq a c ∧ sq a d ∧ sq b c ∧ sq b d
 
 /-- A sextile base `a–b` and quincunxes from both ends to the apex `c`. -/
 def Yod (a b c : β) : Prop := sext a b ∧ qx a c ∧ qx b c
@@ -533,7 +420,7 @@ def Kite (a b c d : β) : Prop := GrandTrine tri a b c ∧ opp a d ∧ sext d b 
 def MysticRectangle (a b c d : β) : Prop :=
   opp a b ∧ opp c d ∧ tri a c ∧ tri b d ∧ sext a d ∧ sext b c
 
-/-- A grand cross holds four T-squares, one per opposition end pair and apex. -/
+/-- A grand cross holds four T-squares, one per opposition and apex. -/
 theorem grandCross_tSquares (a b c d : β) (h : GrandCross sq opp a b c d)
     (symm : ∀ x y, sq x y → sq y x) :
     TSquare sq opp a b c ∧ TSquare sq opp a b d ∧ TSquare sq opp c d a ∧
@@ -542,55 +429,43 @@ theorem grandCross_tSquares (a b c d : β) (h : GrandCross sq opp a b c d)
   exact ⟨⟨hab, hac, hbc⟩, ⟨hab, had, hbd⟩, ⟨hcd, symm _ _ hac, symm _ _ had⟩,
     ⟨hcd, symm _ _ hbc, symm _ _ hbd⟩⟩
 
-/-- A kite contains its grand trine. -/
-theorem kite_grandTrine (a b c d : β) (h : Kite sext tri opp a b c d) : GrandTrine tri a b c :=
-  h.1
+/-! ### Exact realisations on the circle (none of the patterns is vacuous) -/
 
-/-! ### Exact realisations on the circle
-
-Every pattern is realised with zero deviation, so none of the definitions is vacuous. -/
-
-theorem sep_shift (x d : ℝ) (k : ℤ) (h0 : -180 ≤ d) (h1 : d < 180) :
-    separation x (x + d + 360 * k) = |d| := by
+/-- A body `d ∈ [0, 180]` ahead of or behind `x`, up to whole turns, is `d` away. -/
+theorem sep_shift (x y d : R) (k : Int) (h0 : 0 ≤ d) (h1 : d ≤ 180)
+    (h : y = x + d + 360 * k ∨ y = x - d + 360 * k) : separation x y = d := by
   unfold separation
-  rw [show x + d + 360 * k - x = d + 360 * k by ring, signedDeg_add_turns,
-    signedDeg_unique d d 0 h0 h1 (by simp)]
+  rcases h with h | h
+  · by_cases hd : d < 180
+    · rw [signedDeg_unique _ d k (by grind) hd (by grind), abs_of_nonneg h0]
+    · rw [signedDeg_unique _ (-180) (k + 1) (by grind) (by grind) (by grind),
+        abs_of_neg (by grind)]; grind
+  · by_cases hd : d = 0
+    · rw [signedDeg_unique _ 0 k (by grind) (by grind) (by grind), abs_of_nonneg (by grind)]; grind
+    · rw [signedDeg_unique _ (-d) k (by grind) (by grind) (by grind), abs_of_neg (by grind)]; grind
 
 /-- Bodies at `x`, `x + 120`, `x + 240`: all three separations are 120°. -/
-theorem exact_grandTrine (x : ℝ) :
+theorem exact_grandTrine (x : R) :
     separation x (x + 120) = 120 ∧ separation (x + 120) (x + 240) = 120 ∧
-      separation x (x + 240) = 120 := by
-  refine ⟨?_, ?_, ?_⟩
-  · simpa using sep_shift x 120 0 (by norm_num) (by norm_num)
-  · simpa [show x + 240 = x + 120 + 120 by ring] using
-      sep_shift (x + 120) 120 0 (by norm_num) (by norm_num)
-  · have := sep_shift x (-120) 1 (by norm_num) (by norm_num)
-    rw [show x + -120 + 360 * ((1 : ℤ) : ℝ) = x + 240 by push_cast; ring] at this
-    rw [this]; norm_num
+      separation x (x + 240) = 120 :=
+  ⟨sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind)),
+    sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind)),
+    sep_shift _ _ _ 1 (by grind) (by grind) (.inr (by grind))⟩
 
 /-- Bodies at `x`, `x + 180` and the apex `x + 90`: a T-square, exact. -/
-theorem exact_tSquare (x : ℝ) :
+theorem exact_tSquare (x : R) :
     separation x (x + 180) = 180 ∧ separation x (x + 90) = 90 ∧
-      separation (x + 180) (x + 90) = 90 := by
-  refine ⟨?_, ?_, ?_⟩
-  · have := sep_shift x (-180) 1 (by norm_num) (by norm_num)
-    rw [show x + -180 + 360 * ((1 : ℤ) : ℝ) = x + 180 by push_cast; ring] at this
-    rw [this]; norm_num
-  · simpa using sep_shift x 90 0 (by norm_num) (by norm_num)
-  · have := sep_shift (x + 180) (-90) 0 (by norm_num) (by norm_num)
-    rw [show x + 180 + -90 + 360 * ((0 : ℤ) : ℝ) = x + 90 by push_cast; ring] at this
-    rw [this]; norm_num
+      separation (x + 180) (x + 90) = 90 :=
+  ⟨sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind)),
+    sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind)),
+    sep_shift _ _ _ 0 (by grind) (by grind) (.inr (by grind))⟩
 
 /-- Bodies at `x`, `x + 60` and the apex `x + 210`: a Yod, exact. -/
-theorem exact_yod (x : ℝ) :
+theorem exact_yod (x : R) :
     separation x (x + 60) = 60 ∧ separation x (x + 210) = 150 ∧
-      separation (x + 60) (x + 210) = 150 := by
-  refine ⟨?_, ?_, ?_⟩
-  · simpa using sep_shift x 60 0 (by norm_num) (by norm_num)
-  · have := sep_shift x (-150) 1 (by norm_num) (by norm_num)
-    rw [show x + -150 + 360 * ((1 : ℤ) : ℝ) = x + 210 by push_cast; ring] at this
-    rw [this]; norm_num
-  · simpa [show x + 210 = x + 60 + 150 by ring] using
-      sep_shift (x + 60) 150 0 (by norm_num) (by norm_num)
+      separation (x + 60) (x + 210) = 150 :=
+  ⟨sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind)),
+    sep_shift _ _ _ 1 (by grind) (by grind) (.inr (by grind)),
+    sep_shift _ _ _ 0 (by grind) (by grind) (.inl (by grind))⟩
 
 end Spec.Aspects

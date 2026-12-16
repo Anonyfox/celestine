@@ -6,7 +6,7 @@
      [Spec.Aspects.applying_iff]);
    - orb passes, exact hits, house ingresses and shadows are crossings of λ(t) with fixed levels.
      All levels of one body (every natal point, aspect, both orientations, both orb edges) go into
-     ONE crossings search ([Spec.Transits.levels_union]): the kernel is complete for every level
+     ONE crossings search ([Spec.Search.safe_step], for every level at once): the kernel is complete for every level
      of its sorted target list at once, so the passes of all pairs cost one sweep per body.
    - membership in an orb band [c − o, c + o] changes only at crossings of its edges, and the
      direction of each crossing says which side follows ([Spec.Transits.band_after_crossing]), so

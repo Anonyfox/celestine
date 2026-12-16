@@ -54,7 +54,7 @@ CI (proposal: scripts/rewrite/ci.yml) runs each part only when its inputs change
 ## The ladder (bottom up)
 
 ### 0. Skeleton and gate — [x] done
-Lean project (Lean/mathlib v4.24.0), dune + Melange + esbuild (ESM chunks, CJS), `rewrite:check`
+Lean project (Lean v4.24.0, no dependencies: the spec stands on `formal/Spec/Reals.lean`), dune + Melange + esbuild (ESM chunks, CJS), `rewrite:check`
 (no sorry/axiom/admit; engine lint: spec citation, no test data, no caches/lazy/Atomic/top-level
 refs, >64 float literals need a source header; lake; dune tests; JS tests; size; bench vs main).
 
@@ -219,64 +219,38 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
   - CHANGELOG under a minor version, 0.10.0 (Fox, 2026-12-14: "the cutover will be a MINOR bump
     since were below 1.0 still").
 
-### 14. Self-contained spec: our proofs without Mathlib in the everyday build — [ ] planned
+### 14. Self-contained spec: our proofs on the laws of the reals, no Mathlib — [x] done
 
 Fox, 2026-12-16: "we should only need to prove OUR parts in math here, not the foundation of
-mathematics we build on". Every spec file imports all of Mathlib (≈ 7,400 modules, ≈ 5 GB) for
-real numbers, sin/cos, derivatives and the tactics; a lost cache once cost an hour on every core.
+mathematics we build on". The spec imported all of Mathlib (≈ 7,400 modules, 7.2 GB) for real
+numbers, sin/cos, derivatives and tactics; a lost cache once cost an hour on every core.
 
-**Design.** One interface, `Spec/Reals.lean`: a class `Reals R` stating the real-number laws the
-spec uses, each a textbook theorem. Every spec theorem is proved for any `R` with those laws, in
-plain Lean (its built-in `grind` does ring, field and linear-order reasoning). A separate package,
-`formal/model/` (the only place Mathlib lives), proves `Reals ℝ` from Mathlib: the laws are true of
-the real numbers, so no law is false and every theorem holds for ℝ.
-- Theorems rest on Lean's three standard axioms only; the laws are hypotheses, not axioms.
-- Claim: "our formulas are proven from N stated real-number laws, machine-checked against Mathlib's
-  construction of ℝ".
+**Design.** `formal/Spec/Reals.lean`: the class `Reals R` states the facts of real analysis the
+spec uses: ordered field (Lean's `Grind.Field`, `Grind.OrderedRing`, char 0), floor, sqrt, π
+(3 < π < 3.15), sin/cos (addition formulas, Pythagoras, positivity on (0, π), Taylor remainder
+bounds), `arg` (atan2), arcsin, arctan, exp, real powers, derivatives (sum, product, inverse,
+chain, and each function's derivative), the mean value theorem and the intermediate value theorem:
+11 operations, 48 laws. A toolkit of 42 lemmas is proved from them (abs, fract, cast order, floor
+uniqueness, slope bounds, strict monotonicity, `V3` vectors with dot and cross). Every spec
+theorem is proved for any `R` with those laws, in plain Lean 4 (`grind` does ring, field and linear
+reasoning; nonlinear steps are explicit products of nonnegatives). Theorems depend on Lean's three
+standard axioms only.
 
-**Prototype (2026-12-16, scratch).** `Spec/Orbit.lean` (Kepler's equation: unique solution by the
-intermediate value theorem, the a-posteriori certificate by a mean-value bound, the derivative,
-the Halley rotor) re-proved over a 20-law interface: 0.9 s in plain Lean, axioms
-`[propext, Classical.choice, Quot.sound]`. The Mathlib model of those 20 laws checks in 19 s.
-
-**The laws** (draft; each added only when a proof needs it):
-- ordered field (Lean's `Grind.Field`, `Grind.OrderedRing`, linear order);
-- `floor : R → Int` with `floor_le`, `lt_floor_add_one` (zodiac, calendar, normalisation);
-- `sqrt` on x ≥ 0: `sqrt_nonneg`, `sqrt x * sqrt x = x`;
-- `sin`, `cos`, `π`: Pythagoras, addition formulas, values at 0 and π/2, and the Taylor
-  remainder bounds that FastTrig uses (today `Complex.exp_bound`);
-- `arcsin`, `arctan` as inverses on their ranges (houses, observation, ephemeris);
-- derivatives `HasDeriv f d x`: id, const, add, mul, neg, inv, composition with sin, cos, sqrt,
-  arcsin, uniqueness, congruence;
-- completeness, in the three forms the spec uses: the intermediate value theorem, the mean-value
-  inequality (`slope_ge`), positive derivative ⇒ strictly increasing;
-- powers: `x^(3/2)` (dynamics, time) restated as `x * sqrt x`, so no `rpow` law.
-
-3-vectors (dot, cross, the matrices of Dynamics, Moon, Observe) become a small `V3 R` structure in
-`Spec/Reals.lean`, with dot and cross defined by their components: their identities are ring
-identities. Finite sums become `List` folds.
-
-**Steps** (one commit each, `rewrite:check` green after every one):
-1. `Spec/Reals.lean` and `formal/model/` (Mathlib, `Model.lean`: `instance : Reals ℝ`); the
-   gate and CI run the model only when `Spec/Reals.lean` changes.
-2. A statement check: `scripts/rewrite/spec-statements.mjs` extracts every theorem's statement
-   before and after, normalised (ℝ → R, `x^2` → `x*x`), and fails on any other difference, so
-   no theorem gets weaker in the move.
-3. Migrate file by file, leaves first (Orbit, FastTrig, Numerics, Moon, Ephemeris, Frames,
-   Observe, Eclipses, Chart, Progressions, Transits, Events, TimeCalendar, Time, Dynamics, Zodiac,
-   Aspects, Search, Houses), each importing `Spec.Reals` instead of Mathlib. The ≈ 80 nonlinear
-   steps (`nlinarith`, `positivity`; Houses 28, Aspects 16, Search 9) get explicit products of
-   nonnegatives, as in the prototype.
-4. Drop Mathlib from `formal/lakefile.toml`; the static check forbids `import Mathlib` under
-   `formal/Spec`. Delete `formal/.lake/packages` (≈ 5 GB).
-5. Docs: README (formal), REWRITE tricks catalogue (Lean column), AGENTS.md (the claim wording).
-
-**Done when:** `lake build` in `formal/` needs no dependency and takes seconds from clean; the
-model proves `Reals ℝ`; the statement check shows every theorem unchanged up to ℝ → R; no
-`sorry`, no axiom beyond Lean's three.
-
-**Estimate:** two to three days. Risk is concentrated in Houses (735 lines, most nonlinear
-steps) and Search (607 lines, the calculus): migrated last, when the interface has settled.
+**Result (2026-12-16).**
+- `lake build` from clean: 7.8 s wall, no dependencies (was: a 7.2 GB prebuilt Mathlib to fetch first).
+- 19 spec files, 3,624 lines (was 4,078) plus `Reals.lean` (302).
+- Trimmed: restatements of laws, near-duplicates and statements the engine does not use (the
+  value-only chord screen, the old forward calendar kernel, plain Placidus iteration, …) are gone;
+  several hypotheses that only served Mathlib's API are dropped (`reach_stable` for all `s`,
+  `ang_mom_kepler` for `n ≠ 0`, `enter_stable` for all `g`).
+- Strengthened where the trim met a dangling citation: `Spec.Orbit.kepler_eq` (unique solution),
+  `newton_step` (quadratic convergence bound), `state` (position, velocity as the time derivative,
+  vis-viva), `basis` (orthonormal frame), `elements_of_state`; `Spec.Moon.eccentricity_rate` (full
+  ė); `Spec.Frames.combination` (the runtime's multi-argument sin/cos by rotation and complex
+  products); the FastTrig bounds are tighter (|r|¹³/13!, |r|¹⁴/14!).
+- The gate forbids `import Mathlib` and `native_decide` under `formal/Spec`, and every
+  `Spec.<Module>.<name>` cited in the engine, tests, JS and docs must name a Lean declaration
+  (21 stale citations found and fixed on the way).
 
 ## Decisions (Fox, 2026-12-12)
 
@@ -304,12 +278,12 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 | sin/cos multiples by rotation | classical | `Spec.Numerics.sinCosMul_eq` | numerics | 0.77× vs per-term Math.sin (16 multiples) |
 | exact-remainder angle reduction | IEEE fmod exactness | `Spec.Numerics.normDeg_of_rem` | numerics | 0.80× |
 | retrograde = sign(x·ẏ − y·ẋ) | d/dt atan2(y,x) = (xẏ−yẋ)/(x²+y²) | todo | 5, 11 | removes 2 of main's 3 evaluations |
-| one Kepler solve per body: the slow elements' drift by exact partials | implicit differentiation of Kepler's equation | `Spec.Orbit.kepler_partials`, `kepler_partial_k` | 5–7 | every planet 7–10% faster; velocity exact |
-| Halley steps by rotation: (sin F, cos F) carried through the steps, D = F − λ tracked | Halley; attic `Solver`, `Rotor` | `Spec.Orbit.halley_rotor`, `halley_fixed`, `Ecc.residual` | 5–7 | 2 sincos per solve instead of 6; planets 2–5% faster; 1.3e-14 rad vs converged Newton |
+| one Kepler solve per body: the slow elements' drift by exact partials | implicit differentiation of Kepler's equation | `Spec.Orbit.kepler_partials` | 5–7 | every planet 7–10% faster; velocity exact |
+| Halley steps by rotation: (sin F, cos F) carried through the steps, D = F − λ tracked | Halley; attic `Solver`, `Rotor` | `Spec.Orbit.residual`, `kepler_eq` | 5–7 | 2 sincos per solve instead of 6; planets 2–5% faster; 1.3e-14 rad vs converged Newton |
 | JS without bounds-check helpers: Melange `-unsafe`, array literals for fixed sizes, compact argument table | Melange codegen (`Caml_array.get`/`make`) | — (native build keeps checks) | 5–11 | Sun ≈ 0.57×, Moon ≈ 0.75× per call (A/B in one process) |
 | float arrays via `Array.create_float` or literals, never `Array.make` | V8 allocation-site feedback: Melange's one `Caml_array.make` learns generic elements from any record-valued caller, after which every float table it makes boxes its doubles | — | all | getMoonPhase after event searches 16.5 → 11.1 µs |
 | one term list shared by ρ, ℓ, β (each argument product once) | — | `Spec.Frames.combination` | 5–7, 11 | series evaluation 0.80× (Moon), 0.85× (Earth); results identical to 1e-16 |
-| all levels of a body in one crossings sweep; passes from crossing directions | kernel's sorted targets | `Spec.Transits.levels_union`, `band_after_crossing_up/down` | 12 | year of transits 0.11 s (main 6.2 s); 0.11× on passes |
+| all levels of a body in one crossings sweep; passes from crossing directions | kernel's sorted targets | `Spec.Search.safe_step`, `Spec.Transits.band_after_crossing` | 12 | year of transits 0.11 s (main 6.2 s); 0.11× on passes |
 | progressed events = events of the progressed sky mapped by an affine time | — | `Spec.Progressions.progressed_inverse`, `progressed_deriv` | 12 | exact events where main estimated by mean motion |
 | directions as crossings of the progressed Sun with synthetic levels | — | `Spec.Progressions.solar_arc_level` | 12 | all directed pairs in one sweep |
 

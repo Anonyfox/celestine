@@ -1,101 +1,119 @@
-import Mathlib
+import Spec.Reals
 
 /-!
 # The Moon and the lunar points (modules 6 and 7)
 
-The Moon's geocentric position uses the representation of `Spec.Ephemeris`. The base orbit is a
-circle in the J2000 ecliptic at the mean longitude L(T), so ρ, ℓ, β are the classical lunar
-series in log distance, longitude and latitude. The arguments are the Delaunay arguments D, l, l′,
-F, which module 4 derives from the oracle, plus planetary mean longitudes. The amplitudes are
-least squares against the oracle.
-
-Apparent place: the Moon at t − τ seen from Earth at t, plus annual aberration τ v⊕. Since
-P☾(t − τ) − P⊕(t) = G(t − τ) − τ v⊕ + O(τ²), the two τ v⊕ cancel and the apparent geocentric
-vector is G − τ Ġ up to O(τ²) (τ ≈ 1.3 s). This is certified numerically in the tests.
+The Moon's geocentric position uses the representation of `Spec.Ephemeris`: the base orbit is a
+circle in the J2000 ecliptic at the mean longitude L(T), so ρ, ℓ, β are the classical lunar series
+in the Delaunay arguments D, l, l′, F (module 4) and planetary mean longitudes, with amplitudes by
+least squares against the oracle. The apparent geocentric vector is G − τ Ġ up to O(τ²) (the two
+τ v⊕ of light time and annual aberration cancel); certified numerically in the tests.
 
 Lunar points:
-* **Mean node and mean apogee** come from the Delaunay polynomials of module 4: the node is Ω and
-  the perigee ϖ = L − l with L = F + Ω (`mean_longitude`, `mean_perigee`). Lilith is ϖ + 180°.
-* **True node and true apogee (true Lilith)** come from the osculating orbit of the geocentric
-  state (r, v) with μ = G(M⊕ + M☾): angular momentum h = r × v and eccentricity vector
-  e = (v × h)/μ − r/|r|. The ascending node lies along ẑ × h (`node_on_ecliptic`) and the apogee
-  along −e.
-* **Their rates** are exact given the perturbing acceleration a, with v̇ = −μ r/|r|³ + a. A
-  central force adds nothing to ḣ (`momentum_rate`: ḣ = r × a). The Kepler part of d(v × h)/μ is
-  exactly the rate of r/|r| (`kepler_unit_rate`), so ė = (a × h + v × (r × a))/μ
-  (`eccentricity_rate`). The runtime evaluates a from the Sun's tidal acceleration on the
-  Earth–Moon pair: no finite differences.
+* mean node Ω and mean perigee ϖ = F + Ω − l from the Delaunay polynomials (`mean_perigee`);
+  Lilith is ϖ + 180°;
+* true node and true apogee from the osculating orbit of the geocentric state (r, v),
+  μ = G(M⊕ + M☾): h = r × v, e = (v × h)/μ − r/|r|; the ascending node lies along ẑ × h
+  (`node_on_ecliptic`), the apogee along −e;
+* their rates, exact given the perturbing acceleration a in v̇ = −μ r/|r|³ + a:
+  ḣ = r × a (`momentum_rate`) and ė = (a × h + v × (r × a))/μ (`eccentricity_rate`).
 
-Adapted from attic/formal/Principles/LunarAxes.lean (tag rewrite-snapshot-2026-12-12).
+Vectors are `Reals.V3`; `HasDerivV` is the componentwise derivative.
 -/
 
 namespace Spec.Moon
 
-open Matrix
+open Reals Reals.V3
+
+variable {R : Type} [Reals R]
 
 /-- Ecliptic pole. -/
-def zhat : Fin 3 → ℝ := ![0, 0, 1]
+def zhat : V3 R := ⟨0, 0, 1⟩
 
-/-- The ascending node direction ẑ × h lies in the ecliptic (zero z-component) and in the orbit
-    plane (orthogonal to h). -/
-theorem node_on_ecliptic (h : Fin 3 → ℝ) :
-    (zhat ⨯₃ h) 2 = 0 ∧ h ⬝ᵥ (zhat ⨯₃ h) = 0 := by
-  refine ⟨by simp [zhat, cross_apply], ?_⟩
-  exact dot_cross_self zhat h
+/-- The ascending node direction ẑ × h lies in the ecliptic and in the orbit plane. -/
+theorem node_on_ecliptic (h : V3 R) : (cross zhat h).z = 0 ∧ dot h (cross zhat h) = 0 :=
+  ⟨by simp only [cross, zhat]; grind, dot_cross_self zhat h⟩
+
+/-! ## Vector calculus -/
+
+/-- `u` has derivative `d` at `t`, componentwise. -/
+def HasDerivV (u : R → V3 R) (d : V3 R) (t : R) : Prop :=
+  HasDeriv (fun s => (u s).x) d.x t ∧ HasDeriv (fun s => (u s).y) d.y t ∧
+    HasDeriv (fun s => (u s).z) d.z t
+
+/-- Change the function and the value of a derivative to equal ones. -/
+theorem deriv_of {f g : R → R} {d d' t : R} (h : HasDeriv f d t) (hf : ∀ s, f s = g s)
+    (hd : d = d') : HasDeriv g d' t := hd ▸ deriv_congr hf h
+
+theorem deriv_minor {a b c d : R → R} {a' b' c' d' t : R} (ha : HasDeriv a a' t)
+    (hb : HasDeriv b b' t) (hc : HasDeriv c c' t) (hd : HasDeriv d d' t) :
+    HasDeriv (fun s => a s * b s - c s * d s) (a' * b t + a t * b' - (c' * d t + c t * d')) t :=
+  deriv_of (deriv_add (deriv_mul ha hb) (deriv_neg (deriv_mul hc hd))) (fun s => by grind) (by grind)
 
 /-- Product rule for the cross product. -/
-theorem cross_hasDerivAt {u w : ℝ → Fin 3 → ℝ} {u' w' : Fin 3 → ℝ} {t : ℝ}
-    (hu : HasDerivAt u u' t) (hw : HasDerivAt w w' t) :
-    HasDerivAt (fun s => u s ⨯₃ w s) (u' ⨯₃ w t + u t ⨯₃ w') t := by
-  rw [hasDerivAt_pi] at hu hw ⊢
-  intro i
-  fin_cases i
-  · have := ((hu 1).mul (hw 2)).sub ((hu 2).mul (hw 1))
-    convert this using 1; simp [cross_apply]; ring
-  · have := ((hu 2).mul (hw 0)).sub ((hu 0).mul (hw 2))
-    convert this using 1; simp [cross_apply]; ring
-  · have := ((hu 0).mul (hw 1)).sub ((hu 1).mul (hw 0))
-    convert this using 1; simp [cross_apply]; ring
+theorem deriv_cross {u w : R → V3 R} {u' w' : V3 R} {t : R} (hu : HasDerivV u u' t)
+    (hw : HasDerivV w w' t) :
+    HasDerivV (fun s => cross (u s) (w s)) (add (cross u' (w t)) (cross (u t) w')) t := by
+  obtain ⟨ux, uy, uz⟩ := hu; obtain ⟨wx, wy, wz⟩ := hw
+  exact ⟨deriv_of (deriv_minor uy wz uz wy) (fun s => rfl) (by simp only [add, cross]; grind),
+    deriv_of (deriv_minor uz wx ux wz) (fun s => rfl) (by simp only [add, cross]; grind),
+    deriv_of (deriv_minor ux wy uy wx) (fun s => rfl) (by simp only [add, cross]; grind)⟩
 
-/-- Angular momentum rate: with ṙ = v and v̇ = c r + a (any central term c r, e.g. −μ r/|r|³),
-    ḣ = r × a. -/
-theorem momentum_rate {r v : ℝ → Fin 3 → ℝ} {a : Fin 3 → ℝ} {c t : ℝ}
-    (hr : HasDerivAt r (v t) t) (hv : HasDerivAt v (c • r t + a) t) :
-    HasDerivAt (fun s => r s ⨯₃ v s) (r t ⨯₃ a) t := by
-  have h := cross_hasDerivAt hr hv
-  convert h using 1
-  simp [map_add, map_smul, cross_self]
+/-- Product rule for the dot product. -/
+theorem deriv_dot {u w : R → V3 R} {u' w' : V3 R} {t : R} (hu : HasDerivV u u' t)
+    (hw : HasDerivV w w' t) :
+    HasDeriv (fun s => dot (u s) (w s)) (dot u' (w t) + dot (u t) w') t := by
+  obtain ⟨ux, uy, uz⟩ := hu; obtain ⟨wx, wy, wz⟩ := hw
+  exact deriv_of (deriv_add (deriv_add (deriv_mul ux wx) (deriv_mul uy wy)) (deriv_mul uz wz))
+    (fun s => rfl) (by simp only [dot]; grind)
 
-/-- Kepler identity: the central acceleration −μ r/ρ³ crossed with h = r × v, over μ, equals
-    (v − (r̂·v) r̂)/ρ, the rate of the unit vector r̂ (ρ = |r| > 0). -/
-theorem kepler_unit_rate (r v : Fin 3 → ℝ) (μ ρ : ℝ) (hμ : μ ≠ 0) (hρ : ρ ≠ 0)
-    (hnorm : r ⬝ᵥ r = ρ ^ 2) :
-    (1 / μ) • ((-(μ / ρ ^ 3)) • r ⨯₃ (r ⨯₃ v)) = (1 / ρ) • v - ((r ⬝ᵥ v) / ρ ^ 3) • r := by
-  rw [cross_cross_eq_smul_sub_smul']
-  ext i
-  simp only [Pi.smul_apply, Pi.sub_apply, smul_eq_mul, hnorm]
-  field_simp
-  ring
+/-- Scaling by a differentiable function. -/
+theorem deriv_smul {c : R → R} {u : R → V3 R} {c' : R} {u' : V3 R} {t : R} (hc : HasDeriv c c' t)
+    (hu : HasDerivV u u' t) :
+    HasDerivV (fun s => smul (c s) (u s)) (add (smul c' (u t)) (smul (c t) u')) t := by
+  obtain ⟨ux, uy, uz⟩ := hu
+  exact ⟨deriv_mul hc ux, deriv_mul hc uy, deriv_mul hc uz⟩
 
-/-- Rate of the eccentricity vector's dynamical part: with ṙ = v, v̇ = −(μ/ρ³) r + a and h = r × v,
-    d/dt [(v × h)/μ] = (v − (r̂·v) r̂)/ρ + (a × h + v × (r × a))/μ. The first term is exactly the
-    rate of r/|r|, so ė = (a × h + v × (r × a))/μ. -/
-theorem eccentricity_rate {r v : ℝ → Fin 3 → ℝ} {a : Fin 3 → ℝ} {μ ρ t : ℝ}
-    (hμ : μ ≠ 0) (hρ : ρ ≠ 0) (hnorm : r t ⬝ᵥ r t = ρ ^ 2)
-    (hr : HasDerivAt r (v t) t) (hv : HasDerivAt v ((-(μ / ρ ^ 3)) • r t + a) t) :
-    HasDerivAt (fun s => (1 / μ) • (v s ⨯₃ (r s ⨯₃ v s)))
-      ((1 / ρ) • v t - ((r t ⬝ᵥ v t) / ρ ^ 3) • r t
-        + (1 / μ) • (a ⨯₃ (r t ⨯₃ v t) + v t ⨯₃ (r t ⨯₃ a))) t := by
-  have hh := momentum_rate hr hv
-  have hc := (cross_hasDerivAt hv hh).const_smul (1 / μ)
-  convert hc using 1
-  rw [← kepler_unit_rate (r t) (v t) μ ρ hμ hρ hnorm, map_add, LinearMap.add_apply, smul_add, smul_add,
-    smul_add]
-  simp only [LinearMap.map_smul, LinearMap.smul_apply]
-  abel
+theorem HasDerivV.congr {u : R → V3 R} {d d' : V3 R} {t : R} (h : HasDerivV u d t) (e : d = d') :
+    HasDerivV u d' t := e ▸ h
 
-/-- Delaunay relations: F = L − Ω and l = L − ϖ, so L = F + Ω and ϖ = F + Ω − l. -/
-theorem mean_longitude (L Ω : ℝ) : (L - Ω) + Ω = L := by ring
-theorem mean_perigee (L ϖ Ω : ℝ) : ((L - Ω) + Ω) - (L - ϖ) = ϖ := by ring
+/-! ## Osculating orbit rates -/
+
+/-- Angular momentum rate: with ṙ = v and v̇ = c r + a (any central term c r), ḣ = r × a. -/
+theorem momentum_rate {r v : R → V3 R} {a : V3 R} {c t : R} (hr : HasDerivV r (v t) t)
+    (hv : HasDerivV v (add (smul c (r t)) a) t) :
+    HasDerivV (fun s => cross (r s) (v s)) (cross (r t) a) t :=
+  (deriv_cross hr hv).congr (by simp only [add, cross, smul, V3.mk.injEq]; grind)
+
+/-- Rate of the eccentricity vector e = (v × h)/μ − r/|r|: with ṙ = v and
+    v̇ = −μ r/|r|³ + a, ė = (a × h + v × (r × a))/μ. The Kepler part of d(v × h)/μ is exactly the
+    rate of r/|r|. -/
+theorem eccentricity_rate {r v : R → V3 R} {a : V3 R} {μ t : R} (hμ : μ ≠ 0)
+    (hr0 : 0 < dot (r t) (r t)) (hr : HasDerivV r (v t) t)
+    (hv : HasDerivV v (add (smul (-(μ / (dot (r t) (r t) * sqrt (dot (r t) (r t))))) (r t)) a) t) :
+    HasDerivV (fun s => sub (smul (1 / μ) (cross (v s) (cross (r s) (v s))))
+        (smul (sqrt (dot (r s) (r s)))⁻¹ (r s)))
+      (smul (1 / μ) (add (cross a (cross (r t) (v t))) (cross (v t) (cross (r t) a)))) t := by
+  -- d|r|⁻¹ = −(r·v)/(|r|² |r|)
+  have hD := deriv_dot hr hr
+  have hρ := sqrt_pos hr0
+  have hs := sqrt_mul_self _ (Std.le_of_lt hr0)
+  have hi := deriv_inv (deriv_comp (f := fun s => dot (r s) (r s)) (deriv_sqrt _ hr0) hD)
+    (by grind)
+  have hu := deriv_smul hi hr
+  have hw := deriv_smul (deriv_const (1 / μ) t) (deriv_cross hv (momentum_rate hr hv))
+  obtain ⟨ux, uy, uz⟩ := hu; obtain ⟨wx, wy, wz⟩ := hw
+  generalize sqrt (dot (r t) (r t)) = ρ at *
+  have hρ0 : ρ ≠ 0 := by grind
+  simp only [dot] at hs
+  exact ⟨deriv_of (deriv_add wx (deriv_neg ux)) (fun s => by simp only [sub, smul]; grind)
+      (by simp only [dot, add, smul, cross]; grind),
+    deriv_of (deriv_add wy (deriv_neg uy)) (fun s => by simp only [sub, smul]; grind)
+      (by simp only [dot, add, smul, cross]; grind),
+    deriv_of (deriv_add wz (deriv_neg uz)) (fun s => by simp only [sub, smul]; grind)
+      (by simp only [dot, add, smul, cross]; grind)⟩
+
+/-- Delaunay relations F = L − Ω, l = L − ϖ give the mean perigee ϖ = F + Ω − l. -/
+theorem mean_perigee (L ϖ Ω : R) : ((L - Ω) + Ω) - (L - ϖ) = ϖ := by grind
 
 end Spec.Moon

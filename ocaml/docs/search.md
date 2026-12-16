@@ -13,12 +13,11 @@ and are told their assumptions explicitly. Those assumptions are the whole contr
 
 | Kernel | Assumption the runtime relies on | Guarantee | Lean |
 |---|---|---|---|
-| `crossings` | `\|f''\| ≤ M` and `\|rate − f'\| ≤ er` on `[t0, t1]` | no crossing of any level is skipped; every one reported within `tol` | `taylor_upper`, `taylor_lower`, `reach_eq`, `below_reach`, `safe_up`, `safe_down`, `safe_step`, `certify`, `window_mid`, `lift` |
+| `crossings` | `\|f''\| ≤ M` and `\|rate − f'\| ≤ er` on `[t0, t1]` | no crossing of any level is skipped; every one reported within `tol` | `prediction`, `reach_eq`, `below_reach`, `safe_up`, `safe_down`, `safe_step`, `certify`, `window_mid`, `lift` |
 | `extrema` (stations) | sign changes of the rate more than `step` apart | each sign change found once, with its kind; none spurious | `Separated`, `one_zero`, `same_sign`, `sign_change`, `station_kind` |
 | `roots` | zeros of the value more than `step` apart | same, for the value | as above |
-| bracket refinement | none beyond a sign change | width `≤ 2 tol` in at most `5 ⌈log₂(w₀ / 2tol)⌉` evaluations | `bracket_root`, `group_halving`, `halvings_enough` |
-| timing | the caller's value error `ε`, `\|f'\| ≥ m` | the time moves by at most `ε/m` | `time_from_residual`, `timing_error` |
-| value-only screen | surrogate within `E`, `\|f''\| ≤ M` | the chord band `E + M(b−a)²/8` encloses every hit | `chord_lower`, `crossing_at`, `first_lift`, `skip_interval` |
+| bracket refinement | none beyond a sign change | width `≤ 2 tol` in at most `5 ⌈log₂(w₀ / 2tol)⌉` evaluations | `sign_change`, `group_halving`, `halvings_enough` |
+| timing | the caller's value error `ε`, `\|f'\| ≥ m` | the time moves by at most `ε/m` | `time_from_residual` |
 
 **Safe step.** From one sample (value `v`, rate `r`), the parabolas
 `v + (r ± er)h ± M h²/2` enclose `f(t + h)`. The step to the first time the upper one reaches the

@@ -126,7 +126,7 @@ let () =
   let q = pos 15.5 in
   check "fmt decimal symbol" (format_position q (o ~d:true ~y:true ()) = {js|15.50° ♈|js});
   check "fmt decimal no sign" (format_position q (o ~d:true ~g:false ()) = {js|15.50°|js});
-  (* sign properties: Spec.Zodiac.trine_element, square_modality, sextile_polarity *)
+  (* sign properties: Spec.Zodiac.sign_aspects *)
   for s = 0 to 11 do
     check "trine element" (element ((s + 4) mod 12) = element s);
     check "square modality" (modality ((s + 3) mod 12) = modality s);
