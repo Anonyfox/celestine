@@ -63,7 +63,14 @@ let ingresses b t0 t1 ~nutation =
 
 (** Equinoxes and solstices: the Sun's longitude in the true equinox of date at 0, 90, 180, 270. *)
 let seasons t0 t1 =
-  Search.crossings ~f:(longitude Sun ~nutation:true) ~targets:[| 0.0; 90.0; 180.0; 270.0 |] ~periodic:true ~t0 ~t1
+  (* the Sun alone ([Ephemeris.sun_position] = [position Sun]): a seasons-only consumer keeps Earth's
+     series, not every body's *)
+  let f t (s : Search.sample) =
+    let p = sun_position ~speed:true ~nutation:true t in
+    s.value <- p.longitude;
+    s.rate <- p.longitude_speed
+  in
+  Search.crossings ~f ~targets:[| 0.0; 90.0; 180.0; 270.0 |] ~periodic:true ~t0 ~t1
     ~curvature:(curvature_of Sun ~nutation:true) ~rate_error ~tol
 
 (** Lunar phases: λ☾ − λ☉ at the given angles (sorted, distinct, in [0, 360)). *)

@@ -179,23 +179,29 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
   - main's aspect functions and enum values, and `calculateChart`'s fields.
 
   TypeScript resolves the types for ESM and CJS consumers.
-- [x] Sizes, each import through the root (gzip-9, esbuild minified, as main's size gate):
+- [x] Sizes, each import through the root (gzip-9, esbuild minified, as main's size gate;
+  2026-12-16). Main's side includes `celestine/precise` wherever the import needs positions (the
+  size baseline, Fox 2026-12-14), and `celestine/events` for everything:
 
   | Import | ours | main | ratio |
   |---|---:|---:|---:|
-  | everything (ours includes events) | 86.9 KB | 57.5 KB | 1.51 |
-  | `toJulianDate` | 0.3 KB | 0.3 KB | 0.78 |
-  | `eclipticToZodiac` | 0.6 KB | 0.7 KB | 0.90 |
-  | `ephemeris.getMercuryPosition` / `getAllPositions` | 43.0 KB | 24.3 KB | 1.77 |
-  | `calculateChart` | 54.4 KB | 32.0 KB | 1.70 |
-  | main's "realistic" consumer | 70.6 KB | 47.0 KB | 1.50 |
-  | `events` namespace | 56.1 KB | 33.8 KB | 1.66 |
-  | `searchTransits` / `searchTransitPasses` | 45.6 KB | 27.2 KB | 1.67 |
-  | `calculateProgression` | 50.7 KB | 24.3 KB | 2.09 |
-  | `findSeasons` | 41.9 KB | 4.3 KB | 9.76 |
+  | everything | 116.6 KB | 94.8 KB | 1.23 |
+  | `toJulianDate` | 0.3 KB | 0.4 KB | 0.78 |
+  | `eclipticToZodiac` | 0.6 KB | 0.7 KB | 0.91 |
+  | `getMercuryPosition` | 10.5 KB | 4.2 KB | 2.52 |
+  | `getSunPosition` | 9.1 KB | 2.8 KB | 3.21 |
+  | `getAllPositions` | 67.4 KB | 48.7 KB | 1.38 |
+  | `calculateChart` | 84.7 KB | 60.7 KB | 1.39 |
+  | main's "realistic" consumer | 101.3 KB | 76.3 KB | 1.33 |
+  | `events` namespace | 87.4 KB | 60.1 KB | 1.45 |
+  | `searchTransits` | 75.4 KB | 51.4 KB | 1.47 |
+  | `calculateProgression` | 80.6 KB | 53.5 KB | 1.51 |
+  | `findSeasons` | 13.6 KB | 4.4 KB | 3.10 |
 
-  Any position needs the whole derived model: one module, dispatched by body. Main's seasons
-  used a Sun-only shortcut.
+  Each `getXPosition` and `findSeasons` reference only their own body's series (and Earth's), so a
+  single body is about 10 KB instead of the whole model (43 KB before 2026-12-16). Against main's
+  truncated VSOP87 single-body series they are still 2.5–3.2×; the budget is per whole module
+  (AGENTS.md). Everything that needs several bodies carries the whole derived model.
 - [ ] Cutover (needs Fox's approval tags):
   - `package.json`: exports `.` and `./package.json` only; `build` becomes
     `node ocaml/js/build.mjs --package .`.
@@ -250,6 +256,9 @@ Record each trick once it is backed by a Lean theorem: source, theorem, module, 
 
 ## Behaviour changes to confirm with Fox at cutover (module 13)
 
+- Ephemeris: `getAllPositions` returns a plain object keyed by body name, in the order asked, typed
+  by the bodies passed. Main returned a Map, with `getAllPositionsObject` as a second form, which
+  is gone (Fox, 2026-12-16: "fold them in").
 - Aspects: applying/separating is the sign of the instantaneous separation rate. Main compares
   now with one day later, which mislabels aspects that perfect within the day: about 10% of
   flags for fast bodies.

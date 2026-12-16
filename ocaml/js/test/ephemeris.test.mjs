@@ -47,15 +47,24 @@ test('agrees with main over 1800–2200 (main precision + frame difference)', ne
   }
 });
 
+test('each per-body getter equals getPosition (its own entry point, same computation)', () => {
+  const bodies = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
+    'Chiron', 'Ceres', 'Pallas', 'Juno', 'Vesta'];
+  const opts = [undefined, { includeSpeed: false }, { includeNutation: true }];
+  for (let k = 0; k < 200; k++) {
+    // 900–3100 CE: inside and outside every span (NaN fields must agree too)
+    const jd = 2049807.5 + k * 4017.3;
+    for (const b of bodies) for (const o of opts) assert.deepEqual(e[`get${b}Position`](jd, o), e.getPosition(b, jd, o));
+  }
+});
+
 test('getAllPositions shares one date and matches per-body calls', () => {
   const jd = 2460000.5;
   const all = e.getAllPositions(jd);
-  const obj = e.getAllPositionsObject(jd, ['Mars', 'Sun']);
+  const obj = e.getAllPositions(jd, ['Mars', 'Sun']);
   assert.deepEqual(Object.keys(obj), ['Mars', 'Sun']);
-  for (const b of e.DEFAULT_BODIES) {
-    const one = e.getPosition(b, jd);
-    assert.deepEqual(all.get(b), one);
-  }
+  assert.deepEqual(Object.keys(all), [...e.DEFAULT_BODIES]);
+  for (const b of e.DEFAULT_BODIES) assert.deepEqual(all[b], e.getPosition(b, jd));
   assert.deepEqual(obj.Mars, e.getMarsPosition(jd));
   assert.equal(e.isRetrograde('Mars', jd), e.getMarsPosition(jd).isRetrograde);
 });

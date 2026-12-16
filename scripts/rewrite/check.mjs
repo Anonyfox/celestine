@@ -4,7 +4,7 @@
 // certificates and the oracle's model error); JS build + tests; size table; cold-per-call bench vs
 // main (rewrite must be faster; `--no-bench` skips it).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -93,6 +93,12 @@ if (process.argv.includes('--static-only')) {
   process.exit(0);
 }
 
+// Mathlib comes prebuilt from its cache; never compile it here (≈ 1 hour on every core). Only the
+// spec's own files build.
+if (!existsSync(resolve(root, 'formal/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean'))) {
+  console.error('rewrite:check FAILED: the prebuilt Mathlib is missing. Fetch it (no compile):\n  cd formal && lake exe cache get');
+  process.exit(1);
+}
 step('Lean spec (lake build)', 'lake', ['build'], resolve(root, 'formal'));
 step('OCaml native build + exams', 'dune', ['build', '@default', '@runtest']);
 if (fullExam) step('OCaml full exams (@exam)', 'dune', ['build', '@exam']);

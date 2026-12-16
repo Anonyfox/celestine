@@ -86,7 +86,7 @@ export const sizes = [
   {
     name: 'ephemeris: shared surface',
     ...pairs(
-      'getSunPosition, getMercuryPosition, getVenusPosition, getMarsPosition, getJupiterPosition, getSaturnPosition, getUranusPosition, getNeptunePosition, getPlutoPosition, getChironPosition, getCeresPosition, getPallasPosition, getJunoPosition, getVestaPosition, getPosition, getAllPositions, getAllPositionsObject, isRetrograde',
+      'getSunPosition, getMercuryPosition, getVenusPosition, getMarsPosition, getJupiterPosition, getSaturnPosition, getUranusPosition, getNeptunePosition, getPlutoPosition, getChironPosition, getCeresPosition, getPallasPosition, getJunoPosition, getVestaPosition, getPosition, getAllPositions, isRetrograde',
       'ephemeris/index.js',
       'ephemeris',
     ),

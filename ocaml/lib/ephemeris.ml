@@ -384,6 +384,34 @@ let positions ?(speed = true) ?(nutation = false) (bs : body array) jd =
   done;
   out
 
+(* One body by its own data: the same computation as [position] for that body, referencing only
+   that body's series (and Earth's), so a consumer of one body keeps only those. *)
+
+(** The Sun alone: Earth's series only. Equal to [position Sun]. *)
+let sun_position ?(speed = true) ?(nutation = false) jd =
+  if not (in_domain Ephemeris_data.earth_domain jd) then nan_position
+  else begin
+    let t = centuries jd in
+    let earth = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+    earth_state t earth;
+    sun_apparent (date_frame t) earth ~speed (nutation_of jd ~nutation)
+  end
+
+(** The Moon alone: the Moon's series only. Equal to [position Moon]. *)
+let moon_position ?(speed = true) ?(nutation = false) jd =
+  if not (in_domain Ephemeris_data.earth_domain jd) then nan_position
+  else moon_apparent (date_frame (centuries jd)) jd ~speed (nutation_of jd ~nutation)
+
+(** A heliocentric body given its series and span: that series and Earth's. Equal to [position b]. *)
+let body_position (b : Ephemeris_types.body) dom ?(speed = true) ?(nutation = false) jd =
+  if not (in_domain dom jd) then nan_position
+  else begin
+    let t = centuries jd in
+    let earth = [| 0.0; 0.0; 0.0; 0.0; 0.0; 0.0 |] in
+    earth_state t earth;
+    apparent (date_frame t) b jd earth ~speed (nutation_of jd ~nutation)
+  end
+
 (* JS-facing entry points (plain positional arguments; bodies by index in [bodies], main's order) *)
 
 
@@ -396,6 +424,22 @@ let body_names = [| "Sun"; "Moon"; "Mercury"; "Venus"; "Mars"; "Jupiter"; "Satur
                     "Chiron"; "Ceres"; "Pallas"; "Juno"; "Vesta" |]
 let position_at (i : int) jd speed nutation = position ~speed ~nutation (Array.unsafe_get bodies i) jd
 let positions_at (is : int array) jd speed nutation = positions ~speed ~nutation (Array.map (fun i -> Array.unsafe_get bodies i) is) jd
+let sun_position_at jd speed nutation = sun_position ~speed ~nutation jd
+let moon_position_at jd speed nutation = moon_position ~speed ~nutation jd
+module D = Ephemeris_data
+let mercury_position_at jd speed nutation = body_position D.mercury D.mercury_domain ~speed ~nutation jd
+let venus_position_at jd speed nutation = body_position D.venus D.venus_domain ~speed ~nutation jd
+let mars_position_at jd speed nutation = body_position D.mars D.mars_domain ~speed ~nutation jd
+let jupiter_position_at jd speed nutation = body_position D.jupiter D.jupiter_domain ~speed ~nutation jd
+let saturn_position_at jd speed nutation = body_position D.saturn D.saturn_domain ~speed ~nutation jd
+let uranus_position_at jd speed nutation = body_position D.uranus D.uranus_domain ~speed ~nutation jd
+let neptune_position_at jd speed nutation = body_position D.neptune D.neptune_domain ~speed ~nutation jd
+let pluto_position_at jd speed nutation = body_position D.pluto D.pluto_domain ~speed ~nutation jd
+let chiron_position_at jd speed nutation = body_position D.chiron D.chiron_domain ~speed ~nutation jd
+let ceres_position_at jd speed nutation = body_position D.ceres D.ceres_domain ~speed ~nutation jd
+let pallas_position_at jd speed nutation = body_position D.pallas D.pallas_domain ~speed ~nutation jd
+let juno_position_at jd speed nutation = body_position D.juno D.juno_domain ~speed ~nutation jd
+let vesta_position_at jd speed nutation = body_position D.vesta D.vesta_domain ~speed ~nutation jd
 
 
 (* ---- orbital helpers ---- *)

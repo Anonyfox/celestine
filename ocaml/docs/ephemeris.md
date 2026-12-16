@@ -218,8 +218,12 @@ flags agree away from stations.
 All inputs are Julian Dates TT (the observation functions take UT1), angles in degrees and
 distances in AU.
 
-- **Positions.** `getXPosition`, `getPosition`, `getAllPositions`, `getAllPositionsObject`,
-  `isRetrograde`, `Planet`, `DEFAULT_BODIES`.
+- **Positions.** `getXPosition`, `getPosition`, `getAllPositions` (a plain object keyed and typed by
+  the bodies asked: `const { Sun, Moon } = getAllPositions(jd, ['Sun', 'Moon'])`; main returned a
+  Map and had a second `getAllPositionsObject`), `isRetrograde`, `Planet`, `DEFAULT_BODIES`.
+  Each `getXPosition` has its own engine entry point (`Ephemeris.sun_position`, `moon_position`,
+  `body_position`, the same computation as `position`), so importing one body keeps only that
+  body's series and Earth's: about 10 KB gzipped instead of the whole model.
 - **Lunar points.** `getMeanNode`, `getTrueNode`, `getMeanLilith`, `getTrueLilith`.
 - **Orbits.** `getHeliocentricPosition` (frame `'date'` or `'j2000'`), `getOrbitalElements`,
   `getLunarArguments`, `keplerAnomalies` (the certified solver of `Spec.Orbit`),

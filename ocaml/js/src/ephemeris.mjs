@@ -3,8 +3,11 @@
 // ecliptic and equinox of date, optionally the true equinox (nutation). Input: Julian Date TT.
 // Outside a body's derived span (1000–3000 CE; small bodies 1800–2200) every field is NaN.
 import {
-  body_names, domain_at, heliocentric_at, kepler_anomalies, lunar_arguments_at, mean_elements_at, mean_lilith_of,
-  mean_node_of, position_at, positions_at, true_lilith_of, true_node_of,
+  body_names, ceres_position_at, chiron_position_at, domain_at, heliocentric_at, juno_position_at, jupiter_position_at,
+  kepler_anomalies, lunar_arguments_at, mars_position_at, mean_elements_at, mean_lilith_of, mean_node_of,
+  mercury_position_at, moon_position_at, neptune_position_at, pallas_position_at, pluto_position_at, position_at,
+  positions_at, saturn_position_at, sun_position_at, true_lilith_of, true_node_of, uranus_position_at,
+  venus_position_at, vesta_position_at,
 } from 'celestine/ephemeris.js';
 import { disk_radius_at, horizon_altitude_at, observe_at, phase_at, separation_at } from 'celestine/observe.js';
 import { finite, index, observerOf, POINTS } from './shared/bodies.mjs';
@@ -24,21 +27,27 @@ const at = (i, jd, o) =>
 
 const check = (jd) => finite(jd, 'jd');
 
-export function getSunPosition(jd, options) { check(jd); return at(index.Sun, jd, options); }
-export function getMoonPosition(jd, options) { check(jd); return at(index.Moon, jd, options); }
-export function getMercuryPosition(jd, options) { check(jd); return at(index.Mercury, jd, options); }
-export function getVenusPosition(jd, options) { check(jd); return at(index.Venus, jd, options); }
-export function getMarsPosition(jd, options) { check(jd); return at(index.Mars, jd, options); }
-export function getJupiterPosition(jd, options) { check(jd); return at(index.Jupiter, jd, options); }
-export function getSaturnPosition(jd, options) { check(jd); return at(index.Saturn, jd, options); }
-export function getUranusPosition(jd, options) { check(jd); return at(index.Uranus, jd, options); }
-export function getNeptunePosition(jd, options) { check(jd); return at(index.Neptune, jd, options); }
-export function getPlutoPosition(jd, options) { check(jd); return at(index.Pluto, jd, options); }
-export function getChironPosition(jd, options) { check(jd); return at(index.Chiron, jd, options); }
-export function getCeresPosition(jd, options) { check(jd); return at(index.Ceres, jd, options); }
-export function getPallasPosition(jd, options) { check(jd); return at(index.Pallas, jd, options); }
-export function getJunoPosition(jd, options) { check(jd); return at(index.Juno, jd, options); }
-export function getVestaPosition(jd, options) { check(jd); return at(index.Vesta, jd, options); }
+// each body through its own entry point, so importing one keeps only that body's series (and Earth's)
+const one = (f) => (jd, o) => {
+  check(jd);
+  return f(jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
+};
+
+export const getSunPosition = /* @__PURE__ */ one(sun_position_at);
+export const getMoonPosition = /* @__PURE__ */ one(moon_position_at);
+export const getMercuryPosition = /* @__PURE__ */ one(mercury_position_at);
+export const getVenusPosition = /* @__PURE__ */ one(venus_position_at);
+export const getMarsPosition = /* @__PURE__ */ one(mars_position_at);
+export const getJupiterPosition = /* @__PURE__ */ one(jupiter_position_at);
+export const getSaturnPosition = /* @__PURE__ */ one(saturn_position_at);
+export const getUranusPosition = /* @__PURE__ */ one(uranus_position_at);
+export const getNeptunePosition = /* @__PURE__ */ one(neptune_position_at);
+export const getPlutoPosition = /* @__PURE__ */ one(pluto_position_at);
+export const getChironPosition = /* @__PURE__ */ one(chiron_position_at);
+export const getCeresPosition = /* @__PURE__ */ one(ceres_position_at);
+export const getPallasPosition = /* @__PURE__ */ one(pallas_position_at);
+export const getJunoPosition = /* @__PURE__ */ one(juno_position_at);
+export const getVestaPosition = /* @__PURE__ */ one(vesta_position_at);
 
 /** Position of any supported body by name. */
 export function getPosition(body, jd, options) {
@@ -59,17 +68,9 @@ const indices = (bodies) =>
 const many = (jd, bodies, o) =>
   positions_at(indices(bodies), jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
 
-/** Positions of several bodies at one date, as a Map keyed by body name. */
+/** Positions of several bodies at one date, as a plain object keyed by body name (in the order
+ * asked). */
 export function getAllPositions(jd, bodies = DEFAULT_BODIES, options) {
-  check(jd);
-  const ps = many(jd, bodies, options);
-  const out = new Map();
-  for (let k = 0; k < bodies.length; k++) out.set(bodies[k], ps[k]);
-  return out;
-}
-
-/** Same as getAllPositions, as a plain object. */
-export function getAllPositionsObject(jd, bodies = DEFAULT_BODIES, options) {
   check(jd);
   const ps = many(jd, bodies, options);
   const out = {};

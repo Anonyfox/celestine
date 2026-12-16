@@ -24,7 +24,11 @@ export declare const Planet: {
 };
 export type Planet = (typeof Planet)[keyof typeof Planet];
 
-export declare const DEFAULT_BODIES: readonly Planet[];
+/** Sun … Pluto, the mean nodes and Lilith, Chiron and the four large asteroids. */
+export declare const DEFAULT_BODIES: readonly [
+  'Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
+  'NorthNode', 'SouthNode', 'Lilith', 'Chiron', 'Ceres', 'Pallas', 'Juno', 'Vesta',
+];
 
 /**
  * Geocentric apparent position (light time and annual aberration applied) in the mean ecliptic
@@ -51,7 +55,8 @@ export interface EphemerisOptions {
   includeNutation?: boolean;
 }
 
-export type PlanetPositions = Map<Planet, PlanetPosition>;
+/** Positions keyed by body name, in the order asked. */
+export type PlanetPositions<B extends Planet = Planet> = { [K in B]: PlanetPosition };
 
 /** @param jd Julian Date, TT. */
 export declare function getSunPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
@@ -71,16 +76,13 @@ export declare function getPallasPosition(jd: number, options?: EphemerisOptions
 export declare function getJunoPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getVestaPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getPosition(body: Planet, jd: number, options?: EphemerisOptions): PlanetPosition;
-export declare function getAllPositions(
+/** Several bodies at one date (one shared Earth state and frame), keyed by name:
+ * `const { Sun, Moon } = getAllPositions(jd, ['Sun', 'Moon'])`. */
+export declare function getAllPositions<const B extends Planet = (typeof DEFAULT_BODIES)[number]>(
   jd: number,
-  bodies?: readonly Planet[],
+  bodies?: readonly B[],
   options?: EphemerisOptions,
-): PlanetPositions;
-export declare function getAllPositionsObject(
-  jd: number,
-  bodies?: readonly Planet[],
-  options?: EphemerisOptions,
-): Record<string, PlanetPosition>;
+): PlanetPositions<B>;
 export declare function isRetrograde(body: Planet, jd: number, options?: EphemerisOptions): boolean;
 
 /** Lunar nodes: longitudes (degrees, mean ecliptic and equinox of date), rate (degrees/day). */
