@@ -3,13 +3,41 @@
 // ecliptic and equinox of date, optionally the true equinox (nutation). Input: Julian Date TT.
 // Outside a body's derived span (1000–3000 CE; small bodies 1800–2200) every field is NaN.
 import {
-  body_names, ceres_position_at, chiron_position_at, domain_at, heliocentric_at, juno_position_at, jupiter_position_at,
-  kepler_anomalies, lunar_arguments_at, mars_position_at, mean_elements_at, mean_lilith_of, mean_node_of,
-  mercury_position_at, moon_position_at, neptune_position_at, pallas_position_at, pluto_position_at, position_at,
-  positions_at, saturn_position_at, sun_position_at, true_lilith_of, true_node_of, uranus_position_at,
-  venus_position_at, vesta_position_at,
+  body_names,
+  ceres_position_at,
+  chiron_position_at,
+  domain_at,
+  heliocentric_at,
+  juno_position_at,
+  jupiter_position_at,
+  kepler_anomalies,
+  lunar_arguments_at,
+  mars_position_at,
+  mean_elements_at,
+  mean_lilith_of,
+  mean_node_of,
+  mercury_position_at,
+  moon_position_at,
+  neptune_position_at,
+  pallas_position_at,
+  pluto_position_at,
+  position_at,
+  positions_at,
+  saturn_position_at,
+  sun_position_at,
+  true_lilith_of,
+  true_node_of,
+  uranus_position_at,
+  venus_position_at,
+  vesta_position_at,
 } from 'celestine/ephemeris.js';
-import { disk_radius_at, horizon_altitude_at, observe_at, phase_at, separation_at } from 'celestine/observe.js';
+import {
+  disk_radius_at,
+  horizon_altitude_at,
+  observe_at,
+  phase_at,
+  separation_at,
+} from 'celestine/observe.js';
 import { finite, index, observerOf, POINTS } from './shared/bodies.mjs';
 
 /** Every body and lunar point, by name (string values). */
@@ -23,14 +51,23 @@ export const DEFAULT_BODIES = /* @__PURE__ */ Object.freeze(
 );
 
 const at = (i, jd, o) =>
-  position_at(i, jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
+  position_at(
+    i,
+    jd,
+    o === undefined || o.includeSpeed !== false,
+    o !== undefined && o.includeNutation === true,
+  );
 
 const check = (jd) => finite(jd, 'jd');
 
 // each body through its own entry point, so importing one keeps only that body's series (and Earth's)
 const one = (f) => (jd, o) => {
   check(jd);
-  return f(jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
+  return f(
+    jd,
+    o === undefined || o.includeSpeed !== false,
+    o !== undefined && o.includeNutation === true,
+  );
 };
 
 export const getSunPosition = /* @__PURE__ */ one(sun_position_at);
@@ -66,7 +103,12 @@ const indices = (bodies) =>
 
 // several bodies at one date share Earth's state and the frame of date
 const many = (jd, bodies, o) =>
-  positions_at(indices(bodies), jd, o === undefined || o.includeSpeed !== false, o !== undefined && o.includeNutation === true);
+  positions_at(
+    indices(bodies),
+    jd,
+    o === undefined || o.includeSpeed !== false,
+    o !== undefined && o.includeNutation === true,
+  );
 
 /** Positions of several bodies at one date, as a plain object keyed by body name (in the order
  * asked). */
@@ -87,13 +129,25 @@ export function isRetrograde(body, jd, options) {
 // node and apogee of the Moon's geocentric orbit, with exact rates (Spec.Moon).
 
 /** Mean lunar node (ascending and descending). */
-export function getMeanNode(jd) { check(jd); return mean_node_of(jd); }
+export function getMeanNode(jd) {
+  check(jd);
+  return mean_node_of(jd);
+}
 /** True (osculating) lunar node. */
-export function getTrueNode(jd) { check(jd); return true_node_of(jd); }
+export function getTrueNode(jd) {
+  check(jd);
+  return true_node_of(jd);
+}
 /** Mean Black Moon Lilith: the mean lunar apogee. */
-export function getMeanLilith(jd) { check(jd); return mean_lilith_of(jd); }
+export function getMeanLilith(jd) {
+  check(jd);
+  return mean_lilith_of(jd);
+}
 /** True (osculating) Black Moon Lilith: the apogee of the Moon's osculating orbit. */
-export function getTrueLilith(jd) { check(jd); return true_lilith_of(jd); }
+export function getTrueLilith(jd) {
+  check(jd);
+  return true_lilith_of(jd);
+}
 
 // ---- observation (Spec.Observe): TT Julian Dates; the Earth's rotation at UT1 = TT − ΔT ----
 const physical = (body) => {
@@ -135,7 +189,8 @@ const HORIZON = { standard: 0, civil: 2, nautical: 3, astronomical: 4 };
 export function horizonAltitude(body, horizon, distance) {
   const i = physical(body);
   finite(distance, 'distance');
-  if (typeof horizon === 'number') return horizon_altitude_at(i, 5, finite(horizon, 'horizon'), distance);
+  if (typeof horizon === 'number')
+    return horizon_altitude_at(i, 5, finite(horizon, 'horizon'), distance);
   const k = HORIZON[horizon];
   if (k === undefined) throw new RangeError(`unknown horizon: ${horizon}`);
   return horizon_altitude_at(i, k, 0, distance);
@@ -181,7 +236,8 @@ export function getOrbitalElements(body, jd) {
     meanAnomaly: (((lambda - peri) % 360) + 360) % 360,
     meanDailyMotion: n,
     period,
-    synodicPeriod: i === -1 ? Number.POSITIVE_INFINITY : 1 / Math.abs(1 / period - 1 / EARTH_PERIOD),
+    synodicPeriod:
+      i === -1 ? Number.POSITIVE_INFINITY : 1 / Math.abs(1 / period - 1 / EARTH_PERIOD),
     perihelionDistance: a * (1 - e),
     aphelionDistance: a * (1 + e),
   };
@@ -192,16 +248,33 @@ export function getOrbitalElements(body, jd) {
  * latitude F, mean ascending node Ω and mean perigee ϖ. */
 export function getLunarArguments(jd) {
   check(jd);
-  const [meanLongitude, elongation, sunMeanAnomaly, moonMeanAnomaly, argumentOfLatitude, ascendingNode, perigee] =
-    lunar_arguments_at(jd);
-  return { meanLongitude, elongation, sunMeanAnomaly, moonMeanAnomaly, argumentOfLatitude, ascendingNode, perigee };
+  const [
+    meanLongitude,
+    elongation,
+    sunMeanAnomaly,
+    moonMeanAnomaly,
+    argumentOfLatitude,
+    ascendingNode,
+    perigee,
+  ] = lunar_arguments_at(jd);
+  return {
+    meanLongitude,
+    elongation,
+    sunMeanAnomaly,
+    moonMeanAnomaly,
+    argumentOfLatitude,
+    ascendingNode,
+    perigee,
+  };
 }
 
 /** Kepler's equation for a mean anomaly (degrees) and eccentricity in [0, 1): eccentric and true
  * anomaly (degrees) and the radius in units of the semi-major axis. */
 export function keplerAnomalies(meanAnomaly, eccentricity) {
-  if (typeof meanAnomaly !== 'number' || !Number.isFinite(meanAnomaly)) throw new TypeError('meanAnomaly must be a finite number');
-  if (typeof eccentricity !== 'number' || !(eccentricity >= 0 && eccentricity < 1)) throw new RangeError('eccentricity must be in [0, 1)');
+  if (typeof meanAnomaly !== 'number' || !Number.isFinite(meanAnomaly))
+    throw new TypeError('meanAnomaly must be a finite number');
+  if (typeof eccentricity !== 'number' || !(eccentricity >= 0 && eccentricity < 1))
+    throw new RangeError('eccentricity must be in [0, 1)');
   const [eccentricAnomaly, trueAnomaly, radiusRatio] = kepler_anomalies(meanAnomaly, eccentricity);
   return { eccentricAnomaly, trueAnomaly, radiusRatio };
 }
@@ -219,4 +292,7 @@ export function getSupportedRange(body) {
 /** Main's name for the body enum (same string values as `Planet`). */
 export const CelestialBody = Planet;
 /** Main's `getNorthNode`: the true node with its south point (prefer `getTrueNode`). */
-export function getNorthNode(jd) { check(jd); return true_node_of(jd); }
+export function getNorthNode(jd) {
+  check(jd);
+  return true_node_of(jd);
+}

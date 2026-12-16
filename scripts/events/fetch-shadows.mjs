@@ -89,6 +89,6 @@ for (const [body, [id, a, b, half]] of Object.entries(cases)) {
   }
 }
 await writeFile(
-  new URL('../../src/events/__fixtures__/horizons-shadows.json', import.meta.url),
+  new URL('../../ocaml/test/fixtures/transits/horizons-shadows.json', import.meta.url),
   `${JSON.stringify(result, null, 2)}\n`,
 );

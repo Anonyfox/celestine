@@ -1,12 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": [
-    "src/index.ts",
-    "src/events/index.ts",
-    "src/precise/index.ts",
-    "src/retrograde/index.ts",
-    "src/time/index.ts"
-  ],
+  "entryPoints": ["dist/index.d.ts"],
   "out": "docs",
   "cleanOutputDir": false,
   "name": "Celestine API Documentation",
@@ -28,7 +22,7 @@
     "inherited": true,
     "external": false
   },
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "**/node_modules/**", "**/dist/**"],
+  "exclude": ["**/node_modules/**"],
   "excludePrivate": true,
   "excludeProtected": true,
   "excludeInternal": true,

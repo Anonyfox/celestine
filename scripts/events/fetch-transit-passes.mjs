@@ -1,7 +1,7 @@
-// Run with node --import tsx scripts/events/fetch-transit-passes.mjs.
+// Run with node scripts/events/fetch-transit-passes.mjs after npm run build (candidates from the package itself).
 // Predicted TT times select query epochs only; reference longitudes come from Horizons.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { findTransitPasses } from '../../src/events/transit-passes.ts';
+import { findTransitPasses } from 'celestine';
 import { query } from '../events/horizons.mjs';
 
 const cases = [
@@ -37,7 +37,7 @@ for (const [body, id, natalLongitude, aspectAngle, orb, startJD, endJD] of cases
     })),
   });
 }
-const dir = new URL('../../src/events/__fixtures__/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/events/', import.meta.url);
 await mkdir(dir, { recursive: true });
 await writeFile(
   new URL('horizons-transit-passes.json', dir),

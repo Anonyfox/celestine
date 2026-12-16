@@ -49,7 +49,7 @@ F₁, F₂, … where each step is a proven equivalence with a measured speedup.
 | `node scripts/rewrite/regen.mjs [--write]` | re-derives the committed data and compares it; `--write` accepts | ≈ 25 min |
 | `node ocaml/js/build.mjs --package <dir>` | the published package (root ES module graph, CJS bundle, types) | seconds |
 
-CI (proposal: scripts/rewrite/ci.yml) runs each part only when its inputs change.
+CI (`.github/workflows/ci.yml`) runs the full gate on every change and the expensive parts only when their inputs change.
 
 ## The ladder (bottom up)
 
@@ -98,6 +98,13 @@ atan2, Estrin), not before.
   the non-rigid transfer function with Earth-interior inputs); obliquity; aberration from Earth's
   velocity; light time. Sidereal time = ERA + accumulated precession.
 - Exam: ERFA precession, nutation and sidereal values. The IAU series are *checks*, not inputs.
+- [x] Non-rigid Earth (2026-12-16): each rigid-Earth term, split into prograde and retrograde
+  circular motions of the pole, goes from the momentum axis to the figure axis (1 − (A/C)ω) and
+  through Mathews, Herring & Buffett (2002) eq. (42) with their Table 6 resonances
+  (`Spec.Frames.transfer`, `recombine_circular`, `figureFromMomentum_spec`). Δψ against IAU 2000A
+  0.134″ → 0.0094″ (1800–2200), the 18.6-year term 17.2069″ against 17.2064″; Chiron's station
+  times against Horizons 645 s → 165 s. Left out, each below 0.2 mas: MHB's Table 7 corrections,
+  nonlinear terms, geodesic nutation.
 
 ### 5. Sun, planets, Pluto, small bodies (D + F) — [x] done ([docs](ocaml/docs/ephemeris.md))
 - D: mean Kepler orbit + orbit-frame series (ρ, ℓ, β) whose arguments come from first-order
@@ -185,24 +192,24 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
 
   | Import | ours | main | ratio |
   |---|---:|---:|---:|
-  | everything | 116.6 KB | 94.8 KB | 1.23 |
+  | everything | 116.8 KB | 94.8 KB | 1.23 |
   | `toJulianDate` | 0.3 KB | 0.4 KB | 0.78 |
   | `eclipticToZodiac` | 0.6 KB | 0.7 KB | 0.91 |
-  | `getMercuryPosition` | 10.5 KB | 4.2 KB | 2.52 |
-  | `getSunPosition` | 9.1 KB | 2.8 KB | 3.21 |
-  | `getAllPositions` | 67.4 KB | 48.7 KB | 1.38 |
-  | `calculateChart` | 84.7 KB | 60.7 KB | 1.39 |
-  | main's "realistic" consumer | 101.3 KB | 76.3 KB | 1.33 |
-  | `events` namespace | 87.4 KB | 60.1 KB | 1.45 |
-  | `searchTransits` | 75.4 KB | 51.4 KB | 1.47 |
-  | `calculateProgression` | 80.6 KB | 53.5 KB | 1.51 |
-  | `findSeasons` | 13.6 KB | 4.4 KB | 3.10 |
+  | `getMercuryPosition` | 10.6 KB | 4.2 KB | 2.52 |
+  | `getSunPosition` | 9.1 KB | 2.8 KB | 3.26 |
+  | `getAllPositions` | 67.6 KB | 48.7 KB | 1.39 |
+  | `calculateChart` | 84.8 KB | 60.7 KB | 1.40 |
+  | main's "realistic" consumer | 101.5 KB | 76.3 KB | 1.33 |
+  | `events` namespace | 87.6 KB | 60.1 KB | 1.46 |
+  | `searchTransits` | 75.6 KB | 51.4 KB | 1.47 |
+  | `calculateProgression` | 80.7 KB | 53.5 KB | 1.51 |
+  | `findSeasons` | 13.7 KB | 4.4 KB | 3.11 |
 
   Each `getXPosition` and `findSeasons` reference only their own body's series (and Earth's), so a
   single body is about 10 KB instead of the whole model (43 KB before 2026-12-16). Against main's
   truncated VSOP87 single-body series they are still 2.5–3.2×; the budget is per whole module
   (AGENTS.md). Everything that needs several bodies carries the whole derived model.
-- [ ] Cutover (needs Fox's approval tags):
+- [x] Cutover on `ocaml-rewrite` (2026-12-16), waiting for Fox's approval tags:
   - `package.json`: exports `.` and `./package.json` only; `build` becomes
     `node ocaml/js/build.mjs --package .`.
   - Delete main's TypeScript `src/` with its tests. The OCaml exams and the JS tests replace
@@ -218,6 +225,23 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
     `[budget-increase-approved]`, each with Fox's quote.
   - CHANGELOG under a minor version, 0.10.0 (Fox, 2026-12-14: "the cutover will be a MINOR bump
     since were below 1.0 still").
+
+  Done:
+  - Main's last release is the devDependency `celestine-main` (`npm:celestine@0.9.0`); the bench,
+    the JS tests and `scripts/rewrite` compare against it, never against a build of `src/`.
+  - Main's fixtures live in `ocaml/test/fixtures/` (moved, byte-identical). Main's tolerances are
+    `ocaml/js/test/reference.test.mjs` against the public API, with Horizons' IAU 1976/1980 frame
+    moved into ours first (`ocaml/js/test/frame.mjs`). One check still misses main's: the mean node
+    against ERFA faom03 (0.678″, main 0.19″).
+  - The precision gate is the OCaml exam reading `budgets.json` (`check:precision`), every fixture
+    row; the budgets are 1.25 × the measured maxima, never above main's.
+  - Guards: the ratchet protects `ocaml/test/ephemeris/`, `reference.test.mjs` and
+    `ocaml/test/fixtures/`; coverage counts the package graph; Biome lints `ocaml/js` and
+    `examples`; tsc checks the declarations and the examples.
+  - CI (`.github/actions/toolchain`: Lean, OCaml + Melange, Node): `npm run check` on every change,
+    the package's tests on Node 20/22/24, the full exams and the byte-for-byte regeneration when
+    their inputs change. Docs and publish use the same toolchain.
+  - Events refine to 1e-8 day (was 1e-6): the phase angle at the instant is within main's 1e-3″.
 
 ### 14. Self-contained spec: our proofs on the laws of the reals, no Mathlib — [x] done
 
@@ -419,9 +443,6 @@ idea was checked against the current code; lifted ones are cited by file in form
   closed the gap was more identification rounds and a tighter target (see ephemeris.md).
 
 ## Parked (do not work on these during a rung)
-
-- Non-rigid Earth nutation (fluid core / free core nutation transfer function): ≤ 0.19″ in Δψ,
-  true-equinox outputs only.
 
 - Lense–Thirring and other effects below the model error that O measures.
   Add them only when the exam shows they are needed.

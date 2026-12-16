@@ -70,6 +70,6 @@ for (const [body, [id, half]] of Object.entries(ids)) {
 }
 stations.sort((p, q) => (p.body === q.body ? p.jd - q.jd : 0));
 await writeFile(
-  new URL('../../src/events/__fixtures__/horizons-stations.json', import.meta.url),
+  new URL('../../ocaml/test/fixtures/events/horizons-stations.json', import.meta.url),
   `${JSON.stringify(stations, null, 1)}\n`,
 );

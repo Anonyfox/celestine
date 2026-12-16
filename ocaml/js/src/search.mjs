@@ -4,7 +4,8 @@
 import * as S from 'celestine/search.js';
 
 const finite = (x, name) => {
-  if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`${name} must be a finite number`);
+  if (typeof x !== 'number' || !Number.isFinite(x))
+    throw new TypeError(`${name} must be a finite number`);
 };
 const positive = (x, name) => {
   finite(x, name);
@@ -24,7 +25,11 @@ const callable = (f) => {
  * Every crossing of the levels `targets` (+ 360k when periodic) by f on [t0, t1], assuming
  * |f''| <= curvature and |rate − f'| <= rateError there (Spec.Search.safe_step, certify).
  */
-export function crossings(f, targets, { t0, t1, curvature, rateError = 0, tol = 1e-9, periodic = true }) {
+export function crossings(
+  f,
+  targets,
+  { t0, t1, curvature, rateError = 0, tol = 1e-9, periodic = true },
+) {
   callable(f);
   span(t0, t1, tol);
   positive(curvature, 'curvature');
@@ -34,7 +39,8 @@ export function crossings(f, targets, { t0, t1, curvature, rateError = 0, tol = 
   for (let i = 0; i < levels.length; i++) {
     finite(levels[i], 'target');
     if (i > 0 && levels[i] === levels[i - 1]) throw new RangeError('targets must be distinct');
-    if (periodic && !(levels[i] >= 0 && levels[i] < 360)) throw new RangeError('periodic targets must lie in [0, 360)');
+    if (periodic && !(levels[i] >= 0 && levels[i] < 360))
+      throw new RangeError('periodic targets must lie in [0, 360)');
   }
   return S.crossings(f, Array.from(levels), periodic, t0, t1, curvature, rateError, tol);
 }

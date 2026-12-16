@@ -1,40 +1,44 @@
-export const realistic = `import {toJulianDate, time, eclipticToZodiac, ephemeris, transits, aspects, calculateChart} from 'celestine';
-export {toJulianDate, eclipticToZodiac, calculateChart};
-export const fromJulianDate = time.fromJulianDate;
-export const positions = [${['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].map((n) => `ephemeris.get${n}Position`).join(',')}];
-export const findStationPoints = transits.findStationPoints;
-export const findAllAspects = aspects.findAllAspects;`;
+// Every entry imports from the package root, as a consumer does. Flat names tree-shake in every
+// bundler; namespace member access (ephemeris.getSunPosition) does not in esbuild, so the
+// namespace form of the realistic consumer is measured too.
+const ten = [
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+];
+export const realistic = `import {toJulianDate, fromJulianDate, eclipticToZodiac, calculateChart, findStationPoints, findAllAspects, ${ten.map((n) => `get${n}Position`).join(', ')}} from 'celestine';
+export {toJulianDate, fromJulianDate, eclipticToZodiac, calculateChart, findStationPoints, findAllAspects};
+export const positions = [${ten.map((n) => `get${n}Position`).join(',')}];`;
 export const entries = {
   full: `export * from 'celestine';`,
   toJulianDate: `export {toJulianDate} from 'celestine';`,
   eclipticToZodiac: `export {eclipticToZodiac} from 'celestine';`,
-  getMercuryPosition: `import {ephemeris} from 'celestine'; export const getMercuryPosition = ephemeris.getMercuryPosition;`,
+  getSunPosition: `export {getSunPosition} from 'celestine';`,
+  getMercuryPosition: `export {getMercuryPosition} from 'celestine';`,
+  getChironPosition: `export {getChironPosition} from 'celestine';`,
+  getAllPositions: `export {getAllPositions} from 'celestine';`,
   calculateChart: `export {calculateChart} from 'celestine';`,
-  getAllPositions: `import {ephemeris} from 'celestine'; export const getAllPositions = ephemeris.getAllPositions;`,
   realistic,
-  // esbuild cannot shake member access on re-exported namespaces (rollup/Vite can), so the
-  // subpath form is the minimal-bundle path for namespace-only functions.
-  'subpath.getMercuryPosition': `export {getMercuryPosition} from 'celestine/ephemeris';`,
-  'subpath.realistic': `import {toJulianDate, fromJulianDate} from 'celestine/time';
-import {eclipticToZodiac} from 'celestine/zodiac';
-import {findStationPoints} from 'celestine/transits';
-import {findAllAspects} from 'celestine/aspects';
-import {calculateChart} from 'celestine/chart';
-export * from 'celestine/ephemeris';
-export {toJulianDate, fromJulianDate, eclipticToZodiac, findStationPoints, findAllAspects, calculateChart};`,
-  'retrograde.getRetrogradeProgress': `export {getRetrogradeProgress} from 'celestine/retrograde';`,
-  // celestine/events is subpath-only (never re-exported from the root).
-  'events.full': `export * from 'celestine/events';`,
-  'events.findSeasons': `export {findSeasons} from 'celestine/events';`,
-  'events.findLunarPhases': `export {findLunarPhases} from 'celestine/events';`,
-  'events.findStations': `export {findStations} from 'celestine/events';`,
-  // celestine/precise is subpath-only; a single body must bundle only its own model.
-  'precise.getChironPosition': `export {getChironPosition} from 'celestine/precise';`,
-  'precise.getCeresPosition': `export {getCeresPosition} from 'celestine/precise';`,
-  'precise.getPallasPosition': `export {getPallasPosition} from 'celestine/precise';`,
-  'precise.getJunoPosition': `export {getJunoPosition} from 'celestine/precise';`,
-  'precise.getVestaPosition': `export {getVestaPosition} from 'celestine/precise';`,
-  'precise.all': `export * from 'celestine/precise';`,
+  'realistic.namespaces': `import {toJulianDate, time, eclipticToZodiac, ephemeris, transits, aspects, calculateChart} from 'celestine';
+export {toJulianDate, eclipticToZodiac, calculateChart};
+export const fromJulianDate = time.fromJulianDate;
+export const positions = [${ten.map((n) => `ephemeris.get${n}Position`).join(',')}];
+export const findStationPoints = transits.findStationPoints;
+export const findAllAspects = aspects.findAllAspects;`,
+  events: `import {events} from 'celestine'; export default events;`,
+  findSeasons: `export {findSeasons} from 'celestine';`,
+  findLunarPhases: `export {findLunarPhases} from 'celestine';`,
+  findStations: `export {findStations} from 'celestine';`,
+  getRetrogradeProgress: `export {getRetrogradeProgress} from 'celestine';`,
+  searchTransits: `export {searchTransits} from 'celestine';`,
+  calculateProgression: `export {calculateProgression} from 'celestine';`,
 };
 export const bundleOptions = {
   bundle: true,

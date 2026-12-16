@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { query } from './horizons.mjs';
 
-const dir = new URL('../../src/events/__fixtures__/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/events/', import.meta.url);
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const events = [];
 const sources = [];

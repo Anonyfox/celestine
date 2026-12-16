@@ -1,493 +1,449 @@
 # Module guide
 
-Use the [README](../README.md) for measured precision, bundle sizes, and time-scale
-caveats. The examples below are independent programs. They intentionally avoid
-fixed numeric outputs; run them for the inputs you need.
+Every example below is a complete program; run it with Node 20 or later after
+`npm install celestine`. Everything is imported from the one entry, `celestine`, either
+by name or through its namespaces (`time`, `ephemeris`, `zodiac`, `houses`, `aspects`,
+`chart`, `events`, `transits`, `progressions`). The [README](../README.md) has the
+measured accuracy, sizes and speed; the [API documentation](https://anonyfox.github.io/celestine)
+has every signature.
 
-## Time and ephemeris
+## Conventions
 
-Civil dates produce UT Julian Dates. Convert to TT before calling position
-getters. Longitudes and latitudes are degrees; longitude speed is degrees/day.
-Negative longitude speed indicates retrograde motion.
+- **Time scales.** `toJulianDate` turns a civil date into a **UT** Julian Date.
+  Positions and searches take **TT** Julian Dates: convert with `toTT(jdUT)`, and back
+  with `toUT(jdTT)`. Every event carries `jd` (TT) and `jdUT`. In 2026, TT − UT is
+  about 69 seconds.
+- **Frames.** Longitudes are apparent geocentric ecliptic longitudes in the mean
+  ecliptic and equinox of date. `includeNutation: true` selects the true equinox of
+  date wherever it is accepted.
+- **Units.** Angles in degrees, distances in AU, rates in degrees per day. A negative
+  `longitudeSpeed` means retrograde motion; `isRetrograde` is exactly
+  `longitudeSpeed < 0`.
+- **Supported dates.** Sun, Moon, planets and Pluto: 1000–3000 CE. Chiron, Ceres,
+  Pallas, Juno and Vesta: 1800–2200 CE. Outside the span a position is `NaN` in every
+  field, and a search window outside it throws a `RangeError`.
+  `getSupportedRange(body)` returns `{ start, end }` as TT Julian Dates.
+- **Errors.** A value of the wrong kind throws a `TypeError`; a value outside its
+  domain throws a `RangeError`.
 
-`toJulianDate` returns UT. Ephemeris position getters and event searches take TT;
-point events carry TT `jd` and UT `jdUT` computed with `toUT`. `calculateChart`
-takes civil birth time and applies ΔT itself by default (its `deltaT` option can
-override this). Sidereal time uses UT; house angles use the resulting local
-sidereal time, location and obliquity.
+## Time
 
-`toTT(jdUT)` evaluates ΔT at that UT JD. `toUT(jdTT)` iterates the inverse,
-evaluating ΔT at the recovered UT JD. The legacy forms
-`utToTT(jdUT, year, month)` and `ttToUT(jdTT, year, month)` instead use one
-ΔT value for the middle of the supplied month: decimal year
-`year + (month - 0.5) / 12`. This is an equal-month model coordinate, not an
-exact civil timestamp. If the month contains the instant, the difference is
-the ΔT change over roughly half a month. Hourly samples throughout 2026 give
-a maximum correction difference of 0.009292 seconds (about 9 milliseconds);
-see `src/events/local-day.test.ts`. This is a convention difference, separate
-from the physical uncertainty of ΔT. Converting time scales does not change frames.
+`toJulianDate` takes `{ year, month, day, hour, minute, second, timezone? }`;
+`timezone` is hours east of UT (default 0). The calendar is Julian through 1582-10-04 and
+Gregorian from 1582-10-15. Hours may exceed 24.
 
 ```ts
-import { toJulianDate, toTT, fromJulianDate } from 'celestine/time';
-import { getSunPosition, getMercuryPosition, getAllPositions } from 'celestine/ephemeris';
+import { deltaTAt, fromJulianDate, toJulianDate, toTT, toUT } from 'celestine';
 
-const jdUT = toJulianDate({
-  year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0,
-});
+const jdUT = toJulianDate({ year: 2026, month: 3, day: 20, hour: 14, minute: 46, second: 0, timezone: 0 });
 const jdTT = toTT(jdUT);
-console.log(fromJulianDate(jdUT));
-console.log(getSunPosition(jdTT));
-console.log(getMercuryPosition(jdTT, { includeSpeed: false }));
-console.log(getAllPositions(jdTT));
+console.log(deltaTAt(jdUT)); // TT − UT in seconds
+console.log(fromJulianDate(toUT(jdTT))); // back to the calendar (UT)
 ```
 
-Default coordinates use mean ecliptic/equinox of date. Position getters accept
-`includeNutation: true` for true equinox of date. Disabling speed avoids the speed
-calculation; its returned speed is zero and `isRetrograde` is false.
-
-### Pitfalls
-
-**UT versus TT.** `toJulianDate` returns UT. Position getters and every event search
-take TT, so wrap search bounds in `toTT(toJulianDate(...))`. In 2026 the two differ by
-about 69 seconds. Passing UT where TT is expected shifts a search window by that much
-and evaluates positions 69 seconds early, which moves the Moon by about 0.6′. Results
-carry both: `jd` is TT and `jdUT` is UT for display. `calculateChart` takes civil time
-and converts it itself.
-
-**Mean versus true equinox.** The default frame is the mean equinox of date, the same
-frame as `calculateChart`. Swiss Ephemeris, astro.com and almanacs use the true
-equinox, which differs by nutation in longitude (at most about 17″). An event time
-shifts by that angle divided by the body's speed. For the Sun's 2026 cardinal ingresses,
-`findSignIngresses` in the default frame lands 2.5–3.8 minutes from `findSeasons`
-(true equinox); with `{ includeNutation: true }` they agree. For slow planets near a
-station the shift can reach hours. Pick one frame for a project and pass natal
-longitudes from the same frame.
-
-**Void-of-course Moon.** `findVoidOfCourseMoon` uses the traditional partners (Sun,
-Mercury, Venus, Mars, Jupiter, Saturn) by default. Many apps use the modern set; pass
-it explicitly, because the void can start hours apart:
+Sidereal time and obliquity:
 
 ```ts
-import { findVoidOfCourseMoon } from 'celestine/events';
-import { CelestialBody, toJulianDate, toTT } from 'celestine';
+import {
+  greenwichApparentSiderealTime, greenwichMeanSiderealTime, localSiderealTime,
+  meanObliquity, nutation, toJulianDate, toTT, trueObliquity,
+} from 'celestine';
 
-const start = toTT(toJulianDate({
-  year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0,
-}));
-const modern = findVoidOfCourseMoon(start, start + 30, {
-  bodies: [
-    CelestialBody.Sun, CelestialBody.Mercury, CelestialBody.Venus, CelestialBody.Mars,
-    CelestialBody.Jupiter, CelestialBody.Saturn, CelestialBody.Uranus,
-    CelestialBody.Neptune, CelestialBody.Pluto,
-  ],
-});
+const jdUT = toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 });
+const gmst = greenwichMeanSiderealTime(jdUT); // degrees
+console.log(localSiderealTime(gmst, 13.405)); // east longitude
+console.log(greenwichApparentSiderealTime(jdUT));
+const jdTT = toTT(jdUT);
+console.log(meanObliquity(jdTT), trueObliquity(jdTT), nutation(jdTT));
 ```
 
-**True node ingresses.** The true node oscillates around the mean node, so near a cusp
-it can cross back and forth. Over 2000–2030 `findSignIngresses` finds 26 true-node
-ingresses against 20 for the mean node; six of them come back within 60 days of the
-previous crossing (at most 17 days apart). The library reports every real crossing
-and does not smooth them. Use `CelestialBody.NorthNode` (mean node) when you want one
-ingress per sign, or group crossings that are close together yourself.
-
-**Lunar phase names.** `findLunarPhases` accepts `'new'`, `'first'`, `'full'` and
-`'last'` as input, but results always use `'new-moon'`, `'first-quarter'`,
-`'full-moon'` and `'last-quarter'`.
-
-## Local calendar days
-
-`localDayToUT` from `celestine/events` returns the half-open UT interval `[startJD, endJD)` of an IANA local date.
-`hours` is the elapsed duration; `startOffset` and `endOffset` are minutes east
-of UTC at those exact instants. The end offset includes a transition at the
-boundary. A skipped midnight begins at the first existing instant; an entirely
-skipped date, invalid Gregorian date or invalid zone throws `RangeError`.
-The calendar is proleptic Gregorian with astronomical year numbering.
-Results use the host's `Intl.DateTimeFormat` timezone data, cached per zone;
-keep that data current. No timezone database is bundled. The helper lives in
-`celestine/events` rather than `celestine/time` so the root bundle does not grow.
+## Ephemeris
 
 ```ts
-import { localDayToUT } from 'celestine/events';
-import { toTT } from 'celestine/time';
+import { getAllPositions, getMercuryPosition, getPosition, getSunPosition, toJulianDate, toTT } from 'celestine';
 
-const day = localDayToUT({ year: 2026, month: 3, day: 29 }, 'Europe/Berlin');
-console.log(day.hours); // approximately 23 (JD subtraction rounds)
-const eventStartTT = toTT(day.startJD);
-const eventEndTT = toTT(day.endJD);
+const jd = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
+console.log(getSunPosition(jd)); // { longitude, latitude, distance, longitudeSpeed, isRetrograde }
+console.log(getMercuryPosition(jd, { includeNutation: true }));
+console.log(getPosition('Chiron', jd).longitude);
+
+const { Sun, Moon } = getAllPositions(jd, ['Sun', 'Moon']);
+console.log(Sun.longitude, Moon.longitude);
 ```
 
-## Precise small bodies
+`getAllPositions(jd, bodies?, options?)` returns a plain object keyed by body name, in
+the order asked, and shares one Earth state and frame between the bodies. Without
+`bodies` it returns `DEFAULT_BODIES`: Sun through Pluto, the mean nodes, mean Lilith,
+Chiron and the four asteroids. `includeSpeed: false` skips the rate; `longitudeSpeed`
+is then 0 and `isRetrograde` false.
 
-Import these getters explicitly to opt into the separate Chebyshev models.
-Their supported date span and sampled accuracy checks are described in the
-[README](../README.md#precise-small-bodies) and
-[tests](../src/precise/precise.test.ts). Default small-body models have much larger
-errors; do not apply planetary precision figures to them. Root Chiron's measured
-maximum longitude error is 19,805.700″ (5.50°) on the 1950–2050 fixture; root
-asteroids likewise have degree-level errors. Use `celestine/precise` for arcsecond
-work. Chiron searches in `celestine/events` use the shared precise model within
-1800–2200, with a 0.001-day margin at each end for speed evaluation, and root
-Chiron outside. Events Chiron has a measured 0.60″ maximum on 189 independent
-Horizons observer samples in 1900–2100. The root getter remains unchanged.
+Lunar points: the mean node and mean Lilith come from the Moon's mean arguments; the true
+node and true Lilith are the node and apogee of the Moon's osculating geocentric orbit.
+In body lists they are `NorthNode`, `SouthNode`, `Lilith` (mean) and `TrueNorthNode`,
+`TrueSouthNode`, `TrueLilith`.
 
 ```ts
-import { getChironPosition, getPallasPosition, PRECISE_RANGE } from 'celestine/precise';
-import { toJulianDate, toTT } from 'celestine/time';
+import { getMeanLilith, getMeanNode, getTrueLilith, getTrueNode } from 'celestine';
 
-const jd = toTT(toJulianDate({
-  year: 2026, month: 10, day: 24, hour: 12, minute: 0, second: 0,
-}));
-console.log(PRECISE_RANGE);
-console.log(getChironPosition(jd));
-console.log(getPallasPosition(jd));
+const jd = 2461041.5; // TT
+console.log(getMeanNode(jd).northNode, getTrueNode(jd).northNode);
+console.log(getMeanLilith(jd).longitude, getTrueLilith(jd).longitude);
 ```
 
-## Birth charts
-
-Timezone is a numeric offset from UTC in hours; longitude is east-positive.
-Birth time is civil time. Charts apply ΔT to body ephemerides while houses and
-angles use UT. Supply `deltaT` in seconds, or a function of UT JD, to override the
-built-in model. Setting it to zero opts out of the conversion.
+For an observer on the Earth (WGS84 latitude, east longitude, optional elevation in
+metres): topocentric right ascension, declination, altitude, azimuth (north through
+east) and hour angle, the phase of a body and the separation of two bodies.
 
 ```ts
-import { calculateChart, getAvailableHouseSystems } from 'celestine/chart';
+import { getAngularSeparation, getPhase, observe } from 'celestine';
 
-const birth = {
-  year: 1990, month: 6, day: 15, hour: 14, minute: 30, second: 0,
-  timezone: -5, latitude: 40.7128, longitude: -74.006,
-};
-const chart = calculateChart(birth, { houseSystem: 'placidus' });
-console.log(getAvailableHouseSystems(birth.latitude));
-console.log(chart.angles.ascendant.formatted);
-for (const planet of chart.planets) {
-  console.log(planet.name, planet.formatted, planet.isRetrograde);
-}
+const jd = 2461041.5; // TT
+const berlin = { latitude: 52.52, longitude: 13.405 };
+const moon = observe('Moon', jd, berlin);
+console.log(moon.altitude, moon.azimuth);
+console.log(getPhase('Venus', jd).illumination);
+console.log(getAngularSeparation('Moon', 'Jupiter', jd, berlin));
 ```
+
+Heliocentric positions and the model's mean orbital elements:
+
+```ts
+import { getHeliocentricPosition, getOrbitalElements, getSupportedRange } from 'celestine';
+
+const jd = 2461041.5; // TT
+console.log(getHeliocentricPosition('Earth', jd)); // mean ecliptic of date
+console.log(getHeliocentricPosition('Mars', jd, { frame: 'j2000' }));
+console.log(getOrbitalElements('Mars', jd).period); // days
+console.log(getSupportedRange('Vesta'));
+```
+
+## Zodiac
+
+```ts
+import { eclipticToZodiac, formatZodiacPosition, getPlanetaryDignity, getSignInfo, Sign } from 'celestine';
+
+const position = eclipticToZodiac(280.3728);
+console.log(position.signName, position.degree, position.minute, position.second);
+console.log(position.formatted); // 10°22'22" Capricorn
+console.log(formatZodiacPosition(position, { useSymbol: true }));
+console.log(getSignInfo(Sign.Leo).element);
+console.log(getPlanetaryDignity('Mars', Sign.Capricorn).state); // Exaltation
+```
+
+Seconds round half up and are clamped to 59, so a formatted position never names the
+next sign.
 
 ## Houses
 
-For a complete chart, prefer `calculateChart`. For direct house calculations,
-supply location, local sidereal time, and obliquity in degrees. These are distinct
-inputs; a Julian Date cannot substitute for sidereal time.
+For a complete chart use `calculateChart`. The house functions take a local sidereal
+time, an obliquity and a latitude, all in degrees:
 
 ```ts
-import { calculateHouses } from 'celestine/houses';
-import { greenwichMeanSiderealTime, localSiderealTime, toJulianDate } from 'celestine/time';
-import { obliquityOfEcliptic } from 'celestine/houses';
+import {
+  calculateAngles, greenwichMeanSiderealTime, localSiderealTime, meanObliquity,
+  placidusHouses, toJulianDate, toTT, wholeSignHouses,
+} from 'celestine';
 
-const jdUT = toJulianDate({
-  year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0,
-});
-const location = { latitude: 51.5074, longitude: -0.1278 };
-const lst = localSiderealTime(greenwichMeanSiderealTime(jdUT), location.longitude);
-console.log(calculateHouses(location, lst, obliquityOfEcliptic(jdUT), 'placidus'));
+const latitude = 51.5074;
+const longitude = -0.1278;
+const jdUT = toJulianDate({ year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0 });
+const lst = localSiderealTime(greenwichMeanSiderealTime(jdUT), longitude);
+const obliquity = meanObliquity(toTT(jdUT));
+const { ascendant, midheaven } = calculateAngles(lst, obliquity, latitude);
+console.log(placidusHouses(ascendant, midheaven, latitude, obliquity).cusps);
+console.log(wholeSignHouses(ascendant).cusps);
 ```
 
-## Zodiac and aspects
+Placidus and Koch fall back to Porphyry where they are undefined
+(|latitude| ≥ 90° − obliquity).
 
-Zodiac formatting consumes an ecliptic longitude. Aspect detection can operate
-on your own named bodies; optional longitude speeds support applying/separating
-classification. Orb choices are astrological conventions, not precision bounds.
+## Aspects
+
+Aspect detection works on any named longitudes. With `longitudeSpeed` given,
+`isApplying` follows from the sign of the rate at which the deviation from exact
+changes. Orbs are astrological conventions, not precision bounds.
 
 ```ts
-import { eclipticToZodiac } from 'celestine/zodiac';
-import { AspectType, findAllAspects, detectGrandTrine } from 'celestine/aspects';
+import { AspectType, detectGrandTrine, findAllAspects } from 'celestine';
 
-console.log(eclipticToZodiac(45));
 const bodies = [
-  { name: 'A', longitude: 0 },
-  { name: 'B', longitude: 120 },
+  { name: 'A', longitude: 0, longitudeSpeed: 1 },
+  { name: 'B', longitude: 121, longitudeSpeed: 0.1 },
   { name: 'C', longitude: 240 },
 ];
 const aspects = findAllAspects(bodies, { aspectTypes: [AspectType.Trine] });
-console.log(aspects);
-console.log(detectGrandTrine(aspects));
+console.log(aspects.map((a) => `${a.body1} ${a.type} ${a.body2} ${a.deviation.toFixed(2)}`));
+console.log(detectGrandTrine(aspects).length); // 1
 ```
 
-## Transits and stations
+## Charts
 
-Transit functions compare moving bodies with named natal points. Station searches
-locate changes in longitude speed. Use TT for the underlying ephemeris searches.
-
-```ts
-import { calculateTransits, findStationPoints } from 'celestine/transits';
-import { CelestialBody } from 'celestine/ephemeris';
-import { toJulianDate, toTT } from 'celestine/time';
-
-const start = toTT(toJulianDate({
-  year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0,
-}));
-console.log(calculateTransits([{ name: 'Natal Sun', longitude: 280, type: 'planet' }], start));
-console.log(findStationPoints(CelestialBody.Mercury, start, start + 180));
-```
-
-`getRetrogradeShadow(period, options?)` in `celestine/transits` solves the last crossing
-of the station-direct longitude before retrograde and the first crossing of the
-station-retrograde longitude after direct motion resumes. Pass the same frame options
-used by `findRetrogradePeriods`: mean equinox of date by default, or
-`{ includeNutation: true }` for the true equinox (`nutation` is a deprecated alias).
-All input and returned JDs are TT. The zone runs forward from `shadowZoneStart`
-(station direct) to `shadowZoneEnd` (station retrograde); start greater than end means
-it crosses 0° Aries. A missing crossing within 800 days throws `RangeError`.
-
-`findStations(body, startJD, endJD, options?)` in `celestine/events` covers Mercury
-through Pluto and Chiron. Chiron stations come from the `celestine/precise` model
-within 1800–2200 and match JPL Horizons within 8 minutes (0.4″) over 2020–2035.
-`findStationPoints` and the retrograde-period functions in `celestine/transits` still
-use root Chiron, which can be off by days.
-
-Stations have two spellings. `findStations` (`celestine/events`) uses
-`type: 'retrograde' | 'direct'`, the vocabulary of the events API; `findStationPoints`
-(`celestine/transits`) reports the same instants as `'station-retrograde' |
-'station-direct'`. Both carry TT `jd` and UT `jdUT`; retrograde periods carry
-`stationRetroJDUT` and `stationDirectJDUT` next to their TT values. Prefer
-`findStations` in new code.
-
-`getAllRetrogradePeriods(bodies, startJD, endJD)` returns a `Map` from body name to
-periods. `JSON.stringify` on it gives a plain object keyed by body name; use
-`Object.fromEntries(map)` when you need that object in code.
-
-For separate orb passes over a long window, use `searchTransitPasses` from
-`celestine/events`. It takes the same parameters as `searchTransits` and returns one
-timing per continuous interval within orb, so a retrograde triple appears as one
-entry only while the planet stays in orb between hits. Boundaries are clipped to the
-search window. JDs and the transit calendar fields are TT; longitudes use the mean
-ecliptic/equinox of date. `searchTransits` itself is unchanged. For a single aspect,
-`findTransitPasses(body, natalLongitude, aspectAngle, orb, startJD, endJD)` returns
-the pass timings directly.
-
-```ts
-import { searchTransitPasses } from 'celestine/events';
-
-const passes = searchTransitPasses({
-  startJD: start, endJD: start + 730,
-  natalPoints: [{ name: 'Natal Sun', longitude: 345, type: 'luminary' }],
-  config: { transitingBodies: [CelestialBody.Saturn] },
-});
-console.log(passes.transits);
-```
-
-A second argument takes the frame and per-body orbs. Natal longitudes from
-`calculateChart` are mean-equinox values and need no option. Pass
-`{ includeNutation: true }` when natal points come from a true-equinox source such as
-Swiss Ephemeris or astro.com; exact hits then match `getPosition(body, jd,
-{ includeNutation: true })`. `bodyOrbs` sets the orb for a transiting body, either one
-number for every aspect or a map per aspect type. An override replaces the computed
-orb, including the luminary, angle and outer-planet extensions; aspects without one keep
-the computed orb. `findTransitPasses` takes the same frame option as its last argument.
-
-`chartToNatalPoints(chart)` builds the natal points from a `calculateChart` result: all
-chart bodies (Sun and Moon as luminaries, Chiron and the asteroids as asteroids), the
-lunar nodes, and the Ascendant and Midheaven as `'ASC'` and `'MC'`, with house and sign.
+`calculateChart(birth, options?)` takes civil time and a place. `timezone` is hours
+east of UT or an IANA zone name; latitude is north and longitude east. The chart
+applies ΔT for the bodies and uses UT for the Earth's rotation.
 
 ```ts
 import { calculateChart } from 'celestine';
-import { chartToNatalPoints, searchTransitPasses } from 'celestine/events';
 
-const chart = calculateChart({
-  year: 1990, month: 4, day: 26, hour: 11, minute: 50,
-  timezone: 2, latitude: 52.52, longitude: 13.405,
-});
-const scan = searchTransitPasses(
-  { startJD: start, endJD: start + 365, natalPoints: chartToNatalPoints(chart) },
-  { bodyOrbs: { [CelestialBody.Mars]: 1, [CelestialBody.Saturn]: 1.5 } },
+const chart = calculateChart(
+  {
+    year: 1990, month: 6, day: 15, hour: 14, minute: 30,
+    timezone: 'America/New_York', latitude: 40.7128, longitude: -74.006,
+  },
+  { houseSystem: 'koch', points: ['TrueNorthNode', 'Lilith'] },
 );
+console.log(chart.angles.ascendant.formatted, chart.angles.midheaven.formatted);
+for (const body of chart.planets) {
+  console.log(body.name, body.formatted, `house ${body.house}`, body.isRetrograde ? 'R' : '');
+}
+console.log(chart.aspects.length, chart.patterns.map((p) => p.type), chart.warnings);
 ```
 
-## Progressions
+Options:
 
-Progressions implement astrological time mappings. Their interpretation is
-separate from astronomical position precision.
+- `houseSystem`: `'placidus'` (default), `'koch'`, `'equal'`, `'whole-sign'`,
+  `'porphyry'`, `'regiomontanus'`, `'campanus'`. Inside the polar circles Placidus
+  and Koch become Porphyry and `warnings` says so.
+- `bodies`, `points`: the lists to compute (defaults `DEFAULT_CHART_BODIES`, the
+  15 bodies, and `DEFAULT_CHART_POINTS`: true nodes and mean Lilith). The points are
+  in `chart.points`, never in `chart.planets`.
+- `includeNutation`: the true equinox for bodies, sidereal time and obliquity.
+- `deltaT`: TT − UT in seconds instead of the model's value, for example to match
+  another program.
+- `aspects`: `false`, or `{ types, orbs, includeOutOfSign, minimumStrength, patterns }`.
+  Aspects include the ascendant and midheaven and leave out the south nodes.
 
-```ts
-import { calculateProgression, formatProgressedChart } from 'celestine/progressions';
-
-const birth = {
-  year: 1990, month: 6, day: 15, hour: 14, minute: 30, second: 0,
-  timezone: -5, latitude: 40.7128, longitude: -74.006,
-};
-const result = calculateProgression(birth, { year: 2026, month: 1, day: 1 });
-console.log(formatProgressedChart(result));
-```
+`calculateChartAt(jd, place, options?)` computes the same chart for a TT Julian Date.
 
 ## Events
 
-Event searches live in `celestine/events`. Inputs are TT; results include `jd`
-(TT) and `jdUT` (converted UT). Use matching frame options when checking a result
-against a position getter. Consult the API documentation for aspect-time,
-void-of-course Moon, ingress, and station search options.
+Searches take a TT window `[startJD, endJD]` and return events in time order.
 
 ```ts
-import { findLunarPhases, findSeasons, findSignIngresses } from 'celestine/events';
-import { CelestialBody, toJulianDate, toTT } from 'celestine';
+import { findLunarPhases, findSeasons, findSignIngresses, findStations, toJulianDate, toTT } from 'celestine';
 
-const start = toTT(toJulianDate({
-  year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0,
-}));
+const start = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
 const end = start + 365;
-console.log(findLunarPhases(start, end, { phases: ['full-moon'] }));
-console.log(findSeasons(start, end));
-console.log(findSignIngresses(CelestialBody.Mercury, start, end));
+console.log(findLunarPhases(start, end, { phases: ['full-moon'] }).length);
+console.log(findSeasons(start, end).map((s) => s.type));
+console.log(findSignIngresses('Mercury', start, end).map((i) => `${i.signName}${i.retrograde ? ' R' : ''}`));
+console.log(findStations('Mercury', start, end).map((s) => `${s.type} ${s.signName}`));
 ```
 
-### Day reports
+- `findSignIngresses(body, start, end)`: every crossing of a sign boundary, forward or
+  retrograde, with the sign entered and the sign left.
+- `findStations(body, start, end)`: `type` is `'retrograde'` or `'direct'`. Mercury
+  through Pluto, Chiron and the four asteroids; other bodies throw.
+- `findLunarPhases(start, end, { phases })`: `'new-moon'`, `'first-quarter'`,
+  `'full-moon'`, `'last-quarter'`, each with `moonLongitude` and `sunLongitude`.
+- `findSeasons(start, end)`: equinoxes and solstices, defined on the Sun's longitude in
+  the true equinox of date.
+- `findAspectTimes(body, target, start, end, { angles })`: exact aspects between two
+  bodies or to a fixed longitude.
+- `getMoonPhase(jd, observer?)`: elongation, phase angle, illumination, the nearest
+  principal phase (`phase`) and one of eight 45° sectors (`phaseName`).
 
-`findAscendantSigns` lists the rising sign intervals for a location across a TT
-interval, and `getSignsDuring` tells which bodies keep one sign and when the others
-change. For a local civil day, take the UT bounds from `localDayToUT` and convert
-them with `toTT`; DST days then keep their real length of 23 or 25 hours.
+### Rise, set and culmination
 
 ```ts
-import { findAscendantSigns, getSignsDuring, localDayToUT } from 'celestine/events';
-import { toTT } from 'celestine/time';
+import { findCulminations, findRiseSet, localDayBounds } from 'celestine';
 
-const day = localDayToUT({ year: 2026, month: 3, day: 29 }, 'Europe/Berlin');
-const rising = findAscendantSigns(toTT(day.startJD), toTT(day.endJD), 52.52, 13.405);
-const planets = getSignsDuring(toTT(day.startJD), toTT(day.endJD));
+const berlin = { latitude: 52.52, longitude: 13.405 };
+const day = localDayBounds({ year: 2026, month: 6, day: 21 }, 'Europe/Berlin');
+for (const event of findRiseSet('Sun', day.start, day.end, berlin)) {
+  console.log(event.type, event.jdUT, event.azimuth);
+}
+console.log(findRiseSet('Sun', day.start, day.end, berlin, { horizon: 'civil' }).length);
+console.log(findCulminations('Moon', day.start, day.end, berlin));
 ```
 
-Latitude is degrees north; longitude is degrees east (west is negative).
-Ascendant intervals cover the inclusive TT bounds, with `startUT` and `endUT`
-computed using `toUT`. Interior boundaries belong to the following sign;
-a boundary at the final instant can produce a zero-duration final interval.
-A zero-length request returns one interval. Latitudes with absolute value at
-least 66 degrees are rejected with `RangeError`, excluding polar ascendant jumps.
-The ascendant uses the chart's mean sidereal time and mean obliquity on UT.
-Its boundaries are solved analytically and refined with the library ascendant.
-All 60 sign boundaries in five reference days agree with ERFA (`gmst82`, `obl80`)
-within 0.0001 seconds.
+`horizon` is `'standard'` (upper limb at the horizon with 34′ refraction, the default),
+`'civil'`, `'nautical'`, `'astronomical'` (the Sun's centre at −6°, −12°, −18°) or a
+geometric altitude in degrees. Circumpolar stretches give no events.
 
-`getSignsDuring` defaults to Sun through Pluto in `CelestialBody` order. Pass
-`{ bodies: [CelestialBody.Moon] }` to select bodies. Each report includes
-`startSign`, `endSign`, their names, `changesSign`, and all `ingresses` within
-the inclusive bounds. A return to the starting sign still sets `changesSign`.
-The default frame is mean ecliptic/equinox of date; `{ includeNutation: true }`
-selects true equinox for both functions. Ingress instants carry TT `jd` and UT `jdUT`.
+### Local days
 
-### Lunations on natal points
-
-Every lunar phase event carries `moonLongitude` and `sunLongitude`: apparent geocentric
-ecliptic longitudes at the exact instant, in degrees, mean equinox of date by default (the
-same frame as `calculateChart` and the position getters) or true equinox with
-`includeNutation: true`. Phase names also accept the short forms `'new'`, `'first'`,
-`'full'` and `'last'`; an unknown name throws a `RangeError` that lists the valid ones.
+`localDayBounds(date, timeZone)` returns the half-open bounds of a calendar day in an
+IANA zone, as TT (`start`, `end`, for the searches) and UT (`startUT`, `endUT`), with
+the day's length in hours (23 or 25 across a daylight-saving change). It uses the
+host's `Intl` time zone data; no zone database ships with the library.
 
 ```ts
-const natalSun = 280.37;
-const hits = findLunarPhases(start, end, { phases: ['new', 'full'] }).filter(
-  (e) => Math.abs(((e.moonLongitude - natalSun + 540) % 360) - 180) <= 3,
-);
+import { findAscendantSigns, getSignsDuring, localDayBounds } from 'celestine';
+
+const day = localDayBounds({ year: 2026, month: 3, day: 29 }, 'Europe/Berlin');
+console.log(day.hours); // 23
+const rising = findAscendantSigns(day.start, day.end, { latitude: 52.52, longitude: 13.405 });
+console.log(rising.map((r) => r.signName));
+const signs = getSignsDuring(day.start, day.end, { bodies: ['Moon', 'Mercury'] });
+console.log(signs.map((s) => `${s.body}: ${s.startSignName} → ${s.endSignName}`));
 ```
 
-Checked against JPL Horizons at all 148 phases of 2025–2027: Moon within 7.5″, Sun
-within 0.3″ (true equinox of date).
+`findAscendantSigns` covers the window with sign intervals and accepts
+|latitude| < 66°.
 
-For the phase at a given moment, `getMoonPhase(jd)` (TT) returns the elongation,
-illuminated fraction and two names. `phase` is the nearest of the four principal
-phases (90° buckets). `phaseName` is one of eight names: `'new-moon'`,
-`'waxing-crescent'`, `'first-quarter'`, `'waxing-gibbous'`, `'full-moon'`,
-`'waning-gibbous'`, `'last-quarter'`, `'waning-crescent'`, in 45° buckets centred on
-the principal phases and the midpoints between them. So `'full-moon'` covers
-elongation 157.5°–202.5°, roughly a day and a half either side of the exact full moon.
+### Void-of-course Moon
+
+A void runs from the Moon's last exact Ptolemaic aspect in a sign to its next
+ingress. The default partners are the traditional ones, Sun through Saturn; many apps
+use the modern set, and the void can then start hours apart:
 
 ```ts
-import { getMoonPhase } from 'celestine/events';
+import { findVoidOfCourseMoon, toJulianDate, toTT } from 'celestine';
 
-getMoonPhase(start + 10).phaseName; // 'last-quarter' (2026-01-11)
+const start = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
+const modern = findVoidOfCourseMoon(start, start + 30, {
+  bodies: ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'],
+});
+for (const v of modern) console.log(v.signName, v.start, v.end, v.lastAspect?.body);
 ```
 
 ### Eclipses
 
-`findEclipses` searches an inclusive TT interval for greatest solar and lunar eclipses.
-It is exported only from `celestine/events`. Results include TT `jd`, model-derived UT
-`jdUT`, type, NASA magnitude and signed gamma in Earth equatorial radii. Lunar events
-also include umbral and penumbral magnitudes; solar events identify whether the axis
-intersects Earth's ellipsoid with `central`.
+`findEclipses(start, end, { kinds })` returns solar and lunar eclipses with greatest
+eclipse in the window, in the definitions of NASA's Five Millennium Canons: type,
+magnitude, gamma, and the Sun's and Moon's longitudes and signs. `findNextEclipse(jd)`
+and `findPreviousEclipse(jd)` search up to 1200 days ahead or back.
 
 ```ts
-import { findEclipses } from 'celestine/events';
+import { findEclipses, getLunarEclipseLocal, getSolarEclipseLocal } from 'celestine';
 
-const eclipses = findEclipses(2460310.5, 2460676.5, {
-  kinds: ['solar', 'lunar'],
-  includeNutation: true,
-});
+const eclipses = findEclipses(2461041.5, 2461406.5); // TT, 2026
+const place = { latitude: 40.4168, longitude: -3.7038 }; // Madrid
 for (const eclipse of eclipses) {
-  console.log(eclipse.jdUT, eclipse.kind, eclipse.type, eclipse.magnitude);
+  if (eclipse.kind === 'solar') {
+    const local = getSolarEclipseLocal(eclipse, place);
+    console.log(eclipse.type, local.localType, local.visible, local.maximum.obscuration);
+  } else {
+    const local = getLunarEclipseLocal(eclipse, place);
+    console.log(eclipse.type, local.visibleAtMaximum, local.durations);
+  }
 }
 ```
 
-`sunLongitude` and `moonLongitude` equal the position getters at greatest eclipse:
-apparent geocentric ecliptic longitudes, mean equinox of date by default, true equinox
-with `includeNutation: true`. NASA Canon comparisons for 2020–2030 match all 50 types;
-maximum TT timing error is 17.10 seconds (see the generated [accuracy report](https://anonyfox.github.io/celestine/accuracy/)).
-`sunSign`, `sunSignName`, `moonSign` and `moonSignName` use those same longitudes; Aries is index 0.
+Local circumstances use the WGS84 ellipsoid and airless geometric altitudes (no
+refraction, terrain or lunar limb profile). Solar contacts are `partialBegin`,
+`centralBegin`, `centralEnd`, `partialEnd`; lunar contacts `P1`, `U1` … `U4`, `P4`.
+Contacts that do not occur are `null`.
 
-`findNextEclipse(jd, options?)` and `findPreviousEclipse(jd, options?)` select strictly after/before
-the supplied TT instant, with the same frame and `kinds` options. Empty kinds or a search with no
-result within 1201 days throws `RangeError`.
+## Transits
+
+Transits compare moving bodies with a natal chart (or any list of
+`{ name, longitude, kind? }` points).
 
 ```ts
-import { findNextEclipse, getSolarEclipseLocal } from 'celestine/events';
-const eclipse = findNextEclipse(2461041.5, { kinds: ['solar'] }); // TT
-if (eclipse.kind === 'solar') {
-  const local = getSolarEclipseLocal(eclipse, { latitude: 64.1466, longitude: -21.9426 });
-  console.log(local.localType, local.maximum.jdUT, local.maximum.obscuration);
+import {
+  calculateChart, findHouseIngresses, findNextTransit, getTransits, searchTransits,
+  toJulianDate, toTT,
+} from 'celestine';
+
+const natal = calculateChart({
+  year: 1990, month: 4, day: 26, hour: 11, minute: 50,
+  timezone: 2, latitude: 52.52, longitude: 13.405,
+});
+const start = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
+
+for (const t of getTransits(natal, start)) {
+  console.log(t.body, t.aspect, t.point, t.deviation.toFixed(2), t.phase);
+}
+const passes = searchTransits(natal, start, start + 365, {
+  bodies: ['Jupiter', 'Saturn'],
+  orb: 1.5,
+});
+for (const pass of passes) {
+  console.log(pass.body, pass.aspect, pass.point, pass.enterJD, pass.leaveJD, pass.exact.length);
+}
+console.log(findHouseIngresses('Mars', natal, start, start + 365).map((i) => i.house));
+const sun = natal.planets.find((body) => body.name === 'Sun');
+if (sun) console.log(findNextTransit('Saturn', sun.longitude, 90, start));
+```
+
+- `getTransits(natal, jd, options)`: aspects in orb at one instant, with `phase`
+  (`'applying'` or `'separating'`) from the sign of the deviation's rate.
+- `searchTransits(natal, start, end, options)`: one entry per pass through the orb,
+  with every exact hit (several when the body turns retrograde over the point) and
+  `clipped` flags at the window's ends.
+- Orbs: `transitOrb` is the default rule (base orb per aspect, +1 for a transiting Sun
+  or Moon, +1 for a natal luminary, +1 for an angle, +0.5 for Jupiter through Pluto
+  and Chiron). `orb` replaces it with one number or a function of the pair.
+- `chartToNatalPoints(chart)` lists the points the transit functions use: the chart's
+  planets and points (without the south nodes), the ascendant and the midheaven.
+
+### Retrograde periods
+
+```ts
+import { findRetrogradePeriods, getRetrogradeProgress, toJulianDate, toTT } from 'celestine';
+
+const start = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
+const [period] = findRetrogradePeriods('Mercury', start, start + 120);
+console.log(period.stationRetrograde.jdUT, period.stationDirect.jdUT, period.durationDays);
+console.log(period.shadow.start.jdUT, period.shadow.end.jdUT);
+
+const middle = (period.stationRetrograde.jd + period.stationDirect.jd) / 2;
+const progress = getRetrogradeProgress('Mercury', middle);
+console.log(progress?.phase, progress?.progress); // 'retrograde', about 0.5
+```
+
+The shadow runs from the last time the body stood at the direct station's longitude
+before turning retrograde to its first return to the retrograde station's longitude.
+`getRetrogradeProgress` returns `phase` (`'pre-shadow'`, `'retrograde'`,
+`'post-shadow'` or `'outside'`) and `progress` in [0, 1], or `null` when no period is
+near.
+
+## Progressions
+
+Progressions take a natal chart and a real date (TT).
+
+```ts
+import { calculateChart, calculateProgression, findProgressionEvents, toJulianDate, toTT } from 'celestine';
+
+const natal = calculateChart({
+  year: 1990, month: 6, day: 15, hour: 14, minute: 30,
+  timezone: -4, latitude: 40.7128, longitude: -74.006,
+});
+const jd = toTT(toJulianDate({ year: 2026, month: 1, day: 1, hour: 0, minute: 0, second: 0 }));
+const secondary = calculateProgression(natal, jd);
+console.log(secondary.age, secondary.solarArc, secondary.moon);
+console.log(secondary.angles.ascendant.formatted);
+const arc = calculateProgression(natal, jd, { type: 'solar-arc' });
+console.log(arc.planets.map((body) => `${body.name} ${body.formatted}`));
+
+for (const event of findProgressionEvents(natal, jd, jd + 3 * 365)) {
+  console.log(event.kind, event.jdUT);
 }
 ```
 
-`getSolarEclipseLocal(eventOrTT, observer)` returns C1/C4 (`partialBegin`, `partialEnd`),
-C2/C3 (`centralBegin`, `centralEnd`), local maximum, diameter magnitude and disk-area obscuration.
-`duration` is central-phase seconds, or null. `localType` describes the geometric alignment,
-including phases below the horizon; `visible` means any partial phase has Sun centre altitude >0°.
-No local eclipse means `localType: 'none'`, `visible: false` and null contacts/duration.
-Maximum is the maximum diameter magnitude within 0.4 day of greatest global eclipse.
+- `type`: `'secondary'` (default; a day per tropical year), `'tertiary'` (a day per
+  tropical month), `'minor'` (a tropical month per tropical year) or `'solar-arc'`.
+  `TROPICAL_YEAR` and `TROPICAL_MONTH` are the model's values in days.
+- `angleMethod`: `'solar-arc'` (default; natal angles plus the solar arc in
+  longitude), `'solar-arc-ra'` (in right ascension) or `'naibod'`.
+- `findProgressionEvents` returns ingresses, stations, lunation phases and aspects to
+  the natal chart in time order, each with the real date as `jd` and `jdUT`.
 
-Observer coordinates are WGS84 geodetic degrees, longitude east-positive; optional elevation is
-metres, default zero. Altitudes are topocentric geometric centre altitudes, without refraction,
-terrain or horizon dip. Solar azimuth is north=0°, east=90°. The Moon radii are 0.2725076 Earth
-radii for partial contacts and 0.272281 for central contacts. Lunar limb relief is not modelled.
-Contacts converge to <0.01 s numerically; this is separate from ephemeris and ΔT uncertainty.
+## Pitfalls
 
-`getLunarEclipseLocal(eventOrTT, observer)` returns global P1, U1, U2, U3, U4, P4 instants with
-local topocentric Moon `altitude`, `moonAltitude` at maximum and visibility flags. Absent
-contacts are null. `visibleDuringUmbral` is false for penumbral-only events. `durations`
-contains penumbral (P1..P4), partial (U1..U4) and total (U2..U3) minutes, zero for absent phases.
-Contact geometry shares the global NASA Canon model, including its 1.01 enlarged umbra.
+**UT versus TT.** `toJulianDate` returns UT; positions and searches take TT. Passing UT
+where TT is expected evaluates positions about 69 seconds early (2026), which moves the
+Moon by about 0.6′. `calculateChart` takes civil time and converts it itself.
 
-The [2026–2028 fixture](../src/events/__fixtures__/nasa-eclipses-2026-2028.json) matches all
-14 NASA types; maximum TT/UT residuals are 10.84/16.66 s, with NASA's predicted ΔT used only
-for the UT comparison. Lunar durations differ by at most 0.49 min for the shallow July 2027
-penumbral eclipse, and 0.10 min otherwise. The ten-city
-[solar fixture](../src/events/__fixtures__/nasa-solar-local-2026.json) records minute rounding,
-city coordinates and sunset annotations; the tests allow 90 s and one percentage point.
+**Mean versus true equinox.** The default is the mean equinox of date, the frame of
+`calculateChart`. Swiss Ephemeris, astro.com and almanacs use the true equinox, which
+differs by the nutation in longitude (up to about 17″). An event time shifts by that
+angle divided by the body's speed: the Sun's 2026 cardinal ingresses from
+`findSignIngresses` lie 2.5–3.9 minutes from `findSeasons` (which is defined on the
+true equinox); with `{ includeNutation: true }` they agree. Near a station a slow
+planet's times can shift by hours. Pick one frame for a project and take natal
+longitudes from the same frame.
 
-### Black Moon Lilith
+**Small bodies outside 1800–2200.** Chiron, Ceres, Pallas, Juno and Vesta return `NaN`
+outside 1800–2200 CE. `calculateChart` leaves default small bodies out with a warning
+there and throws for ones you request; searches throw.
 
-Use separate getters for mean and true (perturbed apogee) Black Moon Lilith:
+**Station names.** `findStations` reports `'retrograde'` and `'direct'`. The
+compatibility function `findStationPoints` (in `transits`) keeps 0.9.0's
+`'station-retrograde'` and `'station-direct'`; prefer `findStations` in new code.
 
-```ts
-import { getMeanLilith, getTrueLilith } from 'celestine/ephemeris';
-const jd = 2461041.5; // TT
-console.log(getMeanLilith(jd).longitude, getTrueLilith(jd).longitude);
-```
+## Migrating from 0.9.0
 
-
-For integrations, see [examples](../examples/). For signatures and option types,
-see the [API documentation](https://anonyfox.github.io/celestine).
-
-### Halfway through Mercury retrograde
-
-Use TT Julian Dates with the transits helpers. Progress measures elapsed time between
-stations, with a percentage clamped to 0–100 and the current retrograde or shadow phase.
-
-```ts
-import { CelestialBody } from 'celestine';
-import { getRetrogradeProgress } from 'celestine/retrograde';
-import { findRetrogradePeriods } from 'celestine/transits';
-
-const period = findRetrogradePeriods(CelestialBody.Mercury, 2460401, 2460432)[0];
-const halfwayJD = (period.stationRetroJD + period.stationDirectJD) / 2;
-const progress = getRetrogradeProgress(period, halfwayJD);
-console.log(progress.percentDone); // 50: halfway through Mercury retrograde
-console.log(progress.phase); // 'retrograde'
-```
+The [CHANGELOG](../CHANGELOG.md) lists every breaking change with its replacement.

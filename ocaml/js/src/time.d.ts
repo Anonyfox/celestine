@@ -1,11 +1,12 @@
-/** Civil date-time. `timezone` is hours east of UT (e.g. -5 for EST); hours may exceed 24. */
+/** Civil date-time. `hour`, `minute`, `second` default to 0; `timezone` is hours east of UT
+ * (e.g. -5 for EST); hours may exceed 24. */
 export interface CalendarDateTime {
   year: number;
   month: number;
   day: number;
-  hour: number;
-  minute: number;
-  second: number;
+  hour?: number;
+  minute?: number;
+  second?: number;
   timezone?: number;
 }
 /** Calendar date-time in UT (no timezone). */

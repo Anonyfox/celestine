@@ -19,8 +19,7 @@ const tenBodies = ephemeris.DEFAULT_BODIES.slice(0, 10);
 const benchmarks = {
   calculateChart: (i) => calculateChart({ ...birth, second: i % 60 }).planets[0].longitude,
   'ephemeris.getAllPositions': (i) =>
-    ephemeris.getAllPositions(2451545 + (i % 365), tenBodies).get(ephemeris.CelestialBody.Sun)
-      .longitude,
+    ephemeris.getAllPositions(2451545 + (i % 365), tenBodies).Sun.longitude,
   getMercuryPosition: (i) => ephemeris.getMercuryPosition(2451545 + (i % 365)).longitude,
   getPlutoPosition: (i) => ephemeris.getPlutoPosition(2451545 + (i % 365)).longitude,
   getMoonPosition: (i) => ephemeris.getMoonPosition(2451545 + (i % 365)).longitude,

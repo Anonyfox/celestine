@@ -6,8 +6,10 @@
  * Inputs are Julian Dates in TT; every time carries `jd` (TT) and `jdUT`. Longitudes are
  * apparent, mean ecliptic and equinox of date unless `includeNutation: true`.
  */
-import type { AspectType, Instant, Planet } from './shared/types.js';
+
 import type { Chart } from './chart.js';
+import type { AspectType, Instant, Planet } from './shared/types.js';
+
 export type { AspectType, Instant, Planet } from './shared/types.js';
 export type NatalPointKind = 'luminary' | 'planet' | 'angle' | 'point' | 'lot' | 'asteroid';
 export interface NatalPoint {
@@ -95,15 +97,50 @@ export declare const DEFAULT_TRANSIT_BODIES: readonly Planet[];
 export declare const DEFAULT_TRANSIT_ORBS: Readonly<Record<AspectType, number>>;
 /** The default orb: base orb, +1 for a transiting Sun or Moon, +1 for a natal luminary, +1 for a
  * natal angle, +0.5 for Jupiter … Pluto and Chiron. */
-export declare function transitOrb(body: Planet, point: NatalPoint | string, aspect: AspectType, orbs?: Partial<Record<AspectType, number>>): number;
+export declare function transitOrb(
+  body: Planet,
+  point: NatalPoint | string,
+  aspect: AspectType,
+  orbs?: Partial<Record<AspectType, number>>,
+): number;
 /** Planets, points (without the south nodes), ascendant and midheaven of a chart. */
 export declare function chartToNatalPoints(chart: Chart): NatalPoint[];
-export declare function getTransits(natal: readonly NatalPoint[] | Chart, jd: number, options?: TransitOptions): Transit[];
-export declare function searchTransits(natal: readonly NatalPoint[] | Chart, startJD: number, endJD: number, options?: TransitOptions): TransitPass[];
-export declare function findNextTransit(body: Planet, longitude: number, aspectAngle: number, fromJD: number, options?: { maxDays?: number; includeNutation?: boolean }): (Instant & { retrograde: boolean }) | null;
-export declare function findHouseIngresses(body: Planet, cusps: readonly number[] | Chart, startJD: number, endJD: number, options?: { includeNutation?: boolean }): HouseIngress[];
-export declare function findRetrogradePeriods(body: Planet, startJD: number, endJD: number, options?: { includeNutation?: boolean }): RetrogradePeriod[];
-export declare function getRetrogradeProgress(body: Planet, jd: number, options?: { includeNutation?: boolean }): RetrogradeProgress | null;
+export declare function getTransits(
+  natal: readonly NatalPoint[] | Chart,
+  jd: number,
+  options?: TransitOptions,
+): Transit[];
+export declare function searchTransits(
+  natal: readonly NatalPoint[] | Chart,
+  startJD: number,
+  endJD: number,
+  options?: TransitOptions,
+): TransitPass[];
+export declare function findNextTransit(
+  body: Planet,
+  longitude: number,
+  aspectAngle: number,
+  fromJD: number,
+  options?: { maxDays?: number; includeNutation?: boolean },
+): (Instant & { retrograde: boolean }) | null;
+export declare function findHouseIngresses(
+  body: Planet,
+  cusps: readonly number[] | Chart,
+  startJD: number,
+  endJD: number,
+  options?: { includeNutation?: boolean },
+): HouseIngress[];
+export declare function findRetrogradePeriods(
+  body: Planet,
+  startJD: number,
+  endJD: number,
+  options?: { includeNutation?: boolean },
+): RetrogradePeriod[];
+export declare function getRetrogradeProgress(
+  body: Planet,
+  jd: number,
+  options?: { includeNutation?: boolean },
+): RetrogradeProgress | null;
 
 /** Main's station shape (compatibility; prefer `events.findStations`). */
 export interface StationPoint {
@@ -114,6 +151,16 @@ export interface StationPoint {
   longitude: number;
 }
 /** Main's `findStationPoints` (compatibility): [] for bodies without stations or an empty window. */
-export declare function findStationPoints(body: Planet, startJD: number, endJD: number, options?: { includeNutation?: boolean }): StationPoint[];
+export declare function findStationPoints(
+  body: Planet,
+  startJD: number,
+  endJD: number,
+  options?: { includeNutation?: boolean },
+): StationPoint[];
 /** Main's `estimateNextAspect` (compatibility): the next exact hit's TT Julian Date, or null. */
-export declare function estimateNextAspect(body: Planet, natalLongitude: number, aspectAngle: number, fromJD: number): number | null;
+export declare function estimateNextAspect(
+  body: Planet,
+  natalLongitude: number,
+  aspectAngle: number,
+  fromJD: number,
+): number | null;

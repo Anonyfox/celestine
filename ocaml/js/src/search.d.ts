@@ -44,4 +44,7 @@ export function extrema(
   options: { t0: number; t1: number; step: number; tol?: number; periodic?: boolean },
 ): Events;
 
-export function roots(f: Callable, options: { t0: number; t1: number; step: number; tol?: number }): Events;
+export function roots(
+  f: Callable,
+  options: { t0: number; t1: number; step: number; tol?: number },
+): Events;

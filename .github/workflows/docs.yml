@@ -33,22 +33,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
+      - name: Toolchain (Lean, OCaml + Melange, Node)
+        uses: ./.github/actions/toolchain
 
       - name: Run checks
-        run: npm run check
+        run: opam exec -- npm run check
         env:
           RATCHET_BASE: ${{ github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
 
       - name: Generate documentation
-        run: npm run docs
+        run: opam exec -- npm run docs
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

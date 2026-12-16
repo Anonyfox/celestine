@@ -18,7 +18,7 @@ Run after scripts/events/fetch-horizons.mjs:
 import glob, hashlib, json, math, os, subprocess, time, urllib.parse
 import erfa
 
-DIR = os.path.join(os.path.dirname(__file__), '../../src/events/__fixtures__/')
+DIR = os.path.join(os.path.dirname(__file__), '../../ocaml/test/fixtures/events/')
 IDS = {'Sun': '10', 'Moon': '301', 'Mercury': '199', 'Venus': '299', 'Mars': '499',
        'Jupiter': '599', 'Saturn': '699', 'Uranus': '799', 'Neptune': '899', 'Pluto': '999'}
 BODY = {v: k for k, v in IDS.items()}

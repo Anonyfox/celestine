@@ -26,8 +26,24 @@ export type Planet = (typeof Planet)[keyof typeof Planet];
 
 /** Sun … Pluto, the mean nodes and Lilith, Chiron and the four large asteroids. */
 export declare const DEFAULT_BODIES: readonly [
-  'Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
-  'NorthNode', 'SouthNode', 'Lilith', 'Chiron', 'Ceres', 'Pallas', 'Juno', 'Vesta',
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+  'NorthNode',
+  'SouthNode',
+  'Lilith',
+  'Chiron',
+  'Ceres',
+  'Pallas',
+  'Juno',
+  'Vesta',
 ];
 
 /**
@@ -75,7 +91,11 @@ export declare function getCeresPosition(jd: number, options?: EphemerisOptions)
 export declare function getPallasPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getJunoPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
 export declare function getVestaPosition(jd: number, options?: EphemerisOptions): PlanetPosition;
-export declare function getPosition(body: Planet, jd: number, options?: EphemerisOptions): PlanetPosition;
+export declare function getPosition(
+  body: Planet,
+  jd: number,
+  options?: EphemerisOptions,
+): PlanetPosition;
 /** Several bodies at one date (one shared Earth state and frame), keyed by name:
  * `const { Sun, Moon } = getAllPositions(jd, ['Sun', 'Moon'])`. */
 export declare function getAllPositions<const B extends Planet = (typeof DEFAULT_BODIES)[number]>(
@@ -108,6 +128,7 @@ export declare function getMeanLilith(jd: number): LilithPosition;
 export declare function getTrueLilith(jd: number): LilithPosition;
 
 import type { Horizon, Observer } from './shared/types.js';
+
 export type { Horizon, Observer } from './shared/types.js';
 /** Topocentric apparent place: RA and Dec (true equator and equinox of date), airless geometric
  * altitude, azimuth north through east, west-positive hour angle in [−180, 180] (degrees), and
@@ -132,7 +153,12 @@ export declare function observe(body: Planet, jd: number, observer: Observer): T
 /** Phase of a body at a TT Julian Date, geocentric or for an observer. */
 export declare function getPhase(body: Planet, jd: number, observer?: Observer): Phase;
 /** Apparent angular separation of two bodies (degrees) at a TT Julian Date, geocentric or for an observer. */
-export declare function getAngularSeparation(a: Planet, b: Planet, jd: number, observer?: Observer): number;
+export declare function getAngularSeparation(
+  a: Planet,
+  b: Planet,
+  jd: number,
+  observer?: Observer,
+): number;
 /** Apparent semidiameter (degrees) of a body's disk; NaN for bodies without a radius. */
 export declare function getDiskRadius(body: Planet, jd: number, observer?: Observer): number;
 /** Geometric centre altitude (degrees) marking a horizon event at a topocentric distance (AU):
@@ -140,7 +166,19 @@ export declare function getDiskRadius(body: Planet, jd: number, observer?: Obser
 export declare function horizonAltitude(body: Planet, horizon: Horizon, distance: number): number;
 
 /** A heliocentric body: the planets, Earth, Pluto and the small bodies. */
-export type HeliocentricBody = Exclude<Planet, 'Sun' | 'Moon' | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'> | 'Earth';
+export type HeliocentricBody =
+  | Exclude<
+      Planet,
+      | 'Sun'
+      | 'Moon'
+      | 'NorthNode'
+      | 'SouthNode'
+      | 'TrueNorthNode'
+      | 'TrueSouthNode'
+      | 'Lilith'
+      | 'TrueLilith'
+    >
+  | 'Earth';
 export interface HeliocentricPosition {
   /** Ecliptic longitude in degrees [0, 360). */
   longitude: number;

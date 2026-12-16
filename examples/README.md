@@ -9,7 +9,7 @@ Run `npm install` and `npm run build` from the repository root first.
 
 Serve the repository root, for example with `python3 -m http.server 8000`, and open
 `http://localhost:8000/examples/browser-natal-chart.html`.
-The browser demo imports **celestine@0.9.0** from esm.sh by default; this requires network access.
+The browser demo imports **celestine@0.10.0** from esm.sh by default; this requires network access.
 Append `?src=local` after building to use `../dist/index.js` entirely offline.
 Enter date/time in UT (UTC offset zero), latitude north and longitude east in degrees,
 and choose a house system. The SVG wheel and ten-body table use `calculateChart` output;

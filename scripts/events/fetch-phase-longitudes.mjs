@@ -18,7 +18,7 @@ for (const body of ['301', '10']) {
 }
 const out = dates.map((d, i) => [d, events[i].phase, columns[0][i], columns[1][i]]);
 await writeFile(
-  new URL('../../src/events/__fixtures__/horizons-phase-longitudes.json', import.meta.url),
+  new URL('../../ocaml/test/fixtures/events/horizons-phase-longitudes.json', import.meta.url),
   `${JSON.stringify(out)}\n`,
 );
 console.log(`${out.length} phases`);

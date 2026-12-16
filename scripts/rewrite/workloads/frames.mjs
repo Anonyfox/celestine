@@ -4,7 +4,9 @@ import { many } from './_helpers.mjs';
 
 // main's internal 13-term nutation in longitude (not exported publicly; same build)
 const mainNutation = await import(
-  pathToFileURL(resolve(import.meta.dirname, '../../../dist/ephemeris/nutation.js')).href
+  pathToFileURL(
+    resolve(import.meta.dirname, '../../../node_modules/celestine-main/dist/ephemeris/nutation.js'),
+  ).href
 ).catch(() => null);
 const jds = (rand) => many(rand, (r) => 2086302.5 + r() * 730850);
 

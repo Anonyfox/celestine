@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const destination = new URL('../../src/time/__fixtures__/delta-t/', import.meta.url);
+const destination = new URL('../../ocaml/test/fixtures/delta-t/', import.meta.url);
 await mkdir(destination, { recursive: true });
 for (const name of ['deltat.data', 'historic_deltat.data']) {
   const source = `https://maia.usno.navy.mil/ser7/${name}`;

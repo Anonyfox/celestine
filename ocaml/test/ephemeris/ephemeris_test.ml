@@ -5,26 +5,21 @@ open Celestine
 open Celestine_test_support
 
 
-(* rows of a fixture: (jd_tt, lon, lat, dist) from lines "[jd, "iso", lon, lat, dist, ...]," *)
-let rows file =
-  let ic = open_in ("../fixtures/horizons/" ^ file) in
-  let out = ref [] in
-  (try
-     while true do
-       let l = String.trim (input_line ic) in
-       if String.length l > 2 && l.[0] = '[' && l.[1] <> '"' then begin
-         let l = String.sub l 1 (String.length l - 1) in
-         let l = match String.index_opt l ']' with Some j -> String.sub l 0 j | None -> l in
-         match String.split_on_char ',' l with
-         | jd :: _iso :: lon :: lat :: dist :: _ ->
-             out := (float_of_string (String.trim jd), float_of_string (String.trim lon),
-                     float_of_string (String.trim lat), float_of_string (String.trim dist)) :: !out
-         | _ -> ()
-       end
-     done
-   with End_of_file -> close_in ic);
-  List.rev !out
+(* a Horizons fixture: its rows (jd_tt, lon, lat, dist) and the independent quantity-31 frame check *)
+let fixture file =
+  let j = Yojson.Safe.from_file ("../fixtures/horizons/" ^ file) in
+  let open Yojson.Safe.Util in
+  let num v = match v with `Int i -> float_of_int i | v -> to_number v in
+  let rows =
+    j |> member "rows" |> to_list
+    |> List.map (fun r ->
+           match to_list r with
+           | jd :: _iso :: lon :: lat :: dist :: _ -> (num jd, num lon, num lat, num dist)
+           | _ -> failwith ("malformed row in " ^ file))
+  in
+  (rows, num (member "crosscheck_max_arcsec" j))
 
+let rows file = fst (fixture file)
 
 (* sampling density of the domain-wide certificates: full with CELESTINE_EXAM=full (dune build
    @exam), a tenth otherwise (dune test); the factor is not a ratio of small integers, so the coarse
@@ -80,19 +75,29 @@ let true_points (m, md) t (e : float array) =
   (Numerics.norm_deg node, node_rate, Numerics.norm_deg apo, apo_rate)
 
 
-(* main's budgets (budgets.json precision, arcsec) for comparison *)
+(* the precision gate (budgets.json precision, AGENTS.md): per body, worst longitude and latitude
+   error in arcsec and the minimum number of fixture rows *)
 let bodies =
-  [ ("sun.json", Ephemeris.Sun, 0.33, 0.16); ("moon.json", Ephemeris.Moon, 8.0, 1.4); ("mercury.json", Ephemeris.Mercury, 1.21, 0.76);
-    ("venus.json", Ephemeris.Venus, 0.61, 0.47); ("mars.json", Ephemeris.Mars, 1.24, 0.72);
-    ("jupiter.json", Ephemeris.Jupiter, 1.43, 0.67); ("saturn.json", Ephemeris.Saturn, 1.8, 1.1);
-    ("uranus.json", Ephemeris.Uranus, 3.6, 0.7); ("neptune.json", Ephemeris.Neptune, 4.9, 0.38);
-    ("pluto.json", Ephemeris.Pluto, 3.4, 0.37); ("chiron.json", Ephemeris.Chiron, 21000.0, 2400.0) ]
+  let j = Yojson.Safe.from_file "../../../budgets.json" in
+  let open Yojson.Safe.Util in
+  let num v = match v with `Int i -> float_of_int i | v -> to_number v in
+  j |> member "precision" |> to_assoc
+  |> List.map (fun (name, l) ->
+         let body =
+           match Array.find_index (( = ) name) Ephemeris.body_names with
+           | Some i -> Ephemeris.bodies.(i)
+           | None -> failwith ("budgets.json precision: unknown body " ^ name)
+         in
+         ( String.lowercase_ascii name ^ ".json", body, num (member "lonArcsec" l),
+           num (member "latArcsec" l), to_int (member "minSamples" l) ))
 
 let () =
-  print_string "| Body | samples | lon max ″ | lat max ″ | main budget lon/lat ″ | dist max (rel) |\n|---|---:|---:|---:|---:|---:|\n";
+  print_string "| Body | samples | lon max ″ | lat max ″ | budget lon/lat ″ | dist max (rel) |\n|---|---:|---:|---:|---:|---:|\n";
   List.iter
-    (fun (file, b, blon, blat) ->
-      let rs = rows file in
+    (fun (file, b, blon, blat, min_samples) ->
+      let rs, crosscheck = fixture file in
+      check (file ^ " has at least minSamples rows") (List.length rs >= min_samples);
+      check (file ^ " quantity-31 frame check") (crosscheck < 0.5);
       let ml = ref 0.0 and mb = ref 0.0 and md = ref 0.0 in
       List.iter (fun (jd, lon, lat, dist) ->
         let lon, lat = to_our_frame jd lon lat in
@@ -104,8 +109,8 @@ let () =
         mb := Float.max !mb (Float.abs (p.latitude -. lat) *. 3600.0);
         md := Float.max !md (Float.abs (p.distance -. dist) /. dist)) rs;
       Printf.printf "| %s | %d | %.3f | %.3f | %.2f / %.2f | %.1e |\n" file (List.length rs) !ml !mb blon blat !md;
-      check (file ^ " longitude beats main") (!ml < blon);
-      check (file ^ " latitude beats main") (!mb < blat))
+      check (file ^ " longitude within budget") (!ml < blon);
+      check (file ^ " latitude within budget") (!mb < blat))
     bodies;
   (* speed and retrograde flag vs a central difference of our own longitudes, every 1.7 days over
      1000–3000; flag mismatches only allowed where |speed| is below the difference's own error *)

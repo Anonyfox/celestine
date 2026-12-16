@@ -5,14 +5,15 @@ authors:
   - family-names: Stroh
     given-names: Maximilian
     alias: Anonyfox
-version: 0.8.0
-date-released: 2026-10-29
+version: 0.10.0
+date-released: 2026-12-16
 license: MIT
 repository-code: https://github.com/Anonyfox/celestine
 url: https://anonyfox.github.io/celestine
-abstract: "Astrology and astronomy engine in TypeScript: charts, houses, aspects, transits, stations and progressions. Positions checked against JPL Horizons in CI. Zero runtime dependencies; browser and Node."
+abstract: "Astrology and astronomy engine: charts, houses, aspects, transits, stations, eclipses and progressions. Formulas specified in Lean 4 with their properties proven, engine in OCaml compiled to JavaScript, ephemeris derived from a numerical integration of the solar system and checked against JPL Horizons in CI. Zero runtime dependencies; browser and Node."
 keywords:
   - astrology
   - astronomy
   - ephemeris
-  - typescript
+  - ocaml
+  - lean

@@ -36,7 +36,8 @@ const byPlanet = (f) => Object.fromEntries(planet_names.map((p, i) => [p, f(i)])
 export const Sign = /* @__PURE__ */ (() => {
   const s = {};
   sign_names.forEach((n, i) => {
-    s[(s[n] = i)] = n;
+    s[n] = i;
+    s[i] = n;
   });
   return s;
 })();
@@ -47,28 +48,29 @@ export const Polarity = /* @__PURE__ */ (() => named(polarity_names))();
 export const Planet = /* @__PURE__ */ (() => named(planet_names))();
 export const DignityState = /* @__PURE__ */ (() => named(state_names))();
 
-export const SIGN_DATA = /* @__PURE__ */ (() => Object.fromEntries(
-  sign_names.map((name, sign) => {
-    const ruler = planet_names[sign_ruler[sign]];
-    const traditionalRuler = planet_names[sign_traditional_ruler[sign]];
-    return [
-      sign,
-      {
+export const SIGN_DATA = /* @__PURE__ */ (() =>
+  Object.fromEntries(
+    sign_names.map((name, sign) => {
+      const ruler = planet_names[sign_ruler[sign]];
+      const traditionalRuler = planet_names[sign_traditional_ruler[sign]];
+      return [
         sign,
-        name,
-        symbol: sign_symbols[sign],
-        element: element(sign),
-        modality: modality(sign),
-        polarity: polarity(sign),
-        ruler,
-        traditionalRuler,
-        ...(ruler === traditionalRuler ? {} : { modernRuler: ruler }),
-        startDegree: sign * 30,
-        endDegree: (sign + 1) * 30,
-      },
-    ];
-  }),
-))();
+        {
+          sign,
+          name,
+          symbol: sign_symbols[sign],
+          element: element(sign),
+          modality: modality(sign),
+          polarity: polarity(sign),
+          ruler,
+          traditionalRuler,
+          ...(ruler === traditionalRuler ? {} : { modernRuler: ruler }),
+          startDegree: sign * 30,
+          endDegree: (sign + 1) * 30,
+        },
+      ];
+    }),
+  ))();
 export const PLANETARY_RULERSHIPS = /* @__PURE__ */ (() => byPlanet((i) => [...rulerships[i]]))();
 export const EXALTATIONS = /* @__PURE__ */ (() =>
   byPlanet((i) =>
@@ -80,7 +82,8 @@ export const DIGNITY_STRENGTH = /* @__PURE__ */ (() =>
 
 /** Sign, degree/minute/second and `D°MM'SS" Sign` of an ecliptic longitude (any finite value). */
 export function eclipticToZodiac(longitude) {
-  if (typeof longitude !== 'number' || !Number.isFinite(longitude)) throw new TypeError('longitude must be a finite number');
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude))
+    throw new TypeError('longitude must be a finite number');
   return ecliptic_to_zodiac(longitude);
 }
 
@@ -89,7 +92,8 @@ export function formatZodiacPosition(position, options) {
 }
 
 export function getSignInfo(sign) {
-  if (!Number.isInteger(sign) || sign < 0 || sign > 11) throw new RangeError(`sign must be an integer 0–11 (got ${sign})`);
+  if (!Number.isInteger(sign) || sign < 0 || sign > 11)
+    throw new RangeError(`sign must be an integer 0–11 (got ${sign})`);
   return SIGN_DATA[sign];
 }
 

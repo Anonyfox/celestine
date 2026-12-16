@@ -86,12 +86,19 @@ test('gate files, test deletions and check scripts need approval; new tests do n
     'D\tsrc/time/julian-date.test.ts',
     'A\tsrc/time/new.test.ts',
     'M\tsrc/time/julian-date.ts',
+    'R100\tocaml/js/test/time.test.mjs\tocaml/js/test/t.test.mjs',
+    'D\tocaml/test/time/time_test.ml',
+    'M\tocaml/test/ephemeris/ephemeris_test.ml',
+    'M\tocaml/js/test/events.test.mjs',
   ].join('\n');
   const changes = guardrailChanges(diff, { check: 'a', build: 'x' }, { check: 'b', build: 'y' });
   assert.deepEqual(changes, [
     'M\tscripts/guard/perf.mjs',
     'M\t.github/workflows/ci.yml',
     'D\tsrc/time/julian-date.test.ts',
+    'R100\tocaml/js/test/time.test.mjs\tocaml/js/test/t.test.mjs',
+    'D\tocaml/test/time/time_test.ml',
+    'M\tocaml/test/ephemeris/ephemeris_test.ml',
     'package.json scripts.check: a → b',
   ]);
   assert.deepEqual(guardrailChanges('', { test: 't' }, { test: 't' }), []);

@@ -1,19 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import ts from 'typescript';
-import * as eventsApi from '../../dist/events/index.js';
 import * as api from '../../dist/index.js';
-import * as preciseApi from '../../dist/precise/index.js';
-import * as retrogradeApi from '../../dist/retrograde/index.js';
 import { stableApi } from './api-normalize.mjs';
 import { updating } from './common.mjs';
 
-// Root plus the subpath-only entry points (not reachable from the root namespace).
-const ENTRIES = [
-  ['dist/index.d.ts', api, ''],
-  ['dist/events/index.d.ts', eventsApi, 'events:'],
-  ['dist/precise/index.d.ts', preciseApi, 'precise:'],
-  ['dist/retrograde/index.d.ts', retrogradeApi, 'retrograde:'],
-];
+// The package has one entry point, the root.
+const ENTRIES = [['dist/index.d.ts', api, '']];
 
 const program = ts.createProgram(
   ENTRIES.map(([file]) => file),

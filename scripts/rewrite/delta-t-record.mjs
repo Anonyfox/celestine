@@ -1,4 +1,4 @@
-// Converts the committed USNO ΔT records (src/time/__fixtures__/delta-t, sha256 inside each file)
+// Converts the committed USNO ΔT records (ocaml/test/fixtures/delta-t, sha256 inside each file)
 // into the generator input ocaml/gen/inputs/usno_delta_t.tsv: "JD×8 <tab> ΔT×10⁴" integers.
 // Historic rows (1657–) up to the first monthly row, then all monthly rows. Exact, no rounding
 // beyond recovering the integer encodings of the published values.
@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (n) =>
-  JSON.parse(readFileSync(resolve(root, 'src/time/__fixtures__/delta-t', n), 'utf8'));
+  JSON.parse(readFileSync(resolve(root, 'ocaml/test/fixtures/delta-t', n), 'utf8'));
 const historic = read('historic_deltat.data.json');
 const monthly = read('deltat.data.json');
 const rows = historic.rows.filter(([y]) => y < monthly.rows[0][0]).concat(monthly.rows);

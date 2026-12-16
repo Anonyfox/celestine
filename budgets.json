@@ -1,159 +1,147 @@
 {
   "precision": {
     "Mercury": {
-      "lonArcsec": 1.21,
-      "latArcsec": 0.76,
+      "lonArcsec": 0.24,
+      "latArcsec": 0.09,
       "minSamples": 176
     },
     "Pluto": {
-      "lonArcsec": 3.4,
+      "lonArcsec": 1.45,
       "latArcsec": 0.37,
       "minSamples": 91
     },
     "Sun": {
-      "lonArcsec": 0.33,
-      "latArcsec": 0.16,
+      "lonArcsec": 0.15,
+      "latArcsec": 0.03,
       "minSamples": 123
     },
     "Moon": {
-      "lonArcsec": 8,
-      "latArcsec": 1.4,
+      "lonArcsec": 3.73,
+      "latArcsec": 1.22,
       "minSamples": 123
     },
     "Venus": {
-      "lonArcsec": 0.61,
-      "latArcsec": 0.47,
+      "lonArcsec": 0.36,
+      "latArcsec": 0.12,
       "minSamples": 148
     },
     "Mars": {
-      "lonArcsec": 1.24,
-      "latArcsec": 0.72,
+      "lonArcsec": 0.62,
+      "latArcsec": 0.09,
       "minSamples": 148
     },
     "Jupiter": {
-      "lonArcsec": 1.43,
-      "latArcsec": 0.67,
+      "lonArcsec": 1.13,
+      "latArcsec": 0.1,
       "minSamples": 123
     },
     "Saturn": {
-      "lonArcsec": 1.8,
-      "latArcsec": 1.1,
+      "lonArcsec": 0.56,
+      "latArcsec": 0.22,
       "minSamples": 123
     },
     "Uranus": {
-      "lonArcsec": 3.6,
-      "latArcsec": 0.7,
+      "lonArcsec": 1.74,
+      "latArcsec": 0.26,
       "minSamples": 123
     },
     "Neptune": {
-      "lonArcsec": 4.9,
-      "latArcsec": 0.38,
+      "lonArcsec": 2.31,
+      "latArcsec": 0.08,
       "minSamples": 123
     },
     "Chiron": {
-      "lonArcsec": 21000,
-      "latArcsec": 2400,
+      "lonArcsec": 0.26,
+      "latArcsec": 0.19,
       "minSamples": 123
     }
   },
   "coverage": {
-    "lines": 90.3,
-    "branches": 88.7,
-    "functions": 96.3
+    "lines": 95.8,
+    "branches": 90.2,
+    "functions": 97.3
   },
   "size": {
     "full": {
-      "minBytes": 171136,
-      "gzipBytes": 58880
+      "minBytes": 289344,
+      "gzipBytes": 116800
     },
     "toJulianDate": {
-      "minBytes": 576,
-      "gzipBytes": 384
+      "minBytes": 384,
+      "gzipBytes": 320
     },
     "eclipticToZodiac": {
-      "minBytes": 1088,
-      "gzipBytes": 704
+      "minBytes": 1280,
+      "gzipBytes": 640
+    },
+    "getSunPosition": {
+      "minBytes": 19456,
+      "gzipBytes": 9152
     },
     "getMercuryPosition": {
-      "minBytes": 62272,
-      "gzipBytes": 24896
+      "minBytes": 23424,
+      "gzipBytes": 10624
     },
-    "calculateChart": {
-      "minBytes": 85120,
-      "gzipBytes": 32832
+    "getChironPosition": {
+      "minBytes": 37056,
+      "gzipBytes": 17280
     },
     "getAllPositions": {
-      "minBytes": 62272,
-      "gzipBytes": 24896
+      "minBytes": 166336,
+      "gzipBytes": 67648
+    },
+    "calculateChart": {
+      "minBytes": 205376,
+      "gzipBytes": 84800
     },
     "realistic": {
-      "minBytes": 130752,
-      "gzipBytes": 48192
+      "minBytes": 211904,
+      "gzipBytes": 87616
     },
-    "subpath.getMercuryPosition": {
-      "minBytes": 9152,
-      "gzipBytes": 4224
+    "realistic.namespaces": {
+      "minBytes": 249792,
+      "gzipBytes": 101504
     },
-    "subpath.realistic": {
-      "minBytes": 99328,
-      "gzipBytes": 38272
+    "events": {
+      "minBytes": 214528,
+      "gzipBytes": 87616
     },
-    "events.full": {
-      "minBytes": 81600,
-      "gzipBytes": 34688
+    "findSeasons": {
+      "minBytes": 29056,
+      "gzipBytes": 13696
     },
-    "events.findSeasons": {
-      "minBytes": 9088,
-      "gzipBytes": 4416
+    "findLunarPhases": {
+      "minBytes": 175616,
+      "gzipBytes": 72064
     },
-    "events.findLunarPhases": {
-      "minBytes": 11648,
-      "gzipBytes": 5632
+    "findStations": {
+      "minBytes": 173184,
+      "gzipBytes": 71104
     },
-    "events.findStations": {
-      "minBytes": 58560,
-      "gzipBytes": 25280
+    "getRetrogradeProgress": {
+      "minBytes": 180608,
+      "gzipBytes": 74176
     },
-    "precise.getChironPosition": {
-      "minBytes": 9984,
-      "gzipBytes": 5504
+    "searchTransits": {
+      "minBytes": 185408,
+      "gzipBytes": 75584
     },
-    "precise.getCeresPosition": {
-      "minBytes": 14464,
-      "gzipBytes": 8960
-    },
-    "precise.getPallasPosition": {
-      "minBytes": 18432,
-      "gzipBytes": 11840
-    },
-    "precise.getJunoPosition": {
-      "minBytes": 16960,
-      "gzipBytes": 10816
-    },
-    "precise.getVestaPosition": {
-      "minBytes": 15360,
-      "gzipBytes": 9536
-    },
-    "precise.all": {
-      "minBytes": 43520,
-      "gzipBytes": 30720
-    },
-    "retrograde.getRetrogradeProgress": {
-      "minBytes": 56320,
-      "gzipBytes": 23232
+    "calculateProgression": {
+      "minBytes": 193984,
+      "gzipBytes": 80768
     }
   },
   "perf": {
-    "nodeMajor": 20,
+    "nodeMajor": 24,
     "tolerance": 1.3,
     "baselines": {
-      "calculateChart": 7903,
-      "ephemeris.getAllPositions": 2029,
-      "getMercuryPosition": 369.3,
-      "getPlutoPosition": 240.2,
-      "getMoonPosition": 179.6,
-      "transits.findStationPoints.180days": 33100,
-      "time.toJulianDate.x64": 43.36
+      "calculateChart": 2914,
+      "ephemeris.getAllPositions": 1015,
+      "getMercuryPosition": 172.5,
+      "getPlutoPosition": 238.3,
+      "getMoonPosition": 211.3,
+      "time.toJulianDate.x64": 35.71,
+      "transits.findStationPoints.180days": 5286
     }
   }
 }

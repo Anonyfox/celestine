@@ -112,7 +112,7 @@ function bodyTimingTable(timing, kind) {
 }
 export function render(r) {
   const planets = Object.entries(r.positions).filter(
-    ([name]) => !['Moon', 'Chiron', 'Chiron precise'].includes(name),
+    ([name]) => !['Moon', 'Chiron'].includes(name),
   );
   const worst = planets.reduce((a, b) => (a[1].max > b[1].max ? a : b));
   const all = r.eclipses.combined;
@@ -122,7 +122,6 @@ export function render(r) {
     : 'Ascendant and MC references are unavailable.';
   const nonPluto = timingRows(r.timing, 'ingresses').filter((row) => row.body !== 'Pluto');
   const worstIngress = nonPluto.reduce((a, b) => (Math.abs(a.error) > Math.abs(b.error) ? a : b));
-  const chiron = r.positions.Chiron;
   const thresholds = [];
   function flatten(value, path = '') {
     for (const [name, v] of Object.entries(value)) {
@@ -173,11 +172,11 @@ ${r.missing.length ? `<p class="notice">Incomplete benchmark: ${r.missing.length
       ['Eclipses vs NASA canon', `${all.foundCount}/${all.canonCount}, ${f(all.max)} s`],
       ['Sun–Pluto vs Horizons', `${f(worst[1].max)}″ (${worst[0]})`],
       ['Moon vs Horizons', `${f(r.positions.Moon.max)}″`],
-      ['Chiron precise vs Horizons', `${f(r.positions['Chiron precise'].max)}″`],
+      ['Chiron vs Horizons', `${f(r.positions.Chiron.max)}″`],
       ['Mean node vs ERFA faom03', r.node.mean ? `${f(r.node.mean.max)}″` : 'Unavailable'],
       ['ASC/MC vs ERFA', Number.isFinite(angleMax) ? `${f(angleMax)}″` : 'Unavailable'],
       ['ΔT 1955–2026 vs USNO tables', `${f(r.deltaT['1955–2026'].max)} s`],
-      ['Lunar phases vs USNO', `${f(r.timing['USNO phases'].max)} s`],
+      ['Lunar phases vs USNO 1900–2025', `${f(r.timing['USNO phases 1900–2025'].max)} s`],
       [
         'Sign ingresses vs Horizons (excluding Pluto)',
         `${f(Math.abs(worstIngress.error) / 60)} min`,
@@ -227,7 +226,8 @@ ${table(
   ]),
 )}
 ${stripChart(all.rows)}
-<h2>Positions</h2><p>Apparent geocentric longitude and latitude, TT input, mean ecliptic and mean equinox of date. These reuse the Horizons LT+S vectors and frame transformations checked by the precision tests, including their independent quantity-31 cross-check. Longitude residuals wrap to ±180°. Precise Chiron uses only epochs inside PRECISE_RANGE. Every committed sample is measured.</p>
+<h2>Positions</h2><p>Apparent geocentric longitude and latitude, TT input, mean ecliptic and mean equinox of date. These reuse the Horizons LT+S vectors and frame transformations checked by the precision tests, including their independent quantity-31 cross-check. Longitude residuals wrap to ±180°. Every committed sample is measured.</p>
+<p>The Horizons fixtures’ frame of date is IAU 1976 precession with the IAU 1980 obliquity, while Celestine’s is the precession derived from its own model (close to IAU 2006); each reference direction is therefore rotated into Celestine’s frame first (back to J2000 by the published IAU 1976/1980 angles, forward by the model’s own precession angles, as in the test suite), so these residuals measure model error, not the up to ${f(r.frame.maxOffsetArcsec)}″ difference between the two frame definitions.</p>
 ${table(
   ['Body', 'N', 'Lon max (″)', 'Lon median (″)', 'Lat max (″)'],
   Object.entries(r.positions).map(([name, s]) => [
@@ -238,12 +238,12 @@ ${table(
     f(s.maxLatitude),
   ]),
 )}${positionsChart(r.positions)}
-<h2>Lunar node</h2><p>Public getNorthNode is the true-node default. Its finite perturbation series is compared with the instantaneous geometric osculating node of the Moon about Earth from Horizons ELEMENTS. These definitions differ; the residual includes that model difference. Orbit normals are rotated from fixed ICRF/J2000 ecliptic coordinates to mean ecliptic and equinox of date with ERFA ecm06 (IAU 2006), using TT. Mean node is compared with ERFA faom03, the IERS 2003 fundamental argument already referred to the mean equinox of date.</p>
+<h2>Lunar node</h2><p>getTrueNode (also exported as getNorthNode) is the ascending node of the Moon’s osculating geocentric orbit in Celestine’s model, compared with the instantaneous geometric osculating node of the Moon about Earth from Horizons ELEMENTS. Orbit normals are rotated from fixed ICRF/J2000 ecliptic coordinates to mean ecliptic and equinox of date with ERFA ecm06 (IAU 2006), using TT. Mean node (getMeanNode) is compared with ERFA faom03, the IERS 2003 fundamental argument already referred to the mean equinox of date. Both references are in the IAU 2006 frame of date, which is not rotated into Celestine’s.</p>
 ${Object.keys(r.node).length ? residualTable(r.node, '″') : '<p>Required Horizons and ERFA node fixtures are unavailable; no residual measured.</p>'}
-<h2>Ascendant and MC</h2><p>ERFA gmst82 and obl80 mirror chart conventions: UT treated as UT1, mean sidereal time plus east-positive longitude, mean obliquity evaluated at UT. No GAST, nutation or ΔT enters the angles. Independent vector geometry determines the eastern horizon intersection. The reference grid has 208 cases spanning 1900–2100, latitudes −65° to +65° and varied longitudes. Celestine uses its public calculateAngles with its own GMST and obliquity. This isolates implementation residuals under that convention, without validating Earth-rotation forecasts.</p>
+<h2>Ascendant and MC</h2><p>ERFA gmst82 and obl80 mirror chart conventions: UT treated as UT1, mean sidereal time plus east-positive longitude, mean obliquity evaluated at UT. No GAST, nutation or ΔT enters the angles. Independent vector geometry determines the eastern horizon intersection. The reference grid has 208 cases spanning 1900–2100, latitudes −65° to +65° and varied longitudes. Celestine’s public calculateAngles receives the same gmst82 and obl80 inputs (transcribed from ERFA), since its own sidereal time and obliquity follow IAU 2006 rather than the 1980/1982 conventions. This isolates the angle geometry, without validating sidereal time or Earth-rotation forecasts.</p>
 ${Object.keys(r.angles).length ? residualTable(r.angles, '″') : '<p>Required pyerfa angle fixture is unavailable; no residual measured.</p>'}
 <h2>ΔT</h2><p>TT minus UT1 model against the USNO historic and monthly tables, including their overlap as separate observations. Decimal years use JD = 2451545 + (year − 2000) × 365.25, exactly as the existing tests. Residuals measure agreement with those tables, not observational uncertainty. The pre-1800 rows characterize a reference disagreement; the model follows NASA’s newer historical polynomial there.</p>${residualTable(r.deltaT, 's')}${deltaChart(r.deltaT)}
-<h2>Event timing</h2><p>All events in the committed fixtures are used; no sampling. USNO phases and seasons compare returned jdUT against minute-rounded reference UT (up to 30 s of the residual can be rounding). Searches convert UT year boundaries to TT. Horizons stations use ±10-day TT windows; ingresses use ±0.2-day TT windows. Mean-frame comparisons use jdMean; true-equinoctial comparisons use native jd and includeNutation: true. Station types and USNO event counts must agree.</p>
+<h2>Event timing</h2><p>All events in the committed fixtures are used; no sampling. USNO phases and seasons compare returned jdUT against minute-rounded reference UT (up to 30 s of the residual can be rounding). From 2026 on, USNO’s UT rests on its own ΔT extrapolation and Celestine’s on its model’s (they differ by up to about 57 s by 2100), so those years are reported separately: the difference there is mostly the ΔT forecast, not event geometry. Searches convert UT year boundaries to TT. Horizons stations use ±10-day TT windows; ingresses use ±0.2-day TT windows. Mean-frame comparisons use jdMean; true-equinoctial comparisons use native jd and includeNutation: true. Ingress references are moved by the frame conversion described under Positions (longitude offset divided by the body’s speed). Station types and USNO event counts must agree.</p>
 ${table(
   ['Reference / frame', 'N', 'Max |error|', 'Median'],
   Object.entries(r.timing).map(([name, s]) => [
@@ -255,10 +255,9 @@ ${table(
 )}
 ${bodyTimingTable(r.timing, 'ingresses')}${bodyTimingTable(r.timing, 'stations')}
 <h2>Known gaps</h2><ul>
-<li>Default Chiron reaches ${(chiron.max / 3600).toFixed(2)}° longitude error over ${escapeHtml(chiron.start)} to ${escapeHtml(chiron.end)} against Horizons${r.chironRecent ? `; in 2020–2030, ${r.chironRecent.count} samples reach ${(r.chironRecent.max / 3600).toFixed(2)}°` : ''}. Opt-in celestine/precise reduces the maximum to ${f(r.positions['Chiron precise'].max)}″ on ${r.positions['Chiron precise'].count} common samples.</li>
-${r.node.true ? `<li>Celestine’s true node is a truncated perturbation series; against the Horizons osculating node, the definition Swiss Ephemeris uses for its true node, its maximum residual is ${f(r.node.true.max)}″ (${f(r.node.true.max / 3600)}°), median ${f(r.node.true.median)}″, so charts using the true node can differ by up to that amount from Horizons-derived values. The mean node matches ERFA faom03 within ${f(r.node.mean.max)}″.</li>` : ''}
+${r.node.true ? `<li>Celestine’s true node is the ascending node of its own osculating lunar orbit; against the Horizons osculating node, the definition Swiss Ephemeris uses for its true node, its maximum residual is ${f(r.node.true.max)}″, median ${f(r.node.true.median)}″. The mean node is Celestine’s own Delaunay polynomial Ω, derived from its model rather than copied from IERS 2003; it differs from ERFA faom03 by up to ${f(r.node.mean.max)}″ (both are mean-node definitions, not observations).</li>` : ''}
 <li>Against Horizons across both frames, Pluto stations differ by up to ${f(maximum(timingRows(r.timing, 'stations', 'Pluto')))} min and ingresses by up to ${f(maximum(timingRows(r.timing, 'ingresses', 'Pluto')) / 3600)} h; the worst non-Pluto ingress differs by ${f(Math.abs(worstIngress.error) / 60)} min (${escapeHtml(worstIngress.body)}). At Pluto’s slow ingress motion, a 3″ longitude error can move the crossing by hours.</li>
-<li>Before 1800, ΔT differs from the older USNO table by up to ${f(r.deltaT['1657–1799'].max)} s. Future ΔT is extrapolated and unmeasured here.</li>
+<li>Before 1800, ΔT differs from the older USNO table by up to ${f(r.deltaT['1657–1799'].max)} s. Future ΔT is extrapolated and unmeasured here; USNO’s own extrapolation differs, which is why the 2026–2100 USNO phase and season residuals reach ${f(r.timing['USNO phases 2026–2100'].max)} s and ${f(r.timing['USNO seasons 2026–2100'].max)} s.</li>
 <li>Moon longitude reaches ${f(r.positions.Moon.max)}″ worst residual against Horizons, about ${(r.positions.Moon.max / worst[1].max).toFixed(1)}× the worst planet (${escapeHtml(worst[0])}).</li></ul>
 <h2>Method</h2><p>Residuals are absolute for maxima and medians. Medians average the two central values for even counts. Signed residuals and every measured row are preserved in <a href="accuracy.json">accuracy.json</a>, together with thresholds, fixture paths, version and run date. Longitude and angular residuals use the shortest wrapped separation. Results are deterministic apart from the run date and recorded runtime version.</p>
 <p>References: <a href="https://ssd.jpl.nasa.gov/api/horizons.api">JPL Horizons API</a>; <a href="https://eclipse.gsfc.nasa.gov/SEcat5/SE2001-2100.html">NASA solar canon</a>; <a href="https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html">NASA lunar canon</a>; <a href="https://github.com/liberfa/pyerfa">pyerfa</a> and <a href="https://github.com/liberfa/erfa">ERFA</a>; <a href="https://aa.usno.navy.mil/data/api">USNO API</a>; <a href="https://maia.usno.navy.mil/ser7/historic_deltat.data">USNO historic ΔT</a> and <a href="https://maia.usno.navy.mil/ser7/deltat.data">monthly ΔT</a>. Fixture READMEs document retrieval and frame conversion.</p>
@@ -268,6 +267,6 @@ ${r.node.true ? `<li>Celestine’s true node is a truncated perturbation series;
     thresholds,
   )}</details>
 <p>Reproduce with <code>npm run build &amp;&amp; npm run bench:accuracy</code>. Validate thresholds with <code>node scripts/bench/accuracy.mjs --check</code>. The report reads committed fixtures without network requests. Documentation deployment runs this check after TypeDoc.</p>
-<ul class="fixtures">${r.fixtures.map((path) => `<li><a href="${repo}${escapeHtml(path)}">${escapeHtml(path.split('/').pop())}</a></li>`).join('')}${r.missing.map((path) => `<li>Missing: ${escapeHtml(path)}</li>`).join('')}</ul><p class="fixtures">Provenance: <a href="${repo}src/events/__fixtures__/README.md">event fixtures</a>, <a href="${repo}src/ephemeris/__fixtures__/horizons/README.md">position fixtures</a>, <a href="${repo}src/time/__fixtures__/delta-t/README.md">ΔT tables</a>, <a href="${repo}src/houses/__fixtures__/README.md">angle convention</a>, <a href="${repo}src/ephemeris/__fixtures__/horizons-node/README.md">node conversion</a>.</p>
+<ul class="fixtures">${r.fixtures.map((path) => `<li><a href="${repo}${escapeHtml(path)}">${escapeHtml(path.split('/').pop())}</a></li>`).join('')}${r.missing.map((path) => `<li>Missing: ${escapeHtml(path)}</li>`).join('')}</ul><p class="fixtures">Provenance: <a href="${repo}ocaml/test/fixtures/events/README.md">event fixtures</a>, <a href="${repo}ocaml/test/fixtures/horizons/README.md">position fixtures</a>, <a href="${repo}ocaml/test/fixtures/delta-t/README.md">ΔT tables</a>, <a href="${repo}ocaml/test/fixtures/houses/MAIN-README.md">angle convention</a>, <a href="${repo}ocaml/test/fixtures/nodes/README.md">node conversion</a>.</p>
 </main></body></html>`;
 }

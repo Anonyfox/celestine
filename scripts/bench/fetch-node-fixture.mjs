@@ -52,7 +52,7 @@ for (let offset = 0; offset < dates.length; offset += 30) {
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
 if (rows.length !== dates.length) throw Error('Incomplete Horizons response');
-const dir = new URL('../../src/ephemeris/__fixtures__/horizons-node/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/nodes/', import.meta.url);
 await mkdir(dir, { recursive: true });
 await writeFile(
   new URL('moon-node.json', dir),

@@ -2,28 +2,73 @@
 // (Spec.Transits): moving bodies against fixed natal longitudes, on the certified crossings of
 // module 11. Inputs are TT Julian Dates; every time carries `jd` (TT) and `jdUT`. Longitudes are
 // apparent, mean ecliptic and equinox of date unless `includeNutation: true`.
-import { angles as aspect_angles, calculate_strength, is_out_of_sign, symbols, type_index, type_names } from 'celestine/aspects.js';
+import {
+  angles as aspect_angles,
+  calculate_strength,
+  is_out_of_sign,
+  symbols,
+  type_index,
+  type_names,
+} from 'celestine/aspects.js';
 import { position_at, positions_at } from 'celestine/ephemeris.js';
 import { stations_at, to_ut } from 'celestine/events.js';
-import { house_ingresses_at, next_exact_at, passes_at, retrograde_periods_at, snapshot_at } from 'celestine/transits.js';
+import {
+  house_ingresses_at,
+  next_exact_at,
+  passes_at,
+  retrograde_periods_at,
+  snapshot_at,
+} from 'celestine/transits.js';
 import { sign_names } from 'celestine/zodiac.js';
 
-import { at, bodyIndex, finite, index, inSpan, norm, nutation, span, STATIONARY } from './shared/bodies.mjs';
+import {
+  at,
+  bodyIndex,
+  finite,
+  index,
+  inSpan,
+  norm,
+  nutation,
+  STATIONARY,
+  span,
+} from './shared/bodies.mjs';
 
 /** Main's transiting set: Sun, Mercury … Pluto (the Moon adds a pass every few days). */
-export const DEFAULT_TRANSIT_BODIES = /* @__PURE__ */ Object.freeze(['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']);
+export const DEFAULT_TRANSIT_BODIES = /* @__PURE__ */ Object.freeze([
+  'Sun',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+]);
 /** Base orbs by aspect (degrees), before the extensions of `transitOrb`. */
 export const DEFAULT_TRANSIT_ORBS = /* @__PURE__ */ Object.freeze({
-  conjunction: 3, opposition: 3, square: 2, trine: 2, sextile: 1.5,
-  quincunx: 1, 'semi-sextile': 1, 'semi-square': 1, sesquiquadrate: 1,
-  quintile: 0.5, biquintile: 0.5, septile: 0.5, novile: 0.5, decile: 0.5,
+  conjunction: 3,
+  opposition: 3,
+  square: 2,
+  trine: 2,
+  sextile: 1.5,
+  quincunx: 1,
+  'semi-sextile': 1,
+  'semi-square': 1,
+  sesquiquadrate: 1,
+  quintile: 0.5,
+  biquintile: 0.5,
+  septile: 0.5,
+  novile: 0.5,
+  decile: 0.5,
 });
 const SLOW = new Set(['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron']);
 const ANGLES = new Set(['Ascendant', 'Midheaven', 'Descendant', 'Imum Coeli']);
 
-
 /** The kind of a natal point: luminary, angle, or the default planet. */
-const kindOf = (p) => p.kind ?? (p.name === 'Sun' || p.name === 'Moon' ? 'luminary' : ANGLES.has(p.name) ? 'angle' : 'planet');
+const kindOf = (p) =>
+  p.kind ??
+  (p.name === 'Sun' || p.name === 'Moon' ? 'luminary' : ANGLES.has(p.name) ? 'angle' : 'planet');
 
 /** The default orb of a transit: the aspect's base orb (DEFAULT_TRANSIT_ORBS or `orbs`), +1 when
  * the transiting body is the Sun or the Moon, +1 for a natal luminary, +1 for a natal angle,
@@ -43,18 +88,26 @@ export function transitOrb(body, point, aspect, orbs) {
  * (their aspects repeat the north nodes'), the ascendant and the midheaven. */
 export function chartToNatalPoints(chart) {
   const out = [];
-  for (const p of chart.planets) out.push({ name: p.name, longitude: p.longitude, kind: p.name === 'Sun' || p.name === 'Moon' ? 'luminary' : 'planet' });
-  for (const p of chart.points) if (p.name !== 'SouthNode' && p.name !== 'TrueSouthNode') out.push({ name: p.name, longitude: p.longitude, kind: 'point' });
+  for (const p of chart.planets)
+    out.push({
+      name: p.name,
+      longitude: p.longitude,
+      kind: p.name === 'Sun' || p.name === 'Moon' ? 'luminary' : 'planet',
+    });
+  for (const p of chart.points)
+    if (p.name !== 'SouthNode' && p.name !== 'TrueSouthNode')
+      out.push({ name: p.name, longitude: p.longitude, kind: 'point' });
   out.push({ name: 'Ascendant', longitude: chart.angles.ascendant.longitude, kind: 'angle' });
   out.push({ name: 'Midheaven', longitude: chart.angles.midheaven.longitude, kind: 'angle' });
   return out;
 }
 
 const naturals = (natal) => {
-  const pts = Array.isArray(natal) ? natal : natal && natal.planets ? chartToNatalPoints(natal) : null;
+  const pts = Array.isArray(natal) ? natal : natal?.planets ? chartToNatalPoints(natal) : null;
   if (!pts) throw new TypeError('natal must be an array of { name, longitude } or a chart');
   for (const p of pts) {
-    if (p === null || typeof p !== 'object' || typeof p.name !== 'string') throw new TypeError('each natal point needs a name');
+    if (p === null || typeof p !== 'object' || typeof p.name !== 'string')
+      throw new TypeError('each natal point needs a name');
     finite(p.longitude, `longitude of ${p.name}`);
   }
   return pts;
@@ -69,10 +122,16 @@ const orbTable = (body, pts, types, o) => {
   const out = new Array(pts.length * types.length).fill(0);
   for (let j = 0; j < pts.length; j++)
     for (let k = 0; k < types.length; k++) {
-      const x = typeof o?.orb === 'number' ? o.orb
-        : typeof o?.orb === 'function' ? o.orb({ body, point: pts[j], aspect: types[k] })
-        : transitOrb(body, pts[j], types[k], o?.orbs);
-      if (!(x > 0) || !Number.isFinite(x)) throw new RangeError(`orb must be a positive number (${body}, ${pts[j].name}, ${types[k]})`);
+      const x =
+        typeof o?.orb === 'number'
+          ? o.orb
+          : typeof o?.orb === 'function'
+            ? o.orb({ body, point: pts[j], aspect: types[k] })
+            : transitOrb(body, pts[j], types[k], o?.orbs);
+      if (!(x > 0) || !Number.isFinite(x))
+        throw new RangeError(
+          `orb must be a positive number (${body}, ${pts[j].name}, ${types[k]})`,
+        );
       out[j * types.length + k] = x;
     }
   return out;
@@ -90,18 +149,37 @@ export function getTransits(natal, jd, options) {
   const types = aspectList(options);
   const angles = Array.from(types, (t) => aspect_angles[type_index(t)]);
   const lons = Array.from(pts, (p) => norm(p.longitude));
-  const ps = positions_at(bodies.map((b) => index[b]), jd, true, nutation(options));
+  const ps = positions_at(
+    bodies.map((b) => index[b]),
+    jd,
+    true,
+    nutation(options),
+  );
   const out = [];
   for (let i = 0; i < bodies.length; i++) {
-    const body = bodies[i], p = ps[i];
+    const body = bodies[i],
+      p = ps[i];
     const orbs = orbTable(body, pts, types, options);
     for (const r of snapshot_at(p.longitude, p.longitudeSpeed, lons, angles, orbs)) {
-      const j = r[0], k = r[1], type = types[k], orb = orbs[j * types.length + k];
+      const j = r[0],
+        k = r[1],
+        type = types[k],
+        orb = orbs[j * types.length + k];
       out.push({
-        body, point: pts[j].name, aspect: type, angle: angles[k], symbol: symbols[type_index(type)],
-        longitude: p.longitude, longitudeSpeed: p.longitudeSpeed, isRetrograde: p.isRetrograde,
-        separation: r[2], deviation: r[3], orb, strength: calculate_strength(r[3], orb),
-        phase: r[4] === 1 ? 'applying' : 'separating', isOutOfSign: is_out_of_sign(p.longitude, lons[j], type),
+        body,
+        point: pts[j].name,
+        aspect: type,
+        angle: angles[k],
+        symbol: symbols[type_index(type)],
+        longitude: p.longitude,
+        longitudeSpeed: p.longitudeSpeed,
+        isRetrograde: p.isRetrograde,
+        separation: r[2],
+        deviation: r[3],
+        orb,
+        strength: calculate_strength(r[3], orb),
+        phase: r[4] === 1 ? 'applying' : 'separating',
+        isOutOfSign: is_out_of_sign(p.longitude, lons[j], type),
       });
     }
   }
@@ -126,10 +204,22 @@ export function searchTransits(natal, startJD, endJD, options) {
     for (const p of passes_at(index[body], lons, angles, orbs, startJD, endJD, nutation(options))) {
       const type = types[p.aspect];
       out.push({
-        body, point: pts[p.point].name, aspect: type, angle: angles[p.aspect], orb: orbs[p.point * types.length + p.aspect],
-        enterJD: p.enter, enterJDUT: to_ut(p.enter), leaveJD: p.leave, leaveJDUT: to_ut(p.leave),
-        exact: Array.from(p.exact, (jd, k) => ({ jd, jdUT: to_ut(jd), retrograde: p.exact_retrograde[k] })),
-        durationDays: p.leave - p.enter, retrograde: p.exact_retrograde.some((x) => x),
+        body,
+        point: pts[p.point].name,
+        aspect: type,
+        angle: angles[p.aspect],
+        orb: orbs[p.point * types.length + p.aspect],
+        enterJD: p.enter,
+        enterJDUT: to_ut(p.enter),
+        leaveJD: p.leave,
+        leaveJDUT: to_ut(p.leave),
+        exact: Array.from(p.exact, (jd, k) => ({
+          jd,
+          jdUT: to_ut(jd),
+          retrograde: p.exact_retrograde[k],
+        })),
+        durationDays: p.leave - p.enter,
+        retrograde: p.exact_retrograde.some((x) => x),
         clipped: { start: p.enter === startJD, end: p.leave === endJD },
       });
     }
@@ -144,7 +234,8 @@ export function findNextTransit(body, longitude, aspectAngle, fromJD, options) {
   finite(longitude, 'longitude');
   finite(aspectAngle, 'aspectAngle');
   finite(fromJD, 'fromJD');
-  if (aspectAngle < 0 || aspectAngle > 180) throw new RangeError('aspectAngle must lie in [0, 180]');
+  if (aspectAngle < 0 || aspectAngle > 180)
+    throw new RangeError('aspectAngle must lie in [0, 180]');
   inSpan(fromJD, fromJD, [body]);
   const max = options?.maxDays ?? 3660;
   finite(max, 'maxDays');
@@ -155,7 +246,7 @@ export function findNextTransit(body, longitude, aspectAngle, fromJD, options) {
 
 const cuspsOf = (cusps) => {
   const cs = Array.isArray(cusps) ? cusps : cusps?.houses?.cusps?.map((c) => c.longitude);
-  if (!cs || cs.length !== 12) throw new TypeError('cusps must be 12 longitudes or a chart');
+  if (cs?.length !== 12) throw new TypeError('cusps must be 12 longitudes or a chart');
   for (const c of cs) finite(c, 'cusp');
   return Array.from(cs, norm);
 };
@@ -167,7 +258,11 @@ export function findHouseIngresses(body, cusps, startJD, endJD, options) {
   const cs = cuspsOf(cusps);
   inSpan(startJD, endJD, [body]);
   return Array.from(house_ingresses_at(i, cs, startJD, endJD, nutation(options)), (r) => ({
-    ...at(r[0]), body, house: r[1], previousHouse: r[2], retrograde: r[3] === 1,
+    ...at(r[0]),
+    body,
+    house: r[1],
+    previousHouse: r[2],
+    retrograde: r[3] === 1,
   }));
 }
 
@@ -181,9 +276,11 @@ const periodOf = (body, p) => ({
   stationDirect: station(p.d_jd, p.d_lon),
   durationDays: p.d_jd - p.r_jd,
   shadow: {
-    start: at(p.pre), end: at(p.post),
+    start: at(p.pre),
+    end: at(p.post),
     // the zodiac arc covered three times: from the direct station's longitude to the retrograde one's
-    from: p.d_lon, to: p.r_lon,
+    from: p.d_lon,
+    to: p.r_lon,
   },
 });
 const retrograding = (body) => {
@@ -199,7 +296,9 @@ const retrograding = (body) => {
 export function findRetrogradePeriods(body, startJD, endJD, options) {
   const i = retrograding(body);
   inSpan(startJD, endJD, [body]);
-  return Array.from(retrograde_periods_at(i, startJD, endJD, nutation(options)), (p) => periodOf(body, p));
+  return Array.from(retrograde_periods_at(i, startJD, endJD, nutation(options)), (p) =>
+    periodOf(body, p),
+  );
 }
 
 /** Where a body stands in its retrograde cycle at `jd`: the period whose shadow contains `jd` (else
@@ -211,11 +310,23 @@ export function getRetrogradeProgress(body, jd, options) {
   inSpan(jd, jd, [body]);
   const [lo, hi] = span(body);
   // shadows last under a year for every body with stations
-  const ps = retrograde_periods_at(i, Math.max(lo, jd - 400), Math.min(hi, jd + 800), nutation(options));
+  const ps = retrograde_periods_at(
+    i,
+    Math.max(lo, jd - 400),
+    Math.min(hi, jd + 800),
+    nutation(options),
+  );
   const p = ps.find((x) => jd >= x.pre && jd <= x.post) ?? ps.find((x) => x.pre > jd);
   if (!p) return null;
   const period = periodOf(body, p);
-  const phase = jd < p.pre || jd > p.post ? 'outside' : jd < p.r_jd ? 'pre-shadow' : jd <= p.d_jd ? 'retrograde' : 'post-shadow';
+  const phase =
+    jd < p.pre || jd > p.post
+      ? 'outside'
+      : jd < p.r_jd
+        ? 'pre-shadow'
+        : jd <= p.d_jd
+          ? 'retrograde'
+          : 'post-shadow';
   return { period, phase, progress: Math.min(1, Math.max(0, (jd - p.r_jd) / (p.d_jd - p.r_jd))) };
 }
 
@@ -226,11 +337,22 @@ export function getRetrogradeProgress(body, jd, options) {
  * (prefer `events.findStations`). */
 export function findStationPoints(body, startJD, endJD, options) {
   const i = index[body];
-  if (i === undefined || STATIONARY.has(body) || !Number.isFinite(startJD) || !Number.isFinite(endJD) || startJD > endJD) return [];
+  if (
+    i === undefined ||
+    STATIONARY.has(body) ||
+    !Number.isFinite(startJD) ||
+    !Number.isFinite(endJD) ||
+    startJD > endJD
+  )
+    return [];
   inSpan(startJD, endJD, [body]);
   const ev = stations_at(i, startJD, endJD, nutation(options));
   return ev.times.map((jd, k) => ({
-    body, type: ev.directions[k] < 0 ? 'station-retrograde' : 'station-direct', jd, jdUT: to_ut(jd), longitude: ev.values[k],
+    body,
+    type: ev.directions[k] < 0 ? 'station-retrograde' : 'station-direct',
+    jd,
+    jdUT: to_ut(jd),
+    longitude: ev.values[k],
   }));
 }
 

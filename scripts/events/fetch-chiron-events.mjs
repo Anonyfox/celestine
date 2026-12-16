@@ -104,7 +104,7 @@ const fixture = {
 };
 // Atomic in the sense that no partial fixture is written when any request fails.
 await writeFile(
-  new URL('../../src/events/__fixtures__/horizons-chiron-events.json', import.meta.url),
+  new URL('../../ocaml/test/fixtures/events/horizons-chiron-events.json', import.meta.url),
   `${JSON.stringify(fixture, null, 2)}\n`,
 );
 console.log(

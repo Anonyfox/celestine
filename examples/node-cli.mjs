@@ -1,6 +1,5 @@
 // Build first: npm run build. All displayed instants are UTC ISO strings.
-import { CelestialBody, time, transits } from 'celestine';
-import { findLunarPhases, getMoonPhase } from 'celestine/events';
+import { CelestialBody, findLunarPhases, getMoonPhase, time, transits } from 'celestine';
 
 const date = new Date(process.argv[2] ?? Date.now());
 if (!Number.isFinite(date.getTime())) throw new RangeError('Expected an ISO date');
@@ -15,7 +14,8 @@ const jdUT = time.toJulianDate({
 // Public helpers apply the built-in deltaT model; searches take TT, not UT.
 const jdTT = time.toTT(jdUT);
 function utc(jd) {
-  return new Date((time.toUT(jd) - time.UNIX_EPOCH_JD) * time.SECONDS_PER_DAY * 1000).toISOString();
+  // JD 2440587.5 is the Unix epoch, 1970-01-01T00:00Z
+  return new Date((time.toUT(jd) - 2440587.5) * 86400000).toISOString();
 }
 console.log(`As of ${date.toISOString()} (UTC; event dates use model-derived UT)`);
 const bodies = [

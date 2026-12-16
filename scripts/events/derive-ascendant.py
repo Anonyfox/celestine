@@ -46,6 +46,6 @@ for case in request:
                     else: hi=mid
                 boundaries.append({'jd':(lo+hi)/2,'sign':sign})
     case['boundaries']=sorted(boundaries,key=lambda b:b['jd'])
-(root/'src/events/__fixtures__/ascendant-signs.json').write_text(json.dumps({'source':'ERFA gmst82/obl80','cases':request},indent=2)+'\n')
+(root/'ocaml/test/fixtures/events/ascendant-signs.json').write_text(json.dumps({'source':'ERFA gmst82/obl80','cases':request},indent=2)+'\n')
 
-subprocess.run(['npx', 'biome', 'format', '--write', 'src/events/__fixtures__/ascendant-signs.json'], cwd=root, check=True)
+subprocess.run(['npx', 'biome', 'format', '--write', 'ocaml/test/fixtures/events/ascendant-signs.json'], cwd=root, check=True)

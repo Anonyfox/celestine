@@ -1,0 +1,36 @@
+# The three toolchains of the build: Lean (the spec, ≈ 10 s from clean, no Mathlib), OCaml with
+# Melange (the engine and its JS), Node (the package). Commands that need OCaml run under
+# `opam exec --`.
+name: toolchain
+description: Lean, OCaml + Melange and Node for celestine
+inputs:
+  node-version:
+    description: Node.js version
+    default: '24'
+  registry-url:
+    description: npm registry for publishing (optional)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Lean (elan; the version comes from formal/lean-toolchain)
+      shell: bash
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+          | sh -s -- -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+    - uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: '5.4'
+        dune-cache: true
+    - name: OCaml dependencies
+      shell: bash
+      run: opam install . --deps-only --with-test -y
+    - uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+        registry-url: ${{ inputs.registry-url }}
+    - name: npm dependencies
+      shell: bash
+      run: npm ci

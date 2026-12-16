@@ -125,7 +125,7 @@ export const workloads = [
 // whole subpaths (the rewrite's transits also holds main's celestine/retrograde)
 const whole = (name, mains, entry) => ({
   name,
-  main: mains.map((m) => `export * from './dist/${m}';`).join('\n'),
+  main: mains.map((m) => `export * from './node_modules/celestine-main/dist/${m}';`).join('\n'),
   rewrite: `export * from './ocaml/js/dist/${entry}.js';`,
 });
 export const sizes = [

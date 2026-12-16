@@ -1,4 +1,4 @@
-import { calculateChart, time } from 'celestine';
+import { calculateChart } from 'celestine';
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -34,14 +34,8 @@ export default {
         latitude: numeric('lat', -90, 90),
         longitude: numeric('lon', -180, 180),
       };
-      if (
-        !time.isValidDate(birth.year, birth.month, birth.day) ||
-        birth.hour > 23 ||
-        birth.minute > 59
-      ) {
-        throw new RangeError('Invalid calendar date or time');
-      }
-      // Civil birth time and offset go directly to the chart API; it handles time scales.
+      // Civil birth time and offset go directly to the chart API: it validates the calendar date
+      // and time (RangeError) and handles the time scales.
       return Response.json(calculateChart(birth, { houseSystem: 'placidus' }));
     } catch (error) {
       return Response.json(

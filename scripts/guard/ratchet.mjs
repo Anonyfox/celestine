@@ -41,8 +41,15 @@ export const GUARDED_PATHS = [
   '.github/workflows/',
   'biome.json',
   'tsconfig.json',
-  'src/ephemeris/horizons-fixtures.test.ts',
+  // the precision gate (budgets.json precision against the Horizons fixtures)
+  'ocaml/test/ephemeris/',
+  // main's tolerances, kept as the floor the engine must meet
+  'ocaml/js/test/reference.test.mjs',
 ];
+/** Fixture trees: adding files is fine; editing, renaming or deleting them needs approval. */
+export const FIXTURE_PATHS = ['ocaml/test/fixtures/', 'src/ephemeris/__fixtures__/'];
+/** Test files anywhere: deleting or renaming one needs approval (src/ is main's tree). */
+const TEST_FILE = /(\.test\.(ts|mjs)|_test\.ml)$/;
 /** Changed gate files, deleted/renamed test files, and changed check/test scripts. */
 export function guardrailChanges(nameStatus, oldScripts, newScripts) {
   const changes = nameStatus
@@ -50,8 +57,8 @@ export function guardrailChanges(nameStatus, oldScripts, newScripts) {
     .filter(Boolean)
     .filter((line) => {
       const [status, file] = line.split('\t');
-      if (file.startsWith('src/')) return /\.test\.ts$/.test(file) && /^[DR]/.test(status);
-      return GUARDED_PATHS.some((path) => file === path || file.startsWith(path));
+      if (GUARDED_PATHS.some((path) => file === path || file.startsWith(path))) return true;
+      return TEST_FILE.test(file) && /^[DR]/.test(status);
     });
   for (const key of new Set([...Object.keys(oldScripts), ...Object.keys(newScripts)]))
     if (/^(check|test|prepublishOnly|budgets)/.test(key) && oldScripts[key] !== newScripts[key])
@@ -131,7 +138,7 @@ function run() {
     }
   }
   // Adding fixture files is fine; editing, renaming or deleting them is not.
-  const fixtureChanges = git('diff', '--name-status', base, '--', 'src/ephemeris/__fixtures__/')
+  const fixtureChanges = git('diff', '--name-status', base, '--', ...FIXTURE_PATHS)
     .split('\n')
     .filter((line) => line && !line.startsWith('A'))
     .join('\n');
@@ -142,7 +149,7 @@ function run() {
   }
   // The gates themselves: weakening them must be as visible as loosening a budget.
   const guardChanges = guardrailChanges(
-    git('diff', '--name-status', base, '--', ...GUARDED_PATHS, 'src'),
+    git('diff', '--name-status', base, '--', ...GUARDED_PATHS, 'src', 'ocaml', 'scripts'),
     JSON.parse(git('show', `${base}:package.json`)).scripts ?? {},
     JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {},
   );

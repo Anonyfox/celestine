@@ -9,10 +9,21 @@
  */
 
 import type { Horizon, Instant, Observer, Planet, SignIndex, SignName } from './shared/types.js';
+
 export type { Horizon, Instant, Observer, Planet, SignIndex, SignName } from './shared/types.js';
 
 /** Bodies that station: Mercury … Pluto, Chiron and the four asteroids. */
-export type StationingBody = Exclude<Planet, 'Sun' | 'Moon' | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'>;
+export type StationingBody = Exclude<
+  Planet,
+  | 'Sun'
+  | 'Moon'
+  | 'NorthNode'
+  | 'SouthNode'
+  | 'TrueNorthNode'
+  | 'TrueSouthNode'
+  | 'Lilith'
+  | 'TrueLilith'
+>;
 
 export interface EventOptions {
   /** Use the true equinox of date (nutation in longitude) instead of the mean one (default false). */
@@ -31,7 +42,12 @@ export interface StationEvent {
   signName: SignName;
 }
 /** Stations of a body in [startJD, endJD]. Throws for the Sun, the Moon and the lunar points. */
-export declare function findStations(body: StationingBody, startJD: number, endJD: number, options?: EventOptions): StationEvent[];
+export declare function findStations(
+  body: StationingBody,
+  startJD: number,
+  endJD: number,
+  options?: EventOptions,
+): StationEvent[];
 
 export interface SignIngress {
   jd: number;
@@ -47,7 +63,12 @@ export interface SignIngress {
   retrograde: boolean;
 }
 /** Every sign-boundary crossing of a body in [startJD, endJD], forward or retrograde. */
-export declare function findSignIngresses(body: Planet, startJD: number, endJD: number, options?: EventOptions): SignIngress[];
+export declare function findSignIngresses(
+  body: Planet,
+  startJD: number,
+  endJD: number,
+  options?: EventOptions,
+): SignIngress[];
 
 export type LunarPhase = 'new-moon' | 'first-quarter' | 'full-moon' | 'last-quarter';
 export interface LunarPhaseEvent {
@@ -65,8 +86,14 @@ export declare function findLunarPhases(
 ): LunarPhaseEvent[];
 
 export type MoonPhaseName =
-  | 'new-moon' | 'waxing-crescent' | 'first-quarter' | 'waxing-gibbous'
-  | 'full-moon' | 'waning-gibbous' | 'last-quarter' | 'waning-crescent';
+  | 'new-moon'
+  | 'waxing-crescent'
+  | 'first-quarter'
+  | 'waxing-gibbous'
+  | 'full-moon'
+  | 'waning-gibbous'
+  | 'last-quarter'
+  | 'waning-crescent';
 export interface MoonPhase {
   /** The Moon's longitude minus the Sun's, degrees [0, 360): 0 new, 180 full. */
   elongation: number;
@@ -142,8 +169,10 @@ export declare function findVoidOfCourseMoon(
 ): VoidOfCourse[];
 
 /** Bodies in the sky (not the lunar points). */
-export type SkyBody = Exclude<Planet, 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'>;
-
+export type SkyBody = Exclude<
+  Planet,
+  'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
+>;
 
 export interface RiseSet {
   jd: number;
@@ -180,7 +209,12 @@ export interface Culmination {
   azimuth: number;
 }
 /** Meridian transits (culminations) in [startJD, endJD] for an observer: topocentric hour angle 0° and 180°. */
-export declare function findCulminations(body: SkyBody, startJD: number, endJD: number, observer: Observer): Culmination[];
+export declare function findCulminations(
+  body: SkyBody,
+  startJD: number,
+  endJD: number,
+  observer: Observer,
+): Culmination[];
 
 export type EclipseKind = 'solar' | 'lunar';
 interface EclipseBase {
@@ -216,7 +250,11 @@ export interface EclipseOptions extends EventOptions {
   kinds?: EclipseKind[];
 }
 /** Eclipses with greatest eclipse in [startJD, endJD], in the definitions of NASA's Five Millennium Canons. */
-export declare function findEclipses(startJD: number, endJD: number, options?: EclipseOptions): Eclipse[];
+export declare function findEclipses(
+  startJD: number,
+  endJD: number,
+  options?: EclipseOptions,
+): Eclipse[];
 /** The first eclipse after a TT Julian Date (within 1200 days). */
 export declare function findNextEclipse(jd: number, options?: EclipseOptions): Eclipse;
 /** The last eclipse before a TT Julian Date (within 1200 days). */
@@ -247,7 +285,10 @@ export interface SolarEclipseLocal {
   duration: number | null;
 }
 /** Local circumstances of a solar eclipse (an event or a TT Julian Date near greatest eclipse) for an observer. */
-export declare function getSolarEclipseLocal(eclipse: SolarEclipse | number, observer: Observer): SolarEclipseLocal;
+export declare function getSolarEclipseLocal(
+  eclipse: SolarEclipse | number,
+  observer: Observer,
+): SolarEclipseLocal;
 
 export interface LunarContact extends Instant {
   /** The Moon's airless topocentric altitude, degrees. */
@@ -272,7 +313,10 @@ export interface LunarEclipseLocal {
   durations: { penumbral: number; partial: number; total: number };
 }
 /** Local circumstances of a lunar eclipse (an event or a TT Julian Date near greatest eclipse) for an observer. */
-export declare function getLunarEclipseLocal(eclipse: LunarEclipse | number, observer: Observer): LunarEclipseLocal;
+export declare function getLunarEclipseLocal(
+  eclipse: LunarEclipse | number,
+  observer: Observer,
+): LunarEclipseLocal;
 
 export interface AscendantSign {
   sign: SignIndex;
@@ -284,7 +328,12 @@ export interface AscendantSign {
   endUT: number;
 }
 /** Signs on the ascendant over [startJD, endJD] for an observer with |latitude| < 66°: intervals covering the window. */
-export declare function findAscendantSigns(startJD: number, endJD: number, observer: Observer, options?: EventOptions): AscendantSign[];
+export declare function findAscendantSigns(
+  startJD: number,
+  endJD: number,
+  observer: Observer,
+  options?: EventOptions,
+): AscendantSign[];
 
 export interface SignsDuring {
   body: Planet;
@@ -296,7 +345,11 @@ export interface SignsDuring {
   ingresses: SignIngress[];
 }
 /** Each body's (default Sun … Pluto) signs at both ends of [startJD, endJD] and its ingresses between. */
-export declare function getSignsDuring(startJD: number, endJD: number, options?: EventOptions & { bodies?: Planet[] }): SignsDuring[];
+export declare function getSignsDuring(
+  startJD: number,
+  endJD: number,
+  options?: EventOptions & { bodies?: Planet[] },
+): SignsDuring[];
 
 /** An orb pass of a body over a fixed longitude (`findTransitPasses`). */
 export interface LongitudePass {
@@ -341,4 +394,7 @@ export interface LocalDay {
   endOffset: number;
 }
 /** Bounds of a local calendar day ({ year, month, day }, astronomical year numbering) in an IANA time zone. */
-export declare function localDayBounds(date: { year: number; month: number; day: number }, timeZone: string): LocalDay;
+export declare function localDayBounds(
+  date: { year: number; month: number; day: number },
+  timeZone: string,
+): LocalDay;

@@ -22,7 +22,7 @@ def write(relative, value):
         json.dump(value, output, indent=2)
         output.write('\n')
 
-node_path = ROOT / 'src/ephemeris/__fixtures__/horizons-node/moon-node.json'
+node_path = ROOT / 'ocaml/test/fixtures/nodes/moon-node.json'
 node_rows = json.loads(node_path.read_text())['rows']
 
 rows = []
@@ -46,7 +46,7 @@ for i in range(208):
     asc = math.degrees(math.atan2(rising[1] * math.cos(eps) + rising[2] * math.sin(eps), rising[0])) % 360
     mc = math.degrees(math.atan2(math.sin(lst), math.cos(lst) * math.cos(eps))) % 360
     rows.append(dict(jd=jd, date=date.isoformat(), latitude=latitude, longitude=longitude, ascendant=asc, midheaven=mc))
-write('src/houses/__fixtures__/erfa-angles.json', dict(generated='2026-10-28', pyerfa=erfa.__version__, functions=['gmst82', 'obl80'], rows=rows))
+write('ocaml/test/fixtures/houses/erfa-angles.json', dict(generated='2026-10-28', pyerfa=erfa.__version__, functions=['gmst82', 'obl80'], rows=rows))
 
 references = []
 # Horizons ECLIPTIC/ICRF uses the fixed 84381.448 arcsecond obliquity.
@@ -61,4 +61,4 @@ for row in node_rows:
     true_reference = math.degrees(math.atan2(normal_date[0], -normal_date[1])) % 360
     mean_reference = math.degrees(erfa.faom03((jd - 2451545) / 36525)) % 360
     references.append(dict(jd=jd, osculatingNode=true_reference, meanNode=mean_reference))
-write('src/ephemeris/__fixtures__/horizons-node/erfa-node.json', dict(generated='2026-10-28', pyerfa=erfa.__version__, functions=['ecm06', 'faom03'], rows=references))
+write('ocaml/test/fixtures/nodes/erfa-node.json', dict(generated='2026-10-28', pyerfa=erfa.__version__, functions=['ecm06', 'faom03'], rows=references))

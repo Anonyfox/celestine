@@ -1,4 +1,4 @@
-(* Module 9 exam. ERFA angles (src/houses/__fixtures__/erfa-angles.json, IAU 1982 GMST and 1980
+(* Module 9 exam. ERFA angles (ocaml/test/fixtures/houses/erfa-angles.json, IAU 1982 GMST and 1980
    obliquity rebuilt here bit for bit); independent slow oracles for every system (explicit 3-D
    great-circle construction, Placidus and Koch by bisection on the semi-arc definitions with
    arccos); sweeps over RAMC × latitude × obliquity up to one ulp-scale step inside the polar

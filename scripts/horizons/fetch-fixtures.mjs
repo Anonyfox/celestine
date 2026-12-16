@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const dir = new URL('../../src/ephemeris/__fixtures__/horizons/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/horizons/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const rad = Math.PI / 180;
 const wrap = (x) => ((x % 360) + 360) % 360;

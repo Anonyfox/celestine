@@ -168,18 +168,23 @@ longitude and 0.97″ in latitude (main: 8″ and 1.4″).
 Against JPL Horizons (main's fixtures, 1800–2200), geocentric apparent positions. The fixtures'
 IAU 1976/1980 frame is undone to compare positions, not conventions.
 
-| Body | longitude ″ (main) | latitude ″ (main) |
-|---|---:|---:|
-| Sun | 0.115 (0.33) | 0.024 (0.16) |
-| Mercury | 0.181 (1.21) | 0.074 (0.76) |
-| Venus | 0.289 (0.61) | 0.095 (0.47) |
-| Mars | 0.490 (1.24) | 0.070 (0.72) |
-| Jupiter | 0.896 (1.43) | 0.078 (0.67) |
-| Saturn | 0.446 (1.80) | 0.167 (1.10) |
-| Uranus | 1.314 (3.60) | 0.202 (0.70) |
-| Neptune | 1.192 (4.90) | 0.058 (0.38) |
-| Pluto | 1.113 (3.40) | 0.332 (0.37) |
-| Chiron (1950–2050) | 0.20 (21000) | 0.16 (2400) |
+| Body | rows | longitude ″ (main) | latitude ″ (main) |
+|---|---:|---:|---:|
+| Sun | 123 | 0.118 (0.33) | 0.024 (0.16) |
+| Moon | 123 | 2.954 (8.00) | 0.935 (1.40) |
+| Mercury | 176 | 0.191 (1.21) | 0.072 (0.76) |
+| Venus | 148 | 0.286 (0.61) | 0.095 (0.47) |
+| Mars | 148 | 0.492 (1.24) | 0.070 (0.72) |
+| Jupiter | 123 | 0.896 (1.43) | 0.076 (0.67) |
+| Saturn | 123 | 0.446 (1.80) | 0.174 (1.10) |
+| Uranus | 123 | 1.389 (3.60) | 0.202 (0.70) |
+| Neptune | 123 | 1.844 (4.90) | 0.058 (0.38) |
+| Pluto | 91 | 1.185 (3.40) | 0.344 (0.37) |
+| Chiron (1950–2050) | 123 | 0.209 (21000) | 0.157 (2400) |
+
+Every fixture row is read (until 2026-12-16 a line-based reader skipped the rows a formatter had
+wrapped, which hid Neptune's and Uranus's worst rows). The precision gate is `budgets.json`
+`precision`: 1.25 × these maxima, never above main's.
 
 **Small bodies against Horizons** (`ocaml/test/small`, geometric geocentric directions, 1067 epochs
 over 1800–2200): Chiron 0.67″, Ceres 0.37″, Pallas 0.58″, Juno 0.49″, Vesta 0.54″, each below

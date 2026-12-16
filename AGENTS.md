@@ -7,12 +7,13 @@ and server. Order: correctness, then CPU, memory, bundle size. Large coefficient
 loads. Every public claim (README, npm, docs) is backed by a test, fixture or committed measurement
 script.
 
-## The rewrite (branch `ocaml-rewrite`) — read this first
+## How the engine is built — read this first
 
-A bottom-up, first-principles rewrite: **Lean spec → OCaml → Melange JS**. On this branch this
-section overrides anything below that conflicts with it. The TypeScript in `src/` stays untouched
-as the baseline and oracle until cutover. The plan, the module ladder and the status live in
-[REWRITE.md](REWRITE.md); work only on the current rung there.
+Since 0.10.0 the library is a bottom-up, first-principles engine: **Lean spec → OCaml → Melange JS**.
+The TypeScript library of 0.9.0 and earlier lives only in git history (and in
+`node_modules/celestine-main`, the `celestine@0.9.0` dev dependency used as the comparison
+baseline). The plan, the module ladder, the decisions and the *Parked* list live in
+[REWRITE.md](REWRITE.md); work only on what it names as next.
 
 ### Every module climbs four stages
 
@@ -28,7 +29,7 @@ in this order. A stage is done only when the previous one is.
    processes the model cannot predict (e.g. the decade-scale core-mantle part of Earth's rotation).
    Everything else is *derived*.
 2. **Oracle (O): solve the physics faithfully, however slowly.** A test-only OCaml solver in
-   `ocaml/test/oracle/` (e.g. high-order Taylor or Störmer integration from the epoch state). Lean
+   `ocaml/oracle/` (e.g. high-order Taylor or Störmer integration from the epoch state). Lean
    proves the integrator's ingredients (force law, recurrences, remainder bounds); conservation laws
    (energy, angular momentum) are checked numerically. The oracle against the reference observations
    measures the **model error**. The oracle never ships.
@@ -36,10 +37,10 @@ in this order. A stage is done only when the previous one is.
    Closed forms, perturbation series in the fundamental arguments, secular theory, frequency
    decomposition of the oracle solution, reference-frame identities. Each transformation is a Lean
    theorem (identity or error bound) or a certified numerical bound against the oracle. If the cheap
-   form needs derived constants, a committed generator (a dune rule) computes them from the inputs
-   at build time. Derived files are never hand-edited and never committed by hand. The
-   fast form is compared against the **oracle**, not against observations. That separates
-   implementation error from model error.
+   form needs derived constants, a committed generator in `ocaml/gen/` computes them from the inputs.
+   Derived files are never hand-edited; `node scripts/rewrite/regen.mjs` re-derives the committed
+   ones and compares them byte for byte (`--write` accepts). The fast form is compared against the
+   **oracle**, not against observations. That separates implementation error from model error.
 4. **Fast (F): implement D with every proven trick.** `ocaml/lib/<module>.ml`, with each function citing
    its Lean name. Count transcendental calls per query and drive the count down: sin/cos once per
    fundamental argument and the rest by rotation recurrence and angle addition; analytic velocities
@@ -56,10 +57,16 @@ directions must match on every reference point. **Gate:** `npm run rewrite:check
 Start correct, then get fast. A first F that is slow but proven is progress. A fast F with no derivation
 behind it is not.
 
+What is proven and what is not: the Lean spec proves the formulas and algorithms and their
+properties (identities, error bounds, convergence, search step bounds) for any type satisfying the
+laws of the reals in `formal/Spec/Reals.lean`. The floating-point OCaml and JS are tested against
+those bounds and the references, not proven; floating-point refinement proofs are on the Parked
+list. Public text must not claim more.
+
 ### What may ship in the runtime
 
 - **Irreducible inputs** (stage P), each with source and uncertainty, in `ocaml/lib/inputs/`.
-- **Derived constants** produced by a generator from those inputs at build time (stage D), counted in
+- **Derived constants** produced by a generator from those inputs (stage D), counted in
   the size budget. Over time, move derivations into the runtime wherever computing them is cheaper
   than shipping them.
 - **Forbidden:** any number chosen or adjusted to match reference data; fitted coefficients;
@@ -74,14 +81,15 @@ behind it is not.
 
 ### The three targets, all at once
 
-- **Speed:** generated JS must beat main's TypeScript on every comparable workload, measured
-  cold-per-call: varying inputs per call, no cross-call state. "Warm vs cold" is not an excuse.
+- **Speed:** generated JS must beat 0.9.0's TypeScript (`celestine-main`) on every comparable
+  workload, measured cold-per-call: varying inputs per call, no cross-call state. "Warm vs cold" is
+  not an excuse.
 - **Accuracy:** as good as the speed budget allows; every claimed error comes from the Lean bound
   plus the measurement over the full reference set, never from a hand-picked sample.
 - **Size:** as small as possible. Some growth for hand-crafted fast code is acceptable; growth
   from data tables is not. Derived constants must earn their bytes against computing them at runtime.
 
-### Discipline (why this was reset)
+### Discipline
 
 - One rung at a time. Ideas outside the rung go to the *Parked* list in REWRITE.md, not into code.
 - No coefficient tweaking. If the exam misses the bound, the physics (P) or a derivation (D) is
@@ -103,36 +111,55 @@ behind it is not.
   that admits it.
 - Packaging stays simple: one entry, the root `celestine`, the general-purpose do-it-all import
   (Fox, 2026-12-14: "the root import should be the general purpose do it all variant, which can be
-  tree shaken later on consumer's bundlers"). It ships as an ES module graph without side effects
-  (one file per module, generated by `ocaml/js/build.mjs --package`) plus one CommonJS bundle, so a
-  consumer's bundler keeps only what is imported; the modules are its namespaces and every name is
-  also exported flat. No subpaths, no hand-made chunking, no tricks to make size numbers look
-  better (Fox, 2026-12-12: "DO NOT cheat or complicate again by this sub sub import stuffs").
-  Size is reported against main (everything, and the main imports through the root); shrink it
-  through the math and data, not the packaging. Up to 2× main is accepted as long as the accuracy
-  and speed gains hold; never trade those for bytes (Fox, 2026-12-13).
-  The ephemeris and the root are compared with main's ephemeris plus `celestine/precise`
-  (Fox, 2026-12-14), since the rewrite's ephemeris includes sub-arcsecond small bodies.
+  tree shaken later on consumer's bundlers"). See *Packaging* below. No subpaths, no hand-made
+  chunking, no tricks to make size numbers look better (Fox, 2026-12-12: "DO NOT cheat or
+  complicate again by this sub sub import stuffs"). Size is reported against 0.9.0 (everything,
+  and the 0.9.0 imports through the root); shrink it through the math and data, not the packaging.
+  Up to 2× 0.9.0 is accepted as long as the accuracy and speed gains hold; never trade those for
+  bytes (Fox, 2026-12-13). The ephemeris and the root are compared with 0.9.0's ephemeris plus
+  `celestine/precise` (Fox, 2026-12-14), since this ephemeris includes sub-arcsecond small bodies.
 - Breaking API changes are welcome when they make the library clearer or safer. The production
-  consumer contract below is preserved by a thin compatibility layer at cutover.
+  consumer contract below is preserved by a thin compatibility layer.
+- The public API is defined by `ocaml/js/src/*.d.ts` and the generated root
+  `ocaml/js/src/index.d.ts` (`ocaml/js/gen-root.mjs`). Never document a name that is not there.
+
+## Toolchain and commands
+
+Node ≥ 20 (`.nvmrc` selects 22); OCaml ≥ 5.3, dune ≥ 3.23 and Melange ≥ 6 from opam
+(`celestine.opam`; CI uses `.github/actions/toolchain`); Lean v4.24.0 through elan
+(`formal/lean-toolchain`, no dependencies, seconds from clean).
+
+| Command | What |
+|---|---|
+| `npm run build` | `node ocaml/js/build.mjs --package .`: Melange build, then `dist/` (ES module graph, CJS bundle, types) |
+| `npm test` | JS tests (`ocaml/js/test/*.test.mjs`) against `dist/` |
+| `npm run test:engine` | `dune build @default @runtest`: native build and the fast exam tier |
+| `npm run test:exam` | `dune build @exam`: full-density certificates and the oracle's model error |
+| `npm run check:spec` | Lean spec: builds, no sorry/axiom/admit, no Mathlib, every cited `Spec.*` name exists |
+| `npm run check:precision` | the Horizons precision gate alone (`ocaml/test/ephemeris`) |
+| `npm run check` | the whole regression contract below |
+| `npm run rewrite:check` | spec, engine lint, native and JS tests, size table, cold-per-call bench vs 0.9.0 (`-- --no-bench`, `-- --exam`) |
+| `node scripts/rewrite/regen.mjs [--write]` | re-derive the committed generated data and compare byte for byte (≈ 25 min) |
 
 ## Regression contract (all of it, every commit)
 
-`npm run check` is the only definition of green: types, lint, build, consumer smoke (ESM/CJS/TS, root
-and all subpaths), tests with coverage (including precision and the examples), size, perf, API
-snapshot, ratchet. CI runs it on Node 20/22/24 for every PR and every push to main. Use Node >=20;
-`.nvmrc` selects Node 22. Main is never red; if it is, fixing it comes before anything else.
-Individual `check:*` scripts aid diagnosis.
+`npm run check` is the only definition of green: Lean spec, types, lint, engine tests, build, JS
+tests, consumer (package resolution and bundling in ESM and CJS), coverage, size, perf, API snapshot,
+ratchet. CI runs it for every PR and every push to main, then the built package's tests on Node
+20/22/24. Main is never red; if it is, fixing it comes before anything else. Individual `check:*`
+scripts aid diagnosis.
 
-1. Precision: positions match the JPL Horizons fixtures in `src/ephemeris/__fixtures__/horizons`
-   within budgets.json `precision`; the independent frame cross-check stays. Fixtures come only from
-   `scripts/horizons/fetch-fixtures.mjs` (update the fixture README), never by hand. Adding fixtures
-   or tests is free; modifying or deleting fixtures needs `[fixtures-regenerated]`.
+1. Precision: positions match the JPL Horizons fixtures in `ocaml/test/fixtures/horizons` within
+   budgets.json `precision` (`ocaml/test/ephemeris`); the independent frame cross-check stays.
+   Fixtures come only from committed fetch scripts (`scripts/horizons/fetch-fixtures.mjs`,
+   `scripts/rewrite/fetch-*.mjs`, `scripts/events/`; update the fixture README), never by hand.
+   Adding fixtures or tests is free; modifying or deleting fixtures needs `[fixtures-regenerated]`.
 2. Performance: interleaved, calibrated medians against budgets.json `perf` on `perf.nodeMajor`;
    one retry, then fail. Other majors skip the perf gate with a notice; CI enforces it on that leg.
    Changing `nodeMajor` re-bases all baselines and needs `[budget-increase-approved]`.
    A consumer-facing bound is fixed: 180-day scan < 5 s, 10 snapshots < 500 ms.
-3. Bundle: min and gzip-9 (fflate) bytes per entry in budgets.json `size`; missing entries fail.
+3. Bundle: min and gzip-9 (fflate) bytes per root-import entry in budgets.json `size`; missing
+   entries fail.
 4. API: api-surface.json; additions are free, removals or changes need `[api-change-approved]`.
 5. Ratchet: every budget only tightens. Smaller precision errors, size bytes, performance ratios and
    tolerance are tighter; larger coverage percentages and minimum sample counts are tighter.
@@ -140,7 +167,11 @@ Individual `check:*` scripts aid diagnosis.
    coverage, size, performance and the API snapshot; review every generated diff. Loosened updates
    also need `BUDGET_INCREASE_APPROVED=1`.
 
-The ratchet compares against the merge-base with origin/main (then main, then HEAD~1). Use
+The ratchet (`scripts/guard/ratchet.mjs`) guards `scripts/guard/`, `.github/workflows/`,
+`biome.json`, `tsconfig.json`, the precision gate `ocaml/test/ephemeris/`, the reference floor
+`ocaml/js/test/reference.test.mjs` and the `check*`/`test*`/`budgets*`/`prepublishOnly` scripts;
+fixture edits under `ocaml/test/fixtures/`; and deleted or renamed test files (`*.test.mjs`,
+`*_test.ml`). It compares against the merge-base with origin/main (then main, then HEAD~1). Use
 `--base <ref>` or `RATCHET_BASE` for an explicit comparison; CI checks actual PR head commit
 messages, and every commit in the range that carries an approval tag must also carry the
 `Approved-by:` trailer described below.
@@ -149,12 +180,15 @@ messages, and every commit in the range that carries an approval tag must also c
 
 - Never loosen a tolerance, budget, sample minimum, coverage floor or guard to get green. Fix the
   code or stop and report the measurement.
-- Never edit fixtures, `scripts/guard/`, `.github/workflows/`, `biome.json`, `tsconfig.json`, the
-  Horizons precision test, `check*`/`test*`/`budgets*`/`prepublishOnly` scripts, or delete/rename a
-  `src/**/*.test.ts`, without the matching approval below. Weakening the gates counts as loosening.
+- Never edit fixtures (`ocaml/test/fixtures/`), `scripts/guard/`, `.github/workflows/`,
+  `biome.json`, `tsconfig.json`, the Horizons precision test (`ocaml/test/ephemeris/`),
+  `ocaml/js/test/reference.test.mjs`, `check*`/`test*`/`budgets*`/`prepublishOnly` scripts, or
+  delete/rename a test file (`*.test.mjs`, `*_test.ml`), without the matching approval below.
+  Weakening the gates counts as loosening.
 - Never bypass one dimension to improve another.
-- Never silently change time or frame semantics. Ephemeris JD input is TT; `calculateChart` takes
-  civil time and applies ΔT (since 0.5.0). The default frame is mean ecliptic/equinox of date.
+- Never silently change time or frame semantics. Ephemeris and event JD input is TT;
+  `calculateChart` takes civil time and applies ΔT. The default frame is mean ecliptic/equinox of
+  date; `includeNutation: true` selects the true equinox.
 - Never commit generated dist, docs output or coverage.
 
 ## Approval tags
@@ -194,10 +228,12 @@ A production consumer relies on the following exact names, signatures, fields, a
 Preserve bare-function calls and optional arguments. `api-surface.json` snapshots runtime export
 names/kinds and enum values, plus checker-resolved public paths, signatures, members, and referenced
 types from `dist/index.d.ts`. Bundler-private declaration names are never snapshot keys.
-Tests remain responsible for behavior; the snapshot alone cannot prove it.
+Tests remain responsible for behavior (`ocaml/js/test/package.test.mjs`); the snapshot alone cannot
+prove it.
 
-- Root namespaces: `time`, `zodiac`, `ephemeris`, `transits`, `aspects`, `chart`; root `CelestialBody`
-  also serves as a type. Keep `aspects.findPatterns` for type-checked legacy scripts.
+- Root namespaces: `time`, `zodiac`, `ephemeris`, `transits`, `aspects`, `chart` (alongside
+  `houses`, `events`, `progressions`); root `CelestialBody` also serves as a type. Keep
+  `aspects.findPatterns` for type-checked legacy scripts.
 - `time.toJulianDate({year,month,day,hour,minute,second,timezone?}): number` accepts hours >=24,
   including 84, without throwing; its output is UT JD. `time.fromJulianDate(jd)` returns
   `{year,month,day,hour,minute,second}`.
@@ -231,32 +267,50 @@ Tests remain responsible for behavior; the snapshot alone cannot prove it.
 
 Precision shifts near sign/house boundaries are allowed. Performance matters on client pages:
 a production consumer expects a 180-day scan under 5 s and 10 snapshots under 500 ms.
-Benchmark ten-body `getAllPositions` with speed before and after precision work (historically
-about 190 microseconds); use the normalized gate for portable comparisons.
+Benchmark ten-body `getAllPositions` with speed before and after precision work; use the
+normalized gate for portable comparisons.
 
 ## Repo map
 
-- `src/`: time, zodiac, ephemeris, houses, aspects, chart, transits, progressions; colocated tests.
-- `scripts/guard/`: coverage, size, performance, API snapshot, ratchet gates and comparison tests.
-- `scripts/horizons/`: fixture fetching, coefficient audits, precision measurements.
-- `scripts/bench/`: exploratory performance and size measurements.
+- `formal/`: the Lean 4 spec. `Spec/Reals.lean` (the laws of the reals everything stands on) and
+  one `Spec/<Module>.lean` per engine module. See `formal/README.md`.
+- `ocaml/lib/`: the engine (F), one module per spec file, each function citing its Lean name;
+  `ocaml/lib/inputs/` the irreducible inputs; `ocaml/lib/*_data.ml` the committed derived data.
+- `ocaml/gen/`: the generators (D) and `ocaml/gen/inputs/` (measured records they use).
+- `ocaml/oracle/`: the N-body oracle (O). Test-only, never shipped.
+- `ocaml/test/`: native tests and exams per module; `ocaml/test/fixtures/` the reference data
+  (Horizons, ERFA, USNO, NASA, ΔT, asteroids, …). Never shipped, never imported by `ocaml/lib/`.
+- `ocaml/js/`: Melange bindings, `src/*.mjs` and `src/*.d.ts` (the public API), `gen-root.mjs`
+  (the root `index`), `build.mjs` (the package), `test/` (JS tests, including the package and
+  consumer contract).
+- `ocaml/docs/`: one page per module: formulas, Lean names, measurements.
+- `scripts/rewrite/`: `check.mjs` (the `rewrite:check` gate), `bench.mjs` and `workloads/`
+  (cold-per-call bench vs 0.9.0), `regen.mjs`, reference fetchers.
+- `scripts/guard/`: coverage, size, performance, API snapshot, consumer and ratchet gates.
+- `scripts/horizons/`, `scripts/events/`, `scripts/delta-t/`, `scripts/time/`: fixture fetchers.
+- `scripts/bench/`: the accuracy page generator and the library comparison.
+- `docs/GUIDE.md`, `docs/COMPARISON.md`, `doc/landing.md`: documentation sources for typedoc
+  (`typedoc.json`); the generated site under `docs/` is not committed.
 
 ## Packaging
 
-The package has no import-time effects beyond constants and private caches (`sideEffects: false`).
-Keep the ESM module graph and per-module `.d.ts` files; do not replace root namespace re-exports
-with bundled getter objects. CJS uses one bundle and `.d.cts`, with small subpath wrappers.
-Root and eight module subpaths must resolve in ESM, CJS, and TypeScript (types conditions first).
-Ship readable JavaScript without sourcemaps; maps to unshipped source are not useful.
+One entry, the root `celestine`. `node ocaml/js/build.mjs --package <dir>` writes:
+
+- `dist/index.js`: an ES module graph (Rollup `preserveModules`, one file per module, the engine
+  under `dist/lib/`). The package declares `sideEffects: false`, so a bundler keeps only the
+  modules behind the imported names. Modules have no import-time effects beyond constants.
+- `dist/index.cjs`: one CommonJS bundle.
+- `dist/<module>.d.ts` and `.d.cts`: the declarations, copied from `ocaml/js/src/`.
+
+The root exports the nine modules as namespaces and every function, constant and type by name.
+`package.json` exports `.` and `./package.json` only. Ship readable JavaScript without
+sourcemaps; maps to unshipped source are not useful.
 
 `npm run check:consumer` runs after build in `npm run check`: package self-references, ESM/CJS
-parity, subpaths, and executed neutral-platform esbuild consumer bundles. The size gate also
-resolves the published package exports: full, toJulianDate, eclipticToZodiac,
-getMercuryPosition, calculateChart, getAllPositions through its namespace, and a realistic
-combined consumer, plus subpath forms (`celestine/ephemeris` etc.): esbuild cannot tree-shake member
-access on re-exported namespaces (`ephemeris.getMercuryPosition` via the root pulls the whole
-ephemeris module tree; rollup/Vite can), so subpaths are the minimal-bundle path. Keep all existing entry keys when tightening via `check:size -- --update`.
-Minified bytes and gzip bytes are enforced on every platform; gzip is computed with pure-JS fflate
-(level 9, mtime 0) because node:zlib output differs between Node builds and platforms.
-`node scripts/guard/api-compare.mjs <previous-index.d.ts>` lists and compares root/namespace
-export paths across snapshot schema migrations. Snapshot removals/changes still need approval.
+parity and executed esbuild consumer bundles; `ocaml/js/test/package.test.mjs` also type-checks
+ESM and CJS consumers with TypeScript. The size gate bundles root imports with esbuild (minified,
+neutral platform) and compares with budgets.json `size`. Minified bytes and gzip bytes are enforced
+on every platform; gzip is computed with pure-JS fflate (level 9, mtime 0) because node:zlib output
+differs between Node builds and platforms. `node scripts/guard/api-compare.mjs <previous-index.d.ts>`
+lists and compares root/namespace export paths across snapshot schema migrations. Snapshot
+removals/changes still need approval.

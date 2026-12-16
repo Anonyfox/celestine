@@ -23,6 +23,15 @@ are in `MAIN-README.md` here (main's README, copied verbatim):
 - `horizons-transit-passes.json`: Horizons apparent longitudes (quantity 31) at main's transit
   pass boundaries and exact hits.
 - `local-day/iana.json`: local-day bounds for IANA zones (DST, half-hour shifts, skipped dates).
+- `horizons-chiron-events.json`, `chiron-observer-holdout.json`: Chiron ingresses, stations and
+  spot longitudes, and a 189-row observer holdout (Horizons quantity 31, TT).
+- `horizons-eclipses.json`: Horizons Sun and Moon longitudes at the NASA TT epochs of
+  `nasa-eclipses.json`.
+- `horizons-phase-longitudes.json`: Horizons Moon and Sun longitudes at main's 148 phase instants
+  of 2025–2027.
+- `frame.json`: three Sun epochs confirming that quantity 31 is the true equinox of date.
+
+These five files are checked through the public JS API in `ocaml/js/test/reference.test.mjs`.
 
 ## Fetched for the rewrite (module 11 phases B and C, retrieved 2026-12-14)
 

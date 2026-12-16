@@ -9,10 +9,10 @@ import { test } from 'node:test';
 import * as z from '../dist/zodiac.js';
 
 const root = resolve(import.meta.dirname, '../../..');
-const main = existsSync(resolve(root, 'dist/zodiac/index.js'))
-  ? await import(resolve(root, 'dist/zodiac/index.js'))
+const main = existsSync(resolve(root, 'node_modules/celestine-main/dist/zodiac/index.js'))
+  ? await import(resolve(root, 'node_modules/celestine-main/dist/zodiac/index.js'))
   : null;
-const needMain = { skip: main ? false : 'main build missing (npm run build)' };
+const needMain = { skip: main ? false : 'main build missing (npm ci installs celestine-main)' };
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -36,65 +36,79 @@ function exactSplit(l) {
   return { sign, degree, minute, second };
 }
 
-test('eclipticToZodiac equals main on 300,000 seeded longitudes (exact where main rounds)', needMain, () => {
-  const r = rng(0x5eed);
-  let n = 0;
-  let mainRounded = 0;
-  let mainWrongSign = 0;
-  const byKind = [0, 0, 0, 0, 0];
-  for (let i = 0; i < 300_000; i++) {
-    const k = i % 5;
-    const l =
-      k === 0
-        ? r() * 360
-        : k === 1
-          ? r() * 3600 - 1800
-          : k === 2
-            ? Math.round(r() * 24 - 12) * 30 + (r() - 0.5) * 1e-12
-            : k === 3
-              ? Math.floor(r() * 1296000) / 3600
-              : (r() - 0.5) * 10 ** Math.floor(r() * 16);
-    const a = z.eclipticToZodiac(l);
-    const b = main.eclipticToZodiac(l);
-    assert.deepEqual(Object.keys(a), Object.keys(b));
-    assert.ok(Math.abs(a.longitude - b.longitude) < 1e-9 * Math.max(1, Math.abs(l)) || Math.abs(Math.abs(a.longitude - b.longitude) - 360) < 1e-9);
-    const same =
-      a.sign === b.sign &&
-      a.degree === b.degree &&
-      a.minute === b.minute &&
-      a.second === b.second;
-    if (same) {
-      assert.equal(a.formatted, b.formatted);
-      assert.equal(a.signName, b.signName);
-      if (a.longitude === b.longitude) assert.equal(a.degreeInSign, b.degreeInSign);
-    } else {
-      // only main's rounded normalisation can split the labels
-      assert.notEqual(a.longitude, b.longitude, `l=${l}`);
-      mainRounded++;
-      byKind[k]++;
-      if (a.sign !== b.sign) mainWrongSign++;
+test(
+  'eclipticToZodiac equals main on 300,000 seeded longitudes (exact where main rounds)',
+  needMain,
+  () => {
+    const r = rng(0x5eed);
+    let n = 0;
+    let mainRounded = 0;
+    let mainWrongSign = 0;
+    const byKind = [0, 0, 0, 0, 0];
+    for (let i = 0; i < 300_000; i++) {
+      const k = i % 5;
+      const l =
+        k === 0
+          ? r() * 360
+          : k === 1
+            ? r() * 3600 - 1800
+            : k === 2
+              ? Math.round(r() * 24 - 12) * 30 + (r() - 0.5) * 1e-12
+              : k === 3
+                ? Math.floor(r() * 1296000) / 3600
+                : (r() - 0.5) * 10 ** Math.floor(r() * 16);
+      const a = z.eclipticToZodiac(l);
+      const b = main.eclipticToZodiac(l);
+      assert.deepEqual(Object.keys(a), Object.keys(b));
+      assert.ok(
+        Math.abs(a.longitude - b.longitude) < 1e-9 * Math.max(1, Math.abs(l)) ||
+          Math.abs(Math.abs(a.longitude - b.longitude) - 360) < 1e-9,
+      );
+      const same =
+        a.sign === b.sign &&
+        a.degree === b.degree &&
+        a.minute === b.minute &&
+        a.second === b.second;
+      if (same) {
+        assert.equal(a.formatted, b.formatted);
+        assert.equal(a.signName, b.signName);
+        if (a.longitude === b.longitude) assert.equal(a.degreeInSign, b.degreeInSign);
+      } else {
+        // only main's rounded normalisation can split the labels
+        assert.notEqual(a.longitude, b.longitude, `l=${l}`);
+        mainRounded++;
+        byKind[k]++;
+        if (a.sign !== b.sign) mainWrongSign++;
+      }
+      // the rewrite's label is main's rule applied to the exact normalised longitude
+      const e = exactSplit(a.longitude);
+      assert.ok(
+        a.sign === e.sign &&
+          a.degree === e.degree &&
+          a.minute === e.minute &&
+          a.second === e.second,
+        `l=${l}`,
+      );
+      n++;
     }
-    // the rewrite's label is main's rule applied to the exact normalised longitude
-    const e = exactSplit(a.longitude);
-    assert.ok(
-      a.sign === e.sign && a.degree === e.degree && a.minute === e.minute && a.second === e.second,
-      `l=${l}`,
+    assert.equal(n, 300_000);
+    // reported, not tuned: labels where main's rounded normalisation differs from the exact one
+    console.log(
+      `# zodiac sweep: ${mainRounded} labels differ by main's rounding (${mainWrongSign} in the sign); by kind ${byKind}`,
     );
-    n++;
-  }
-  assert.equal(n, 300_000);
-  // reported, not tuned: labels where main's rounded normalisation differs from the exact one
-  console.log(
-    `# zodiac sweep: ${mainRounded} labels differ by main's rounding (${mainWrongSign} in the sign); by kind ${byKind}`,
-  );
-});
+  },
+);
 
-test('main places 29.99999999999999° (and similar) in the wrong sign; the rewrite does not', needMain, () => {
-  const l = 29.999999999999993;
-  assert.equal(main.eclipticToZodiac(l).sign, 1); // main: Taurus (l + 360 rounds to 390)
-  assert.equal(z.eclipticToZodiac(l).sign, 0);
-  assert.equal(z.eclipticToZodiac(l).longitude, l);
-});
+test(
+  'main places 29.99999999999999° (and similar) in the wrong sign; the rewrite does not',
+  needMain,
+  () => {
+    const l = 29.999999999999993;
+    assert.equal(main.eclipticToZodiac(l).sign, 1); // main: Taurus (l + 360 rounds to 390)
+    assert.equal(z.eclipticToZodiac(l).sign, 0);
+    assert.equal(z.eclipticToZodiac(l).longitude, l);
+  },
+);
 
 test('formatZodiacPosition equals main for every option combination', needMain, () => {
   const r = rng(7);
@@ -119,7 +133,10 @@ test('dignities, sign data, enums and tables equal main', needMain, () => {
   for (const planet of Object.values(main.Planet))
     for (let s = 0; s < 12; s++) {
       for (const d of [undefined, 0, 3.5, 15, 15.9, 19, 21.2, 27, 28, 29.99])
-        assert.deepStrictEqual(z.getPlanetaryDignity(planet, s, d), main.getPlanetaryDignity(planet, s, d));
+        assert.deepStrictEqual(
+          z.getPlanetaryDignity(planet, s, d),
+          main.getPlanetaryDignity(planet, s, d),
+        );
       assert.equal(z.isRuler(planet, s), main.isRuler(planet, s));
       assert.equal(z.isExalted(planet, s), main.isExalted(planet, s));
       assert.equal(z.isDetriment(planet, s), main.isDetriment(planet, s));
@@ -155,10 +172,14 @@ test('dignities, sign data, enums and tables equal main', needMain, () => {
 
 test("main's cases: boundaries, normalisation, DMS, Meeus 25.a, format, errors", () => {
   const signs = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
-  signs.forEach((l, i) => assert.equal(z.eclipticToZodiac(l).sign, i));
+  for (const [i, l] of signs.entries()) assert.equal(z.eclipticToZodiac(l).sign, i);
   const is = (l, sign, degree, minute, second) => {
     const p = z.eclipticToZodiac(l);
-    assert.deepEqual([p.sign, p.degree, p.minute, p.second], [sign, degree, minute, second], `${l}`);
+    assert.deepEqual(
+      [p.sign, p.degree, p.minute, p.second],
+      [sign, degree, minute, second],
+      `${l}`,
+    );
   };
   is(360, 0, 0, 0, 0);
   is(361, 0, 1, 0, 0);

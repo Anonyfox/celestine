@@ -4,7 +4,15 @@ import { julian_date } from 'celestine/calendar.js';
 
 /** UT Julian Date of a civil date-time; `timezone` in hours east of UT. Hours ≥ 24 are exact. */
 export function toJulianDate(d) {
-  return julian_date(d.year, d.month, d.day, d.hour ?? 0, d.minute ?? 0, d.second ?? 0, d.timezone ?? 0);
+  return julian_date(
+    d.year,
+    d.month,
+    d.day,
+    d.hour ?? 0,
+    d.minute ?? 0,
+    d.second ?? 0,
+    d.timezone ?? 0,
+  );
 }
 
 export {
@@ -27,7 +35,7 @@ export function greenwichMeanSiderealTimeAt0h(jd) {
 
 /** Sidereal rotation rate in degrees per UT1 hour (from the Earth rotation angle's definition). */
 export function gmstRatePerHour() {
-  return (360 * 1.00273781191135448) / 24;
+  return (360 * 1.0027378119113546) / 24;
 }
 
 /** Local sidereal time from a Greenwich sidereal time and an east longitude (degrees). */
@@ -35,8 +43,8 @@ export const localSiderealTime = local_sidereal_time;
 
 export {
   earth_rotation_angle as earthRotationAngle,
-  mean_obliquity as meanObliquity,
   gast as greenwichApparentSiderealTime,
+  mean_obliquity as meanObliquity,
   nutation,
   true_obliquity as trueObliquity,
 } from 'celestine/frames.js';

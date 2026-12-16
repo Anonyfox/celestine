@@ -63,6 +63,6 @@ if (
 )
   throw Error('Expected six solar and eight lunar catalog rows');
 await writeFile(
-  new URL('../../src/events/__fixtures__/nasa-eclipses-2026-2028.json', import.meta.url),
+  new URL('../../ocaml/test/fixtures/events/nasa-eclipses-2026-2028.json', import.meta.url),
   `${JSON.stringify({ sources, events }, null, 2)}\n`,
 );

@@ -95,7 +95,7 @@ export const sizes = [
   // `celestine/precise` small bodies, which the rewrite's ephemeris includes at better accuracy
   {
     name: 'ephemeris vs main ephemeris + precise (whole)',
-    main: "export * from './dist/ephemeris/index.js';\nexport { PRECISE_RANGE, getChironPosition as preciseChiron, getCeresPosition as preciseCeres, getPallasPosition as precisePallas, getJunoPosition as preciseJuno, getVestaPosition as preciseVesta } from './dist/precise/index.js';",
+    main: "export * from './node_modules/celestine-main/dist/ephemeris/index.js';\nexport { PRECISE_RANGE, getChironPosition as preciseChiron, getCeresPosition as preciseCeres, getPallasPosition as precisePallas, getJunoPosition as preciseJuno, getVestaPosition as preciseVesta } from './node_modules/celestine-main/dist/precise/index.js';",
     rewrite: "export * from './ocaml/js/dist/ephemeris.js';",
   },
 ];

@@ -21,7 +21,8 @@ const root = resolve(here, '../..');
 const pkg = process.argv.indexOf('--package');
 const out = pkg < 0 ? null : resolve(process.argv[pkg + 1] ?? '.');
 // CELESTINE_PREBUILT: the Melange output is already in _build (e.g. a CI artifact); no toolchain
-if (!process.env.CELESTINE_PREBUILT) execFileSync('dune', ['build', '@melange'], { cwd: root, stdio: 'inherit' });
+if (!process.env.CELESTINE_PREBUILT)
+  execFileSync('dune', ['build', '@melange'], { cwd: root, stdio: 'inherit' });
 const modules = resolve(root, '_build/default/ocaml/js/generated/node_modules');
 const pattern = /^(celestine|melange)(\.[\w.]+)?\//;
 // a declaration file for CommonJS consumers: relative imports point at the .d.cts siblings
@@ -77,7 +78,9 @@ if (!out) {
   // ESM: one file per module; the Melange runtime and engine under lib/
   const bundle = await rollup({
     input: entry,
-    plugins: [{ name: 'melange', resolveId: (id) => (pattern.test(id) ? resolve(modules, id) : null) }],
+    plugins: [
+      { name: 'melange', resolveId: (id) => (pattern.test(id) ? resolve(modules, id) : null) },
+    ],
     treeshake: { moduleSideEffects: false },
     onwarn: (w, warn) => (w.code === 'CIRCULAR_DEPENDENCY' ? undefined : warn(w)),
   });
@@ -102,7 +105,10 @@ if (!out) {
     target: 'es2020',
     format: 'cjs',
     plugins: [
-      { name: 'melange', setup: (b) => b.onResolve({ filter: pattern }, (a) => ({ path: resolve(modules, a.path) })) },
+      {
+        name: 'melange',
+        setup: (b) => b.onResolve({ filter: pattern }, (a) => ({ path: resolve(modules, a.path) })),
+      },
     ],
     logLevel: 'warning',
   });

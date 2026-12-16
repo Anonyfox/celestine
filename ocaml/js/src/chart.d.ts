@@ -8,9 +8,17 @@
  * `includeNutation: true` (apparent sidereal time, true obliquity): one frame for everything.
  */
 
-import type { AspectType, Body, Placement, Planet, Point, SignName } from './shared/types.js';
+import type { AspectType, Body, Placement, Planet, Point } from './shared/types.js';
+
 export type { AspectType, Body, Placement, Planet, Point, SignName } from './shared/types.js';
-export type HouseSystem = 'placidus' | 'koch' | 'equal' | 'whole-sign' | 'porphyry' | 'regiomontanus' | 'campanus';
+export type HouseSystem =
+  | 'placidus'
+  | 'koch'
+  | 'equal'
+  | 'whole-sign'
+  | 'porphyry'
+  | 'regiomontanus'
+  | 'campanus';
 
 /** A civil birth moment and place. */
 export interface BirthData {
@@ -49,16 +57,18 @@ export interface ChartOptions {
   deltaT?: number;
   /** Aspects between the planets, the points (without the south nodes, whose aspects repeat the
    * north nodes') and the ascendant and midheaven; `false` skips them. */
-  aspects?: false | {
-    /** Default: the five major aspects. */
-    types?: AspectType[];
-    /** Orb per aspect type (defaults: `aspects.DEFAULT_ORBS`). */
-    orbs?: Partial<Record<AspectType, number>>;
-    includeOutOfSign?: boolean;
-    minimumStrength?: number;
-    /** Detect patterns (default true). */
-    patterns?: boolean;
-  };
+  aspects?:
+    | false
+    | {
+        /** Default: the five major aspects. */
+        types?: AspectType[];
+        /** Orb per aspect type (defaults: `aspects.DEFAULT_ORBS`). */
+        orbs?: Partial<Record<AspectType, number>>;
+        includeOutOfSign?: boolean;
+        minimumStrength?: number;
+        /** Detect patterns (default true). */
+        patterns?: boolean;
+      };
 }
 
 export interface ChartDignity {
@@ -121,7 +131,13 @@ export interface ChartSummary {
   hemispheres: { north: number; south: number; east: number; west: number };
   quadrants: { first: string[]; second: string[]; third: string[]; fourth: string[] };
   retrograde: string[];
-  dignities: { domicile: string[]; exaltation: string[]; detriment: string[]; fall: string[]; peregrine: string[] };
+  dignities: {
+    domicile: string[];
+    exaltation: string[];
+    detriment: string[];
+    fall: string[];
+    peregrine: string[];
+  };
 }
 export interface Chart {
   /** TT Julian Date of the bodies. */
@@ -142,7 +158,12 @@ export interface Chart {
   planets: ChartBody[];
   points: ChartBody[];
   lots: ChartLot[];
-  angles: { ascendant: ChartAngle; midheaven: ChartAngle; descendant: ChartAngle; imumCoeli: ChartAngle };
+  angles: {
+    ascendant: ChartAngle;
+    midheaven: ChartAngle;
+    descendant: ChartAngle;
+    imumCoeli: ChartAngle;
+  };
   houses: { system: HouseSystem; cusps: ChartCusp[] };
   aspects: ChartAspect[];
   patterns: ChartPattern[];

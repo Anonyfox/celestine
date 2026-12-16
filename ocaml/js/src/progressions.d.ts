@@ -7,13 +7,23 @@
  * Real dates are TT Julian Dates with `jdUT`. The natal chart's frame (mean or true equinox) is
  * used throughout.
  */
-import type { AspectType, Instant, Placement, Planet } from './shared/types.js';
+
 import type { Chart } from './chart.js';
+import type { AspectType, Instant, Placement, Planet } from './shared/types.js';
+
 export type { AspectType, Instant, Placement, Planet } from './shared/types.js';
 
 export type ProgressionType = 'secondary' | 'tertiary' | 'minor' | 'solar-arc';
 export type AngleMethod = 'solar-arc' | 'solar-arc-ra' | 'naibod';
-export type LunationPhase = 'new' | 'crescent' | 'first-quarter' | 'gibbous' | 'full' | 'disseminating' | 'last-quarter' | 'balsamic';
+export type LunationPhase =
+  | 'new'
+  | 'crescent'
+  | 'first-quarter'
+  | 'gibbous'
+  | 'full'
+  | 'disseminating'
+  | 'last-quarter'
+  | 'balsamic';
 export interface ProgressionOptions {
   /** Default 'secondary'. */
   type?: ProgressionType;
@@ -63,20 +73,44 @@ export interface Progression {
   /** λ☉(secondary progressed) − λ☉(natal), degrees. */
   solarArc: number;
   planets: ProgressedBody[];
-  angles: { method: AngleMethod; ascendant: Placement; midheaven: Placement; descendant: Placement; imumCoeli: Placement };
+  angles: {
+    method: AngleMethod;
+    ascendant: Placement;
+    midheaven: Placement;
+    descendant: Placement;
+    imumCoeli: Placement;
+  };
   /** The progressed lunation (null for solar arc). */
   moon: { elongation: number; phase: LunationPhase } | null;
   /** To the natal planets, points, ascendant and midheaven. */
   aspects: ProgressedAspect[];
 }
 export type ProgressionEvent =
-  | (Instant & { kind: 'ingress'; body: Planet; sign: number; signName: string; previousSign: number; previousSignName: string; retrograde: boolean })
+  | (Instant & {
+      kind: 'ingress';
+      body: Planet;
+      sign: number;
+      signName: string;
+      previousSign: number;
+      previousSignName: string;
+      retrograde: boolean;
+    })
   | (Instant & { kind: 'station'; body: Planet; type: 'retrograde' | 'direct'; longitude: number })
   | (Instant & { kind: 'lunation'; phase: LunationPhase; elongation: number })
   | (Instant & {
-      kind: 'aspect'; body: Planet; point: string; aspect: AspectType; angle: number; orb: number;
-      enterJD: number; enterJDUT: number; leaveJD: number; leaveJDUT: number;
-      exact: (Instant & { retrograde: boolean })[]; retrograde: boolean; clipped: { start: boolean; end: boolean };
+      kind: 'aspect';
+      body: Planet;
+      point: string;
+      aspect: AspectType;
+      angle: number;
+      orb: number;
+      enterJD: number;
+      enterJDUT: number;
+      leaveJD: number;
+      leaveJDUT: number;
+      exact: (Instant & { retrograde: boolean })[];
+      retrograde: boolean;
+      clipped: { start: boolean; end: boolean };
     });
 
 export declare const PROGRESSION_TYPES: readonly ProgressionType[];
@@ -92,6 +126,15 @@ export declare const LUNATION_PHASES: readonly LunationPhase[];
 export declare function progressedJD(natalJD: number, jd: number, type?: ProgressionType): number;
 /** Real days per progressed day. */
 export declare function progressionRate(type?: ProgressionType): number;
-export declare function calculateProgression(natal: Chart, jd: number, options?: ProgressionOptions): Progression;
+export declare function calculateProgression(
+  natal: Chart,
+  jd: number,
+  options?: ProgressionOptions,
+): Progression;
 /** Events in [startJD, endJD] in time order; for 'solar-arc', directed aspects and ingresses. */
-export declare function findProgressionEvents(natal: Chart, startJD: number, endJD: number, options?: ProgressionOptions): ProgressionEvent[];
+export declare function findProgressionEvents(
+  natal: Chart,
+  startJD: number,
+  endJD: number,
+  options?: ProgressionOptions,
+): ProgressionEvent[];

@@ -1,6 +1,5 @@
-; Module 9 exam. ocaml/test/fixtures/houses/erfa-angles.json is a verbatim copy of main's
-; src/houses/__fixtures__/erfa-angles.json (generator scripts/bench/derive-angles.py; dune builds
-; only ocaml/, so the original cannot be a dependency).
+; Module 9 exam against ocaml/test/fixtures/houses/erfa-angles.json (ERFA reference angles; provenance
+; in MAIN-README.md there).
 (test
  (name houses_test)
  (libraries celestine celestine_test_support)

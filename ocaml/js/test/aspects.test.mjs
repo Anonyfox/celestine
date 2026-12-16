@@ -14,10 +14,10 @@ import { test } from 'node:test';
 import * as a from '../dist/aspects.js';
 
 const root = resolve(import.meta.dirname, '../../..');
-const main = existsSync(resolve(root, 'dist/aspects/index.js'))
-  ? await import(resolve(root, 'dist/aspects/index.js'))
+const main = existsSync(resolve(root, 'node_modules/celestine-main/dist/aspects/index.js'))
+  ? await import(resolve(root, 'node_modules/celestine-main/dist/aspects/index.js'))
   : null;
-const needMain = { skip: main ? false : 'main build missing (npm run build)' };
+const needMain = { skip: main ? false : 'main build missing (npm ci installs celestine-main)' };
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -82,13 +82,19 @@ test('separation helpers equal main on 500,000 seeded pairs', needMain, () => {
     };
     assert.ok(close(a.normalizeAngle(x), main.normalizeAngle(x)), `norm ${x}`);
     assert.ok(Math.abs(a.angularSeparation(x, y) - main.angularSeparation(x, y)) < 1e-9);
-    assert.ok(Math.abs(a.signedAngle(x, y) - main.signedAngle(x, y)) < 1e-9 || Math.abs(a.signedAngle(x, y)) === 180);
-    assert.ok(close(a.midpoint(x, y), main.midpoint(x, y)) || Math.abs(Math.abs(a.signedAngle(x, y)) - 180) < 1e-6);
+    assert.ok(
+      Math.abs(a.signedAngle(x, y) - main.signedAngle(x, y)) < 1e-9 ||
+        Math.abs(a.signedAngle(x, y)) === 180,
+    );
+    assert.ok(
+      close(a.midpoint(x, y), main.midpoint(x, y)) ||
+        Math.abs(Math.abs(a.signedAngle(x, y)) - 180) < 1e-6,
+    );
     // integer outputs may differ only when main's rounded normalisation crosses a boundary
     const sx = a.getSignIndex(x);
-    if (Math.abs(((((x % 30) + 30) % 30) + 15) % 30 - 15) > 1e-9) {
+    if (Math.abs((((((x % 30) + 30) % 30) + 15) % 30) - 15) > 1e-9) {
       assert.equal(sx, main.getSignIndex(x), `sign ${x}`);
-      if (Math.abs(((((y % 30) + 30) % 30) + 15) % 30 - 15) > 1e-9)
+      if (Math.abs((((((y % 30) + 30) % 30) + 15) % 30) - 15) > 1e-9)
         assert.equal(a.signSeparation(x, y), main.signSeparation(x, y));
     }
     for (const e of [1e-4, 0.01, 1])
@@ -106,7 +112,7 @@ test('separation helpers equal main on 500,000 seeded pairs', needMain, () => {
 function devAfter(b1, b2, angle, h) {
   let y = (b2.longitude - b1.longitude) % 360;
   y += (b2.longitudeSpeed - b1.longitudeSpeed) * h;
-  y = ((y % 360) + 540) % 360 - 180;
+  y = (((y % 360) + 540) % 360) - 180;
   return Math.abs(Math.abs(y) - angle);
 }
 
@@ -123,9 +129,11 @@ function randomConfig(r) {
   const k = Math.floor(r() * 7);
   if (k === 0) return undefined;
   if (k === 1) return { aspectTypes: ALL };
-  if (k === 2) return { aspectTypes: ['trine', 'square', 'quincunx'], orbs: { trine: 10, quincunx: 4 } };
+  if (k === 2)
+    return { aspectTypes: ['trine', 'square', 'quincunx'], orbs: { trine: 10, quincunx: 4 } };
   if (k === 3) return { outOfSignPenalty: 0.3, minimumStrength: 25 };
-  if (k === 4) return { includeOutOfSign: false, includeApplying: false, orbs: { conjunction: 12 } };
+  if (k === 4)
+    return { includeOutOfSign: false, includeApplying: false, orbs: { conjunction: 12 } };
   if (k === 5) return { aspectTypes: ALL, orbs: { septile: 2, decile: 1.5, opposition: 10 } };
   return {};
 }
@@ -162,7 +170,7 @@ test('findAllAspects and calculateAspects equal main on 30,000 seeded charts', n
     let theirs = main.findAllAspects(bodies, config);
     // a body within main's rounding of a sign boundary can flip out-of-sign, and with it the
     // filter or penalty: compare the rest
-    const edge = (x) => Math.abs(((((x % 30) + 30) % 30) + 15) % 30 - 15) < 1e-9;
+    const edge = (x) => Math.abs((((((x % 30) + 30) % 30) + 15) % 30) - 15) < 1e-9;
     const edges = new Set(bodies.filter((b) => edge(b.longitude)).map((b) => b.name));
     if (edges.size && (config?.includeOutOfSign === false || config?.outOfSignPenalty)) {
       const keep = (x) => !edges.has(x.body1) && !edges.has(x.body2);
@@ -192,7 +200,7 @@ test('findAllAspects and calculateAspects equal main on 30,000 seeded charts', n
         // a step well inside the linear piece (Spec.Aspects.dev_local): below 1e-6 day and a
         // quarter of the distance to the nearest kink (exact aspect, 0° or 180°)
         let y = (b2.longitude - b1.longitude) % 360;
-        y = ((y % 360) + 540) % 360 - 180;
+        y = (((y % 360) + 540) % 360) - 180;
         const w = Math.abs(b2.longitudeSpeed - b1.longitudeSpeed);
         const kink = Math.min(Math.abs(Math.abs(y) - p.angle), Math.abs(y), 180 - Math.abs(y));
         const h = Math.min(1e-6, (0.25 * kink) / w);
@@ -272,33 +280,45 @@ const DETECTORS = [
   'detectStellium',
 ];
 
-test('pattern detectors equal main on 2,000 synthetic aspect lists and 2,000 charts', needMain, () => {
-  const r = rng(377);
-  const seen = new Map();
-  for (let i = 0; i < 4_000; i++) {
-    const aspects =
-      i % 2
-        ? syntheticAspects(r)
-        : main.findAllAspects(randomChart(r, false), {
-            aspectTypes: ['conjunction', 'sextile', 'square', 'trine', 'opposition', 'quincunx'],
-            orbs: { conjunction: 12, sextile: 8, square: 10, trine: 10, opposition: 12, quincunx: 5 },
-          });
-    const before = JSON.stringify(aspects);
-    for (const d of DETECTORS) {
-      const ours = observe(a[d](aspects), aspects);
-      const theirs = observe(main[d](aspects), aspects);
-      assert.deepEqual(ours, theirs, `${d} differs for list ${i}`);
-      if (d === 'findPatterns') for (const p of ours) seen.set(p.type, (seen.get(p.type) ?? 0) + 1);
+test(
+  'pattern detectors equal main on 2,000 synthetic aspect lists and 2,000 charts',
+  needMain,
+  () => {
+    const r = rng(377);
+    const seen = new Map();
+    for (let i = 0; i < 4_000; i++) {
+      const aspects =
+        i % 2
+          ? syntheticAspects(r)
+          : main.findAllAspects(randomChart(r, false), {
+              aspectTypes: ['conjunction', 'sextile', 'square', 'trine', 'opposition', 'quincunx'],
+              orbs: {
+                conjunction: 12,
+                sextile: 8,
+                square: 10,
+                trine: 10,
+                opposition: 12,
+                quincunx: 5,
+              },
+            });
+      const before = JSON.stringify(aspects);
+      for (const d of DETECTORS) {
+        const ours = observe(a[d](aspects), aspects);
+        const theirs = observe(main[d](aspects), aspects);
+        assert.deepEqual(ours, theirs, `${d} differs for list ${i}`);
+        if (d === 'findPatterns')
+          for (const p of ours) seen.set(p.type, (seen.get(p.type) ?? 0) + 1);
+      }
+      // no detector mutates its input (checked once after all of them)
+      assert.equal(JSON.stringify(aspects), before, `a detector mutated list ${i}`);
+      const ps = a.findPatterns(aspects);
+      assert.deepStrictEqual(a.getPatternSummary(ps), main.getPatternSummary(ps));
+      for (const p of ps.slice(0, 3)) assert.equal(a.formatPattern(p), main.formatPattern(p));
     }
-    // no detector mutates its input (checked once after all of them)
-    assert.equal(JSON.stringify(aspects), before, `a detector mutated list ${i}`);
-    const ps = a.findPatterns(aspects);
-    assert.deepStrictEqual(a.getPatternSummary(ps), main.getPatternSummary(ps));
-    for (const p of ps.slice(0, 3)) assert.equal(a.formatPattern(p), main.formatPattern(p));
-  }
-  for (const t of Object.values(a.PatternType))
-    assert.ok((seen.get(t) ?? 0) > 15, `too few ${t}: ${seen.get(t)}`);
-});
+    for (const t of Object.values(a.PatternType))
+      assert.ok((seen.get(t) ?? 0) > 15, `too few ${t}: ${seen.get(t)}`);
+  },
+);
 
 test('pattern bodies are exactly the input name strings, in construction order', () => {
   const aspects = a.findAllAspects(
@@ -312,7 +332,11 @@ test('pattern bodies are exactly the input name strings, in construction order',
   );
   const ts = a.detectTSquare(aspects);
   assert.equal(ts.length, 4);
-  for (const p of ts) assert.equal(p.description, `T-Square with ${p.bodies[2]} as apex, ${p.bodies[0]}-${p.bodies[1]} opposition`);
+  for (const p of ts)
+    assert.equal(
+      p.description,
+      `T-Square with ${p.bodies[2]} as apex, ${p.bodies[0]}-${p.bodies[1]} opposition`,
+    );
   const gc = a.detectGrandCross(aspects);
   assert.equal(gc.length, 1);
   assert.deepEqual([...gc[0].bodies].sort(), ['Mars', 'Moon', 'Sun', 'Venus']);
@@ -339,10 +363,16 @@ test('remaining helpers and constants equal main', needMain, () => {
     const config = randomConfig(r);
     for (const t of ALL) {
       assert.equal(a.getOrb(t, config), main.getOrb(t, config));
-      assert.equal(a.isWithinOrb(sep, a.ASPECT_DEFINITIONS[t].angle, 3), main.isWithinOrb(sep, main.ASPECT_DEFINITIONS[t].angle, 3));
+      assert.equal(
+        a.isWithinOrb(sep, a.ASPECT_DEFINITIONS[t].angle, 3),
+        main.isWithinOrb(sep, main.ASPECT_DEFINITIONS[t].angle, 3),
+      );
     }
     assert.deepStrictEqual(a.findMatchingAspect(sep, config), main.findMatchingAspect(sep, config));
-    assert.deepStrictEqual(a.findAllMatchingAspects(sep, config), main.findAllMatchingAspects(sep, config));
+    assert.deepStrictEqual(
+      a.findAllMatchingAspects(sep, config),
+      main.findAllMatchingAspects(sep, config),
+    );
     const dev = r() * 10;
     const orb = r() < 0.05 ? 0 : r() * 10;
     assert.equal(a.calculateStrength(dev, orb), main.calculateStrength(dev, orb));
@@ -354,7 +384,10 @@ test('remaining helpers and constants equal main', needMain, () => {
     const y = lon(r);
     if (!nearTurn(x) && !nearTurn(y))
       for (const t of ALL)
-        if (Math.abs(((((x % 30) + 30) % 30) + 15) % 30 - 15) > 1e-9 && Math.abs(((((y % 30) + 30) % 30) + 15) % 30 - 15) > 1e-9)
+        if (
+          Math.abs((((((x % 30) + 30) % 30) + 15) % 30) - 15) > 1e-9 &&
+          Math.abs((((((y % 30) + 30) % 30) + 15) % 30) - 15) > 1e-9
+        )
           assert.equal(a.isOutOfSign(x, y, t), main.isOutOfSign(x, y, t));
   }
   for (const p of [undefined, {}, { aspectTypes: ['trine'], minimumStrength: 3 }])
@@ -364,7 +397,10 @@ test('remaining helpers and constants equal main', needMain, () => {
     if (bodies.some((b) => nearTurn(b.longitude))) continue;
     const list = main.findAllAspects(bodies, { aspectTypes: ALL });
     assert.deepStrictEqual(a.getAspectSummary(list), main.getAspectSummary(list));
-    assert.deepStrictEqual(a.filterAspectsByType(list, 'trine'), main.filterAspectsByType(list, 'trine'));
+    assert.deepStrictEqual(
+      a.filterAspectsByType(list, 'trine'),
+      main.filterAspectsByType(list, 'trine'),
+    );
     assert.deepStrictEqual(
       a.filterAspectsByType(list, ['square', 'decile']),
       main.filterAspectsByType(list, ['square', 'decile']),
@@ -378,7 +414,10 @@ test('remaining helpers and constants equal main', needMain, () => {
       assert.equal(p === null, q === null);
       if (p) {
         assert.ok(Math.abs(p.separation - q.separation) < 1e-9);
-        assert.deepStrictEqual({ ...p, separation: 0, deviation: 0 }, { ...q, separation: 0, deviation: 0 });
+        assert.deepStrictEqual(
+          { ...p, separation: 0, deviation: 0 },
+          { ...q, separation: 0, deviation: 0 },
+        );
       }
     }
   }
@@ -409,14 +448,27 @@ test("main's cases (JPL J2000 positions, filters, orbs)", () => {
   assert.equal(sm[0].type, 'sextile');
   const all = a.calculateAspects(bodies(Object.keys(J2000)));
   assert.equal(all.pairsChecked, 45);
-  for (const x of all.aspects) assert.ok(x.strength >= 0 && x.strength <= 100 && x.deviation <= x.orb);
+  for (const x of all.aspects)
+    assert.ok(x.strength >= 0 && x.strength <= 100 && x.deviation <= x.orb);
   for (let i = 1; i < all.aspects.length; i++)
     assert.ok(all.aspects[i - 1].strength >= all.aspects[i].strength);
   const sun = { name: 'Sun', longitude: 0, longitudeSpeed: 1 };
-  assert.equal(a.detectAspect(sun, { name: 'Mars', longitude: 93, longitudeSpeed: 0.5 }).isApplying, true);
-  assert.equal(a.detectAspect(sun, { name: 'Mars', longitude: 87, longitudeSpeed: 0.5 }).isApplying, false);
-  assert.equal(a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 90 }).isApplying, null);
-  assert.equal(a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 45 }), null);
+  assert.equal(
+    a.detectAspect(sun, { name: 'Mars', longitude: 93, longitudeSpeed: 0.5 }).isApplying,
+    true,
+  );
+  assert.equal(
+    a.detectAspect(sun, { name: 'Mars', longitude: 87, longitudeSpeed: 0.5 }).isApplying,
+    false,
+  );
+  assert.equal(
+    a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 90 }).isApplying,
+    null,
+  );
+  assert.equal(
+    a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 45 }),
+    null,
+  );
   assert.equal(a.findAllAspects([{ name: 'Sun', longitude: 0 }]).length, 0);
   assert.equal(a.AspectType.Conjunction, 'conjunction');
   assert.equal(a.AspectType.Opposition, 'opposition');
@@ -425,6 +477,8 @@ test("main's cases (JPL J2000 positions, filters, orbs)", () => {
   const sat = { name: 'Saturn', longitude: 94, longitudeSpeed: 0.03 };
   assert.equal(a.detectAspect(moon, sat).isApplying, true);
   if (main) assert.equal(main.detectAspect(moon, sat).isApplying, false);
-  const f = a.formatAspect(a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 121 }));
+  const f = a.formatAspect(
+    a.detectAspect({ name: 'Sun', longitude: 0 }, { name: 'Mars', longitude: 121 }),
+  );
   assert.ok(f.includes('Sun') && f.includes('△') && f.includes('%'));
 });

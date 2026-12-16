@@ -61,5 +61,5 @@ with tempfile.TemporaryDirectory() as directory:
                     end -= dt.timedelta(seconds=1)
                 row.update(start=list(start.timetuple()[:6]), end=list(end.timetuple()[:6]), startOffset=start.astimezone(zone).utcoffset().total_seconds()/60, endOffset=end.astimezone(zone).utcoffset().total_seconds()/60, hours=(end-start).total_seconds()/3600)
             rows.append(row)
-pathlib.Path('src/events/__fixtures__/local-day/iana.json').write_text(json.dumps(rows, indent=2) + '\n')
-subprocess.run(['npx', 'biome', 'format', '--write', 'src/events/__fixtures__/local-day/iana.json'], check=True)
+pathlib.Path('ocaml/test/fixtures/events/local-day/iana.json').write_text(json.dumps(rows, indent=2) + '\n')
+subprocess.run(['npx', 'biome', 'format', '--write', 'ocaml/test/fixtures/events/local-day/iana.json'], check=True)

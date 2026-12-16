@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const dir = new URL('../../src/events/__fixtures__/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/events/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const phaseNames = ['New Moon', 'First Quarter', 'Full Moon', 'Last Quarter'];
 const seasonNames = ['Equinox', 'Solstice'];

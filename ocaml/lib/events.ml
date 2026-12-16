@@ -33,7 +33,7 @@ let station_step = function
 
 (* the analytic speed agrees with the longitude's derivative within 2.3e-6 °/day (module 5 exam) *)
 let rate_error = 1e-5
-let tol = 1e-6
+let tol = 1e-8
 
 let longitude b ~nutation : float -> Search.sample -> unit =
  fun t s ->

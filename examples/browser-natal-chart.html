@@ -59,7 +59,7 @@ footer { border-top: 1px solid #29404a; padding-top: 9px; display: flex; justify
 <footer><span>UT input → ΔT → TT ephemeris · ASC at left · longitude counter-clockwise</span><span>Mint: △ ⚹ harmonious · amber: □ ☍ tense · ℞: retrograde</span></footer>
 <script type="module">
   const local = typeof location !== 'undefined' && new URLSearchParams(location.search).get('src') === 'local';
-  const { calculateChart } = await import(local ? '../dist/index.js' : 'https://esm.sh/celestine@0.9.0');
+  const { calculateChart } = await import(local ? '../dist/index.js' : 'https://esm.sh/celestine@0.10.0');
   export function computeChart(birth, houseSystem = 'placidus') {
     return calculateChart(birth, { houseSystem });
   }
@@ -100,7 +100,7 @@ footer { border-top: 1px solid #29404a; padding-top: 9px; display: flex; justify
         const ordered = sorted.slice(start).concat(sorted.slice(0, start));
         const truth = ordered.map((p, i) => p.longitude + (i >= sorted.length - start ? 360 : 0));
         const placed = [];
-        truth.forEach((longitude, i) => placed.push(i ? Math.max(longitude, placed[i - 1] + gap) : longitude));
+        for (const [i, longitude] of truth.entries()) placed.push(i ? Math.max(longitude, placed[i - 1] + gap) : longitude);
         if (placed.at(-1) - placed[0] > 360 - gap) continue;
         const offset = placed.reduce((sum, longitude, i) => sum + longitude - truth[i], 0) / placed.length;
         const cost = placed.reduce((sum, longitude, i) => sum + (longitude - offset - truth[i]) ** 2, 0);
@@ -132,7 +132,7 @@ footer { border-top: 1px solid #29404a; padding-top: 9px; display: flex; justify
           const [x, y] = point(cusp.longitude + cusp.size / 2, 102);
           draw('text', { x, y, fill: '#8ea7b3', 'font-size': 8, 'text-anchor': 'middle' }, cusp.house);
         }
-        for (const aspect of result.aspects.all) {
+        for (const aspect of result.aspects) {
           const a = planets.find(p => p.name === aspect.body1), b = planets.find(p => p.name === aspect.body2);
           if (!a || !b || !['trine', 'sextile', 'square', 'opposition'].includes(aspect.type)) continue;
           const [x1, y1] = point(a.longitude, 90), [x2, y2] = point(b.longitude, 90);
@@ -161,7 +161,7 @@ footer { border-top: 1px solid #29404a; padding-top: 9px; display: flex; justify
           for (const value of [`${glyphs[i]} ${planet.name}`, planet.signName, `${planet.degree}°${String(planet.minute).padStart(2, '0')}′`, planet.isRetrograde ? '℞' : '—']) row.insertCell().textContent = value;
         });
         document.querySelector('#stamp').textContent = `${fields.get('date')} · ${fields.get('time')} UT`;
-        document.querySelector('#status').textContent = `ASC ${result.angles.ascendant.formatted} · ${result.houses.systemName}${result.warnings?.length ? ` · ${result.warnings.join(' ')}` : ''}`;
+        document.querySelector('#status').textContent = `ASC ${result.angles.ascendant.formatted} · ${form.querySelector('[name=houses]').selectedOptions[0].text}${result.warnings?.length ? ` · ${result.warnings.join(' ')}` : ''}`;
         window.demoReady = true;
         window.demoError = null;
       } catch (error) {

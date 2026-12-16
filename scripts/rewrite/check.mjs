@@ -4,7 +4,7 @@
 // (`dune test`: the fast tier; `--exam` adds `dune build @exam`, the full-density certificates and
 // the oracle's model error); JS build + tests; size table; cold-per-call bench vs main (rewrite
 // must be faster; `--no-bench` skips it).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
@@ -163,6 +163,7 @@ if (process.argv.includes('--static-only')) {
 }
 
 step('Lean spec (lake build)', 'lake', ['build'], resolve(root, 'formal'));
+if (process.argv.includes('--spec-only')) process.exit(0);
 step('OCaml native build + exams', 'dune', ['build', '@default', '@runtest']);
 if (fullExam) step('OCaml full exams (@exam)', 'dune', ['build', '@exam']);
 step('JS build', 'node', ['ocaml/js/build.mjs']);
@@ -187,11 +188,6 @@ process.stdout.write('\n== Size: whole entries\n| Entry | min | gzip-9 |\n|---|-
 for (const name of Object.keys(entries)) {
   const s = await bundle(`export * from ${JSON.stringify(`./ocaml/js/dist/${name}.js`)};`);
   console.log(`| ${name} | ${s.min} | ${s.gzip} |`);
-}
-try {
-  statSync(resolve(root, 'dist/index.js'));
-} catch {
-  execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
 }
 process.stdout.write(
   '\n== Size vs main (named imports)\n| Import | main min / gzip | rewrite min / gzip | gzip ratio |\n|---|---:|---:|---:|\n',

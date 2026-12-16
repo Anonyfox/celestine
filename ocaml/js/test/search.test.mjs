@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { crossings, extrema, roots } from '../dist/search.js';
 
 const root = resolve(import.meta.dirname, '../../..');
-const mainDir = resolve(root, 'dist/events');
+const mainDir = resolve(root, 'node_modules/celestine-main/dist/events');
 const tol = 1e-9;
 const norm = (x) => ((x % 360) + 360) % 360;
 const signed = (x) => norm(x + 180) - 180;
@@ -73,32 +73,64 @@ test('cubic: levels, near-tangency pair, extrema, roots (Spec.Search.certify, si
   const lam = (t) => t * t * t - 3 * t;
   const dlam = (t) => 3 * t * t - 3;
   const targets = [-2.5, -1, 0, 0.5, 1, 1.999999, 2.5];
-  const ev = crossings(mk(lam, dlam), targets, { t0: -3, t1: 3, curvature: 18, tol, periodic: false });
+  const ev = crossings(mk(lam, dlam), targets, {
+    t0: -3,
+    t1: 3,
+    curvature: 18,
+    tol,
+    periodic: false,
+  });
   sameEvents(ev, oracleCrossings(lam, targets, -3, 3, 1e-5, false), 2e-9, 'cubic');
   const st = extrema(mk(lam, dlam), { t0: -3, t1: 3, step: 1.5, tol, periodic: false });
-  sameEvents(st, [[-1, -1], [1, 1]], 2e-9, 'cubic extrema');
+  sameEvents(
+    st,
+    [
+      [-1, -1],
+      [1, 1],
+    ],
+    2e-9,
+    'cubic extrema',
+  );
   assert.ok(Math.abs(st.values[0] - 2) < 1e-12 && Math.abs(st.values[1] + 2) < 1e-12);
   const r = roots(mk(lam, dlam), { t0: -3, t1: 3, step: 1, tol });
-  sameEvents(r, [[-Math.sqrt(3), 1], [0, -1], [Math.sqrt(3), 1]], 2e-9, 'cubic roots');
+  sameEvents(
+    r,
+    [
+      [-Math.sqrt(3), 1],
+      [0, -1],
+      [Math.sqrt(3), 1],
+    ],
+    2e-9,
+    'cubic roots',
+  );
 });
 
 test('ends and the 360° wrap', () => {
   const lin = (t) => t - 1;
   const one = () => 1;
-  const c = (t0, t1) => crossings(mk(lin, one), [0], { t0, t1, curvature: 1e-9, tol, periodic: false });
+  const c = (t0, t1) =>
+    crossings(mk(lin, one), [0], { t0, t1, curvature: 1e-9, tol, periodic: false });
   assert.deepEqual(c(1, 3).times, [1]);
   assert.ok(Math.abs(c(-1, 1).times[0] - 1) <= 1e-9);
   assert.equal(c(1.5, 3).times.length, 0);
   const up = (t) => 350 + 2 * t;
   sameEvents(
-    crossings(mk(up, () => 2, true), [0, 5], { t0: 0, t1: 200, curvature: 1e-9, tol }),
+    crossings(
+      mk(up, () => 2, true),
+      [0, 5],
+      { t0: 0, t1: 200, curvature: 1e-9, tol },
+    ),
     oracleCrossings(up, [0, 5], 0, 200, 0.01),
     1e-9,
     'wrap up',
   );
   const down = (t) => 10 - 3 * t;
   sameEvents(
-    crossings(mk(down, () => -3, true), [5, 355], { t0: 0, t1: 250, curvature: 1e-9, tol }),
+    crossings(
+      mk(down, () => -3, true),
+      [5, 355],
+      { t0: 0, t1: 250, curvature: 1e-9, tol },
+    ),
     oracleCrossings(down, [5, 355], 0, 250, 0.01),
     1e-9,
     'wrap down',
@@ -188,14 +220,16 @@ const stationBand = (position, body, t) => {
   const after = sign(n);
   let lo = 0;
   let hi = 0;
-  for (let k = -n; k <= n; k++) if (sign(k) !== before) {
-    lo = k;
-    break;
-  }
-  for (let k = n; k >= -n; k--) if (sign(k) !== after) {
-    hi = k;
-    break;
-  }
+  for (let k = -n; k <= n; k++)
+    if (sign(k) !== before) {
+      lo = k;
+      break;
+    }
+  for (let k = n; k >= -n; k--)
+    if (sign(k) !== after) {
+      hi = k;
+      break;
+    }
   return [z + (lo - 1) * d, z + (hi + 1) * d];
 };
 const outside = (t, [lo, hi]) => Math.max(0, lo - t, t - hi);
@@ -205,7 +239,8 @@ for (const [body, years] of [
   ['Mercury', 3],
 ]) {
   test(`${body} sign ingresses over ${years} years from main's longitudes: same events as main, at least as accurate`, async (t) => {
-    if (!existsSync(resolve(mainDir, 'search.js'))) return t.skip('main build missing (npm run build)');
+    if (!existsSync(resolve(mainDir, 'search.js')))
+      return t.skip('main build missing (npm ci installs celestine-main)');
     const m = await loadMain();
     const a = 2451545;
     const b = a + 365.25 * years;
@@ -248,7 +283,10 @@ for (const [body, years] of [
     // the curvature assumption holds for main's function (sampled every 0.05 d)
     let worst = 0;
     for (let x = a; x < b; x += 0.05)
-      worst = Math.max(worst, Math.abs(m.position(body, x + 0.05).rate - m.position(body, x).rate) / 0.05);
+      worst = Math.max(
+        worst,
+        Math.abs(m.position(body, x + 0.05).rate - m.position(body, x).rate) / 0.05,
+      );
     assert.ok(worst < CURVATURE[body], `measured |λ''| ${worst}`);
     t.diagnostic(
       `${mine.length} ingresses; evaluations per event main ${(nMain / mine.length).toFixed(1)}, ours ${(nOurs / mine.length).toFixed(1)}; worst time error main ${(errMain * 86400e3).toFixed(3)} ms, ours ${(errOurs * 86400e3).toFixed(3)} ms; measured |λ''| ≤ ${worst.toExponential(2)}`,
@@ -257,7 +295,8 @@ for (const [body, years] of [
 }
 
 test("Mercury stations over 4 years from main's rates: same stations as main, at least as accurate", async (t) => {
-  if (!existsSync(resolve(mainDir, 'search.js'))) return t.skip('main build missing (npm run build)');
+  if (!existsSync(resolve(mainDir, 'search.js')))
+    return t.skip('main build missing (npm ci installs celestine-main)');
   const m = await loadMain();
   const a = 2451545;
   const b = a + 1461;

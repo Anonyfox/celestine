@@ -2,19 +2,65 @@
 
 /** Every body and lunar point (string values). */
 export type Planet =
-  | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
-  | 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith'
-  | 'Chiron' | 'Ceres' | 'Pallas' | 'Juno' | 'Vesta';
+  | 'Sun'
+  | 'Moon'
+  | 'Mercury'
+  | 'Venus'
+  | 'Mars'
+  | 'Jupiter'
+  | 'Saturn'
+  | 'Uranus'
+  | 'Neptune'
+  | 'Pluto'
+  | 'NorthNode'
+  | 'SouthNode'
+  | 'TrueNorthNode'
+  | 'TrueSouthNode'
+  | 'Lilith'
+  | 'TrueLilith'
+  | 'Chiron'
+  | 'Ceres'
+  | 'Pallas'
+  | 'Juno'
+  | 'Vesta';
 /** The lunar points. */
-export type Point = 'NorthNode' | 'SouthNode' | 'TrueNorthNode' | 'TrueSouthNode' | 'Lilith' | 'TrueLilith';
+export type Point =
+  | 'NorthNode'
+  | 'SouthNode'
+  | 'TrueNorthNode'
+  | 'TrueSouthNode'
+  | 'Lilith'
+  | 'TrueLilith';
 /** The bodies in the sky (everything but the lunar points). */
 export type Body = Exclude<Planet, Point>;
 export type AspectType =
-  | 'conjunction' | 'sextile' | 'square' | 'trine' | 'opposition' | 'semi-sextile' | 'semi-square'
-  | 'quintile' | 'sesquiquadrate' | 'biquintile' | 'quincunx' | 'septile' | 'novile' | 'decile';
+  | 'conjunction'
+  | 'sextile'
+  | 'square'
+  | 'trine'
+  | 'opposition'
+  | 'semi-sextile'
+  | 'semi-square'
+  | 'quintile'
+  | 'sesquiquadrate'
+  | 'biquintile'
+  | 'quincunx'
+  | 'septile'
+  | 'novile'
+  | 'decile';
 export type SignName =
-  | 'Aries' | 'Taurus' | 'Gemini' | 'Cancer' | 'Leo' | 'Virgo'
-  | 'Libra' | 'Scorpio' | 'Sagittarius' | 'Capricorn' | 'Aquarius' | 'Pisces';
+  | 'Aries'
+  | 'Taurus'
+  | 'Gemini'
+  | 'Cancer'
+  | 'Leo'
+  | 'Virgo'
+  | 'Libra'
+  | 'Scorpio'
+  | 'Sagittarius'
+  | 'Capricorn'
+  | 'Aquarius'
+  | 'Pisces';
 /** Sign index: 0 = Aries … 11 = Pisces. */
 export type SignIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 /** A TT Julian Date with its UT (UT1 = TT − ΔT). */

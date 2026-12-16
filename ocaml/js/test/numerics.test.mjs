@@ -14,7 +14,9 @@ test('normDeg and signedDeg: range and congruence (Spec.Numerics.normDeg_of_rem)
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-  const xs = edges.concat(Array.from({ length: 200000 }, () => (rand() * 2 - 1) * 10 ** Math.floor(rand() * 12)));
+  const xs = edges.concat(
+    Array.from({ length: 200000 }, () => (rand() * 2 - 1) * 10 ** Math.floor(rand() * 12)),
+  );
   for (const x of xs) {
     const y = normDeg(x);
     assert.ok(y >= 0 && y < 360 && congruent(x, y), `normDeg(${x}) = ${y}`);

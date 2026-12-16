@@ -65,6 +65,8 @@ for (const name of ['toJulianDate', 'realistic']) {
   }
 }
 console.log('Consumer: ESM, CJS, namespaces, named imports and executed package bundles pass.');
+// One entry point: every module is a root namespace, and each of its names is also a flat root
+// export (the same function), so named imports tree-shake.
 for (const name of [
   'ephemeris',
   'time',
@@ -74,49 +76,24 @@ for (const name of [
   'chart',
   'houses',
   'progressions',
+  'events',
 ]) {
-  const subpath = await import(`celestine/${name}`);
-  const required = createRequire(import.meta.url)(`celestine/${name}`);
-  assert.deepEqual(Object.keys(subpath).sort(), Object.keys(Reflect.get(esm, name)).sort());
-  assert.deepEqual(Object.keys(required).sort(), Object.keys(cjs[name]).sort());
-  for (const key of Object.keys(subpath)) {
-    assert.equal(subpath[key], Reflect.get(esm, name)[key]);
-    assert.equal(required[key], cjs[name][key]);
-  }
+  assert.equal(typeof esm[name], 'object', name);
+  assert.deepEqual(Object.keys(esm[name]).sort(), Object.keys(cjs[name]).sort(), name);
+  // the flat Planet is ephemeris's (every body); zodiac's dignity planets are a subset
+  for (const key of Object.keys(esm[name]))
+    if (!(name === 'zodiac' && key === 'Planet'))
+      assert.equal(esm[name][key], esm[key], `${name}.${key}`);
 }
-console.log('Consumer: all eight ESM/CJS subpaths match their root namespaces.');
-const events = await import('celestine/events');
-const eventsCjs = createRequire(import.meta.url)('celestine/events');
-assert.equal('events' in esm, false);
-assert.equal('events' in cjs, false);
-assert.deepEqual(Object.keys(events).sort(), Object.keys(eventsCjs).sort());
+for (const sub of ['ephemeris', 'events', 'precise', 'retrograde'])
+  await assert.rejects(import(`celestine/${sub}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+assert.deepEqual(esm.findSeasons(2461041.5, 2461406.5), cjs.findSeasons(2461041.5, 2461406.5));
+assert.deepEqual(esm.getPallasPosition(2460000.5), cjs.getPallasPosition(2460000.5));
 assert.deepEqual(
-  events.findSeasons(2461041.5, 2461406.5),
-  eventsCjs.findSeasons(2461041.5, 2461406.5),
+  esm.getRetrogradeProgress(esm.CelestialBody.Mercury, 2460415),
+  cjs.getRetrogradeProgress(cjs.CelestialBody.Mercury, 2460415),
 );
-assert.deepEqual(events.getMoonPhase(2451545), eventsCjs.getMoonPhase(2451545));
-console.log('Consumer: subpath-only celestine/events matches across ESM and CJS.');
-const precise = await import('celestine/precise');
-const preciseCjs = createRequire(import.meta.url)('celestine/precise');
-assert.equal('precise' in esm, false);
-assert.equal('precise' in cjs, false);
-assert.deepEqual(Object.keys(precise).sort(), Object.keys(preciseCjs).sort());
-assert.deepEqual(precise.getPallasPosition(2460000.5), preciseCjs.getPallasPosition(2460000.5));
-assert.deepEqual(precise.PRECISE_RANGE, preciseCjs.PRECISE_RANGE);
-assert.throws(() => precise.getChironPosition(precise.PRECISE_RANGE.endJD + 1), RangeError);
-console.log('Consumer: subpath-only celestine/precise matches across ESM and CJS.');
-const retrograde = await import('celestine/retrograde');
-const retrogradeCjs = createRequire(import.meta.url)('celestine/retrograde');
-assert.equal('retrograde' in esm, false);
-assert.equal('retrograde' in cjs, false);
-assert.equal('getRetrogradeProgress' in esm.transits, false);
-assert.equal('getRetrogradeProgress' in cjs.transits, false);
-assert.deepEqual(Object.keys(retrograde).sort(), Object.keys(retrogradeCjs).sort());
-assert.deepEqual(
-  retrograde.getRetrogradeProgress(esm.CelestialBody.Mercury, 2460415),
-  retrogradeCjs.getRetrogradeProgress(cjs.CelestialBody.Mercury, 2460415),
-);
-console.log('Consumer: subpath-only celestine/retrograde matches across ESM and CJS.');
+console.log('Consumer: one root entry; namespaces equal their flat names; no subpaths.');
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const pkgCjs = createRequire(import.meta.url)('celestine/package.json');
 const { default: pkgEsm } = await import('celestine/package.json', { with: { type: 'json' } });

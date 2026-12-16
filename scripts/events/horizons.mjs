@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const cache = new URL('../../src/events/__fixtures__/requests/', import.meta.url);
+const cache = new URL('../../ocaml/test/fixtures/events/requests/', import.meta.url);
 export async function query(body, dates, quantities = '31') {
   const params = {
     format: 'json',

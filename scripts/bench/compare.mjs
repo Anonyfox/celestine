@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import * as current from 'celestine';
 import { build } from 'esbuild';
 import { gzipSync } from 'fflate';
+// The model's own precession angles (arcsec polynomials in TT centuries), shipped in the package;
+// used only to express Celestine's frame of date in the fixtures' IAU 1976/1980 frame.
+import { fw_gamma, fw_phi, fw_psi } from '../../dist/lib/celestine/frames_data.js';
 import { bundleOptions } from '../guard/entries.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,6 +66,27 @@ function meanEcliptic(jd, { x, y, z }) {
     longitude: wrap(Math.atan2(ey, xx) / rad),
     latitude: Math.atan2(ez, Math.hypot(xx, ey)) / rad,
   };
+}
+// Celestine's mean ecliptic of date is its own derived precession (≈ IAU 2006), not IAU 1976:
+// undo R3(−ψ̄)R1(φ̄)R3(γ̄) to ICRF, then apply the fixtures' frame like for the peers.
+function fromCelestineFrame(jd, { longitude, latitude }) {
+  const t = (jd - 2451545) / 36525;
+  const rad = Math.PI / 180;
+  const a = rad / 3600;
+  const poly = (c) => c.reduceRight((acc, k) => k + t * acc, 0) * a;
+  const rot = (angle, i, j, v) => {
+    const out = [...v];
+    out[i] = Math.cos(angle) * v[i] + Math.sin(angle) * v[j];
+    out[j] = -Math.sin(angle) * v[i] + Math.cos(angle) * v[j];
+    return out;
+  };
+  let v = [
+    Math.cos(latitude * rad) * Math.cos(longitude * rad),
+    Math.cos(latitude * rad) * Math.sin(longitude * rad),
+    Math.sin(latitude * rad),
+  ];
+  v = rot(-poly(fw_gamma), 0, 1, rot(-poly(fw_phi), 1, 2, rot(poly(fw_psi), 0, 1, v)));
+  return meanEcliptic(jd, { x: v[0], y: v[1], z: v[2] });
 }
 function inventory(dir, exclude = new Set()) {
   let bytes = 0;
@@ -160,13 +184,16 @@ for (const lib of libraries) {
         throw new Error(`swisseph synchronous swe_calc unavailable: ${JSON.stringify(result)}`);
       return { longitude: result.longitude, latitude: result.latitude };
     };
+  } else if (lib.dir === root) {
+    lib.position = (body, jd) =>
+      fromCelestineFrame(jd, current.getPosition(body, jd, { includeSpeed: false }));
   } else {
     const ephemeris = lib.module.ephemeris || lib.module;
     lib.position = (body, jd) => ephemeris[`get${body}Position`](jd, { includeSpeed: false });
   }
 }
 const fixtures = bodies.map((body) =>
-  json(join(root, `src/ephemeris/__fixtures__/horizons/${body.toLowerCase()}.json`)),
+  json(join(root, `ocaml/test/fixtures/horizons/${body.toLowerCase()}.json`)),
 );
 const errors = [];
 function stats(values) {
@@ -211,12 +238,6 @@ await bundle(
   'celestine current',
   'root chart',
   "export { calculateChart } from 'celestine';",
-  root,
-);
-await bundle(
-  'celestine current',
-  'subpath chart',
-  "export { calculateChart } from 'celestine/chart';",
   root,
 );
 for (const lib of libraries.slice(1)) {

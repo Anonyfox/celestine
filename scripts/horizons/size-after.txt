@@ -1,4 +1,0 @@
-full ESM min: 199722 B, min+gz: 62768 B
-calculateChart bundle min: 196563 B, min+gz: 62154 B
-mercury.ts bundle min+gz: 2987 B
-pluto.ts bundle min+gz: 2590 B

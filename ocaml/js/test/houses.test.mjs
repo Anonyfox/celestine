@@ -13,7 +13,11 @@ const diff = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
 // ---- independent vector oracles (no formula from the engine) ----
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const lin = (p, a, q, b) => [p * a[0] + q * b[0], p * a[1] + q * b[1], p * a[2] + q * b[2]];
 const frame = (theta, phi, eps) => {
   const t = theta * d2r;
@@ -100,18 +104,20 @@ const gmst82 = (jd) => {
   const t = (d1 + (d2 - 2451545)) / 36525;
   const f = 86400 * ((d1 % 1) + (d2 % 1));
   const g =
-    (7.272205216643039903848712e-5 *
+    (7.27220521664304e-5 *
       (24110.54841 - 43200 + (8640184.812866 + (0.093104 + -6.2e-6 * t) * t) * t + f)) %
     (2 * Math.PI);
   return g < 0 ? g + 2 * Math.PI : g;
 };
 const obl80 = (jd) => {
   const t = (2400000.5 - 2451545 + (jd - 2400000.5)) / 36525;
-  return 4.848136811095359935899141e-6 * (84381.448 + (-46.815 + (-0.00059 + 0.001813 * t) * t) * t);
+  return 4.84813681109536e-6 * (84381.448 + (-46.815 + (-0.00059 + 0.001813 * t) * t) * t);
 };
 
 test('ERFA: 208 chart angles from gmst82 + obl80 (Spec.Houses.asc, mc)', () => {
-  const rows = JSON.parse(readFileSync(resolve(root, 'src/houses/__fixtures__/erfa-angles.json'), 'utf8')).rows;
+  const rows = JSON.parse(
+    readFileSync(resolve(root, 'ocaml/test/fixtures/houses/erfa-angles.json'), 'utf8'),
+  ).rows;
   assert.equal(rows.length, 208);
   let wa = 0;
   let wm = 0;
@@ -121,7 +127,9 @@ test('ERFA: 208 chart angles from gmst82 + obl80 (Spec.Houses.asc, mc)', () => {
     const g = R.calculateAngles(lst, eps, r.latitude);
     assert.equal(g.ascendant, R.calculateAscendant(lst, eps, r.latitude));
     assert.equal(g.midheaven, R.calculateMidheaven(lst, eps));
-    assert.ok(diff(g.descendant, g.ascendant + 180) < 1e-12 && diff(g.imumCoeli, g.midheaven + 180) < 1e-12);
+    assert.ok(
+      diff(g.descendant, g.ascendant + 180) < 1e-12 && diff(g.imumCoeli, g.midheaven + 180) < 1e-12,
+    );
     wa = Math.max(wa, diff(g.ascendant, r.ascendant));
     wm = Math.max(wm, diff(g.midheaven, r.midheaven));
   }
@@ -151,10 +159,10 @@ test('oracles: all quadrant systems over RAMC × latitude, to 1e-9° inside the 
   }
 });
 
-const mainPath = resolve(root, 'dist/index.js');
+const mainPath = resolve(root, 'node_modules/celestine-main/dist/index.js');
 
 test('main: seeded sweep equal to main except where main is off the oracle', async (t) => {
-  if (!existsSync(mainPath)) return t.skip('main build missing (npm run build)');
+  if (!existsSync(mainPath)) return t.skip('main build missing (npm ci installs celestine-main)');
   const M = (await import(pathToFileURL(mainPath).href)).houses;
   const warn = console.warn;
   console.warn = () => {}; // main logs its Porphyry fallback
@@ -196,7 +204,10 @@ test('main: seeded sweep equal to main except where main is off the oracle', asy
           // Placidus: main stops when successive estimates differ by < 1/360000° (contraction ≤ 2/3,
           // so its error is below 2/360000°)
           const tolerated = name === 'placidus' && !polar && e <= 2 / 360000;
-          assert.ok(tolerated || snapped(y[k]), `${name} ${lst} ${eps} ${lat} cusp ${k + 1}: ${x[k]} vs ${y[k]}`);
+          assert.ok(
+            tolerated || snapped(y[k]),
+            `${name} ${lst} ${eps} ${lat} cusp ${k + 1}: ${x[k]} vs ${y[k]}`,
+          );
           if (tolerated) counts.placidusTolerance++;
           else counts.arbitrated++;
           if (tolerated && counts.placidusTolerance % 97 !== 0) continue; // spot-check those

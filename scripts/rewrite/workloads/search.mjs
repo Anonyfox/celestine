@@ -1,5 +1,5 @@
 // Module 11 search layer: the same event searches with MAIN's position function as the callable in
-// both participants, so only the search differs. Main: its internal search (dist/events/search.js,
+// both participants, so only the search differs. Main: its internal search (celestine-main/dist/events/search.js,
 // the core of findSignIngresses and findStations, src/events/search.ts) with its own step sizes.
 // Rewrite: ocaml/js/dist/search.js with the curvature, rate-error and separation assumptions of
 // ocaml/js/test/search.test.mjs (which also checks both find the same events). Each call searches
@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const events = resolve(import.meta.dirname, '../../../dist/events');
+const events = resolve(import.meta.dirname, '../../../node_modules/celestine-main/dist/events');
 const ready = existsSync(resolve(events, 'search.js'));
 const bodies = ready ? await import(pathToFileURL(resolve(events, 'bodies.js')).href) : null;
 const mainSearch = ready ? await import(pathToFileURL(resolve(events, 'search.js')).href) : null;

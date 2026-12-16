@@ -100,7 +100,7 @@ The differences are model differences, stated and not tuned:
 - **Precession rate (15 mas/cy in ψ̄, 12 mas/cy in γ̄):** rigid-Earth torque with the VLBI H, against
   IAU 2006's VLBI-fitted rate. It reaches 0.86″ at the span ends.
 - **Nutation (0.009″ vs IAU 2000A, 1800–2200):** Δψ against ERFA nut00a (the 401 yearly epochs
-  of `src/ephemeris/__fixtures__/nutation-iau2000a.json`) max 0.0094″, was 0.134″ for the rigid
+  of `ocaml/test/fixtures/nutation/nutation-iau2000a.json`) max 0.0094″, was 0.134″ for the rigid
   Earth; main met 0.05″. Against IAU 2000B (every 36.5 days) Δψ 0.012″ and Δε 0.007″ over
   1800–2200. The larger 1000–3000 values are not separated here: IAU 2000B's truncation (no
   planetary terms, built for 1995–2050) and the difference between the oracle's and IAU's argument

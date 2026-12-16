@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { CelestialBody, ephemeris, events } from '../../dist/index.js';
 import { query } from './horizons.mjs';
 
-const dir = new URL('../../src/events/__fixtures__/', import.meta.url);
+const dir = new URL('../../ocaml/test/fixtures/events/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const ids = {
   Sun: '10',

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -8,15 +8,21 @@
   "files": {
     "ignoreUnknown": false,
     "includes": [
-      "src/**/*",
+      "ocaml/js/**",
       "scripts/**",
+      "examples/**",
       "*.ts",
+      "*.mjs",
       "*.json",
+      "!!ocaml/js/dist",
       "!!**/node_modules",
       "!!**/dist",
+      "!!**/_build",
       "!!**/*.log",
       "!!**/*.md",
-      "!!**/package-lock.json"
+      "!!**/package-lock.json",
+      "!!ocaml/test/fixtures",
+      "!!.claude"
     ]
   },
   "formatter": {

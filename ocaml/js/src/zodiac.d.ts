@@ -29,7 +29,17 @@ export declare enum Polarity {
   Negative = 'Negative',
 }
 /** The ten traditional and modern planets of dignities (string values, as in the `ephemeris` module). */
-export type Planet = 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto';
+export type Planet =
+  | 'Sun'
+  | 'Moon'
+  | 'Mercury'
+  | 'Venus'
+  | 'Mars'
+  | 'Jupiter'
+  | 'Saturn'
+  | 'Uranus'
+  | 'Neptune'
+  | 'Pluto';
 export declare const Planet: { readonly [P in Planet]: P };
 export declare enum DignityState {
   Domicile = 'Domicile',
@@ -106,7 +116,10 @@ export declare const DIGNITY_STRENGTH: {
 
 /** Zodiac position of an ecliptic longitude in degrees (any finite value; throws otherwise). */
 export declare function eclipticToZodiac(longitude: number): ZodiacPosition;
-export declare function formatZodiacPosition(position: ZodiacPosition, options?: FormatOptions): string;
+export declare function formatZodiacPosition(
+  position: ZodiacPosition,
+  options?: FormatOptions,
+): string;
 /** Throws for a sign outside 0–11. */
 export declare function getSignInfo(sign: Sign): SignInfo;
 export declare function getSignName(sign: Sign): string;
