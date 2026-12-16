@@ -219,6 +219,65 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
   - CHANGELOG under a minor version, 0.10.0 (Fox, 2026-12-14: "the cutover will be a MINOR bump
     since were below 1.0 still").
 
+### 14. Self-contained spec: our proofs without Mathlib in the everyday build — [ ] planned
+
+Fox, 2026-12-16: "we should only need to prove OUR parts in math here, not the foundation of
+mathematics we build on". Every spec file imports all of Mathlib (≈ 7,400 modules, ≈ 5 GB) for
+real numbers, sin/cos, derivatives and the tactics; a lost cache once cost an hour on every core.
+
+**Design.** One interface, `Spec/Reals.lean`: a class `Reals R` stating the real-number laws the
+spec uses, each a textbook theorem. Every spec theorem is proved for any `R` with those laws, in
+plain Lean (its built-in `grind` does ring, field and linear-order reasoning). A separate package,
+`formal/model/` (the only place Mathlib lives), proves `Reals ℝ` from Mathlib: the laws are true of
+the real numbers, so no law is false and every theorem holds for ℝ.
+- Theorems rest on Lean's three standard axioms only; the laws are hypotheses, not axioms.
+- Claim: "our formulas are proven from N stated real-number laws, machine-checked against Mathlib's
+  construction of ℝ".
+
+**Prototype (2026-12-16, scratch).** `Spec/Orbit.lean` (Kepler's equation: unique solution by the
+intermediate value theorem, the a-posteriori certificate by a mean-value bound, the derivative,
+the Halley rotor) re-proved over a 20-law interface: 0.9 s in plain Lean, axioms
+`[propext, Classical.choice, Quot.sound]`. The Mathlib model of those 20 laws checks in 19 s.
+
+**The laws** (draft; each added only when a proof needs it):
+- ordered field (Lean's `Grind.Field`, `Grind.OrderedRing`, linear order);
+- `floor : R → Int` with `floor_le`, `lt_floor_add_one` (zodiac, calendar, normalisation);
+- `sqrt` on x ≥ 0: `sqrt_nonneg`, `sqrt x * sqrt x = x`;
+- `sin`, `cos`, `π`: Pythagoras, addition formulas, values at 0 and π/2, and the Taylor
+  remainder bounds that FastTrig uses (today `Complex.exp_bound`);
+- `arcsin`, `arctan` as inverses on their ranges (houses, observation, ephemeris);
+- derivatives `HasDeriv f d x`: id, const, add, mul, neg, inv, composition with sin, cos, sqrt,
+  arcsin, uniqueness, congruence;
+- completeness, in the three forms the spec uses: the intermediate value theorem, the mean-value
+  inequality (`slope_ge`), positive derivative ⇒ strictly increasing;
+- powers: `x^(3/2)` (dynamics, time) restated as `x * sqrt x`, so no `rpow` law.
+
+3-vectors (dot, cross, the matrices of Dynamics, Moon, Observe) become a small `V3 R` structure in
+`Spec/Reals.lean`, with dot and cross defined by their components: their identities are ring
+identities. Finite sums become `List` folds.
+
+**Steps** (one commit each, `rewrite:check` green after every one):
+1. `Spec/Reals.lean` and `formal/model/` (Mathlib, `Model.lean`: `instance : Reals ℝ`); the
+   gate and CI run the model only when `Spec/Reals.lean` changes.
+2. A statement check: `scripts/rewrite/spec-statements.mjs` extracts every theorem's statement
+   before and after, normalised (ℝ → R, `x^2` → `x*x`), and fails on any other difference, so
+   no theorem gets weaker in the move.
+3. Migrate file by file, leaves first (Orbit, FastTrig, Numerics, Moon, Ephemeris, Frames,
+   Observe, Eclipses, Chart, Progressions, Transits, Events, TimeCalendar, Time, Dynamics, Zodiac,
+   Aspects, Search, Houses), each importing `Spec.Reals` instead of Mathlib. The ≈ 80 nonlinear
+   steps (`nlinarith`, `positivity`; Houses 28, Aspects 16, Search 9) get explicit products of
+   nonnegatives, as in the prototype.
+4. Drop Mathlib from `formal/lakefile.toml`; the static check forbids `import Mathlib` under
+   `formal/Spec`. Delete `formal/.lake/packages` (≈ 5 GB).
+5. Docs: README (formal), REWRITE tricks catalogue (Lean column), AGENTS.md (the claim wording).
+
+**Done when:** `lake build` in `formal/` needs no dependency and takes seconds from clean; the
+model proves `Reals ℝ`; the statement check shows every theorem unchanged up to ℝ → R; no
+`sorry`, no axiom beyond Lean's three.
+
+**Estimate:** two to three days. Risk is concentrated in Houses (735 lines, most nonlinear
+steps) and Search (607 lines, the calculus): migrated last, when the interface has settled.
+
 ## Decisions (Fox, 2026-12-12)
 
 - **Size baseline (Fox, 2026-12-14: "Yes, that baseline"):** the ephemeris, and the package root
