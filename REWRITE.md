@@ -210,7 +210,8 @@ Subpaths, `.d.ts`, a compatibility layer for the AGENTS.md consumer contract, th
 
     This needs `[guardrails-change-approved]`, `[api-change-approved]` and
     `[budget-increase-approved]`, each with Fox's quote.
-  - CHANGELOG under a major version (1.x and breaking changes need Fox's yes).
+  - CHANGELOG under a minor version, 0.10.0 (Fox, 2026-12-14: "the cutover will be a MINOR bump
+    since were below 1.0 still").
 
 ## Decisions (Fox, 2026-12-12)
 
