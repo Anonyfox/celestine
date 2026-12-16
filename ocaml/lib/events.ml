@@ -15,11 +15,11 @@ let curvature = function
   | Chiron -> 0.0031 | Ceres -> 0.012 | Pallas -> 0.02 | Juno -> 0.015 | Vesta -> 0.013
 
 (** Bound on the nutation in longitude's acceleration (°/day²) for longitudes in the true
-    equinox: Σ |Aᵢ| ωᵢ² over module 4's 46-term series, 2.27e-5 (Spec.Events.series_accel_bound;
+    equinox: Σ |Aᵢ| ωᵢ² over module 4's 47-term non-rigid series, 2.56e-5 (Spec.Events.series_accel_bound;
     the amplitude includes the T-term over |T| ≤ 10; the test recomputes the sum). The per-body
     bounds above were measured on the mean-equinox longitudes plus this term where it matters
     (the mean points). *)
-let nutation_curvature = 2.3e-5
+let nutation_curvature = 2.6e-5
 
 let curvature_of b ~nutation = curvature b +. (if nutation then nutation_curvature else 0.0)
 

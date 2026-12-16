@@ -92,3 +92,22 @@ let earth_dynamical_ellipticity = 3.273795e-3
    pole offsets ξ0, η0 (arcsec). *)
 let frame_bias_xi0 = -0.0166170
 let frame_bias_eta0 = -0.0068192
+
+(* Source: Mathews, Herring & Buffett 2002, JGR 107(B4) 2068, doi:10.1029/2001JB000390 ("MHB2000",
+   the non-rigid Earth model behind IAU 2000A; IERS Conventions 2010 §5.6.1). The whole Earth's
+   dynamical ellipticity e = (C − A)/A estimated from VLBI nutation and precession (abstract and
+   Table 2; uncertainty 12 in the last digit). Its H = e/(1 + e) is the H above. *)
+let mhb_ellipticity = 0.0032845479
+
+(* Source: as above, Table 6 ("Parameters for Use in New Resonance Formula"), the coefficients of
+   the transfer function eq. (42) from rigid to non-rigid nutation amplitudes,
+     T(σ) = (e_R − σ)/(e_R + 1) N₀ [1 + (1 + σ)(Q₀ + Σ_α Q_α/(σ − s_α))],
+   σ in cycles per sidereal day in the terrestrial frame. Resonances α = 1..4: Chandler wobble,
+   retrograde free core nutation, prograde free core nutation, inner-core wobble. Complex values as
+   (real, imaginary). The table's N₀ = 1 + 1.224e-5 refers to the rigid series REN-2000; N₀ =
+   H_d/H_dR (eq. 15) is recomputed for the rigid Earth actually integrated. *)
+let mhb_s = [| (3.11279e-3, 3.76098e-4); (-1.0 -. 2.31811e-3, 2.50607e-5);
+               (-1.0 +. 9.73555e-4, 7.78663e-4); (4.1324e-4, 9.28220e-8) |]
+let mhb_q0 = (-1.65291e-1, 3.18995e-2)
+let mhb_q = [| (-9.48081e-1, 6.78857e-2); (4.89324e-2, 1.61700e-3);
+               (2.96114e-4, -9.56740e-5); (-1.10856e-5, -1.22654e-6) |]

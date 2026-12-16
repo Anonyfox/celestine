@@ -13,6 +13,11 @@ Earth's spin axis is integrated in the oracle together with the whole system:
   H = (C − A)/C, the dynamical ellipticity measured by VLBI (IERS 2010);
 - geodetic precession, Ω × k with Ω = 3/2 μ☉ (r × v)/(c² r³).
 
+This k is the angular momentum axis of a rigid Earth. The real Earth has a fluid core, a solid inner
+core, an anelastic mantle and oceans; its figure axis (the CIP, what IAU 2000A describes) answers
+each forcing frequency differently. That response is the transfer function of Mathews, Herring &
+Buffett (2002, "MHB2000", the model behind IAU 2000A), applied per term in stage D below.
+
 The axis starts on the true pole at J2000 whose mean pole is the ICRF pole displaced by the IERS
 frame bias (ξ₀, η₀). A short first pass measures the nutation offset needed for that. The ecliptic
 is the mean orbital angular momentum direction of the Earth–Moon barycentre (IAU 2006 definition).
@@ -25,12 +30,39 @@ Precession, nutation and sidereal time are outputs; no IAU series is an input.
 | Mean ecliptic pole Ē(T) | polynomial part (degree 6, Legendre on T/10) of the EMB angular momentum direction |
 | l, l′, F, D, Ω | polynomial parts (degree 4) of the oracle's osculating lunar and solar elements in the mean ecliptic and equinox of date |
 | γ̄, φ̄, ψ̄, ε_A (Fukushima–Williams) | geometry of the GCRS pole, Ē and the true pole k; ψ, ε fitted as polynomial + periodic terms |
-| Nutation Δψ, Δε | FFT lines of (true − mean) refined below one bin by golden section, identified as the nearest integer argument combination, fitted jointly with T-modulation |
+| Nutation Δψ, Δε | FFT lines of (true − mean) refined below one bin by golden section, identified as the nearest integer argument combination, fitted jointly with T-modulation; then each term made non-rigid (below) |
 | GMST − ERA | −(equation of the origins) − (equation of the equinoxes); the CIO locator s integrated along the oracle's true pole; polynomial part |
 
 Fit residuals over 1000–3000: Δψ 0.016″, Δε 0.009″, GMST 0.004″. Of 54 identified nutation terms,
-46 are kept: the truncation bound (`Spec.Frames.truncation_bound`, sum of the dropped amplitudes
-at |T| = 10) is 2.9 mas in Δψ and 0.8 mas in Δε.
+47 are kept: the truncation bound (`Spec.Frames.truncation_bound`, sum of the dropped amplitudes
+at |T| = 10) is 2.6 mas in Δψ and 0.8 mas in Δε.
+
+Non-rigid Earth (`Spec.Frames.circular`, `figureFromMomentum`, `transfer`, `recombine_circular`).
+Each fitted term is split into its prograde and retrograde circular motions of the pole
+(X + iY = Δψ sin ε + i Δε), each at its own frequency ω in cycles per sidereal day in space
+(from the argument rates and the Earth's spin rate), and multiplied by two factors:
+1. rigid angular momentum axis → rigid figure axis: divide by 1 − (A/C) ω, with A/C = 1 − H. The
+   figure axis moving at ωΩ needs the rotation axis tilted by ω times its offset (kinematics of a
+   rigid body); the angular momentum axis is A/C of the way there. 6.9 mas in the fortnightly
+   circular term, 17 mas in its Δψ.
+2. rigid figure axis → real Earth: MHB eq. (42),
+   T(σ) = (e_R − σ)/(e_R + 1) N₀ [1 + (1 + σ)(Q₀ + Σ_α Q_α/(σ − s_α))], σ = ω − 1, with the
+   resonances (Chandler wobble, retrograde and prograde free core nutation, inner-core wobble) and
+   coefficients of MHB Table 6 (`inputs/earth_rotation.ml`). The rigid Earth integrated here
+   already has the real Earth's ellipticity (the VLBI H is MHB's estimate), so e_R = H/(1 − H) and
+   N₀ = H_d/H_dR (MHB eq. 15) = 1 − 1.1e-8; MHB's tabulated N₀ = 1 + 1.224e-5 is the ratio to the
+   rigid series REN-2000 and does not apply. At σ = −1 (precession) T = N₀ = 1
+   (`Spec.Frames.transfer_zero_frequency`), so the derived precession is unchanged.
+
+The complex factors give the out-of-phase terms of IAU 2000A from anelasticity, ocean tides and
+core–mantle coupling: 18.6 years Δψ 17.2846″ → 17.2069″ (IAU 2000A 17.2064″), with 3.4 mas
+out of phase (3.3 mas); Δε 9.2290″ → 9.2051″ (9.2052″). Semiannual −1.2713″ → −1.3185″
+(−1.3171″); fortnightly −0.2041″ → −0.2276″ (−0.2276″).
+
+Left out, all below 0.2 mas in any term: MHB Table 7's corrections to eq. (42) (≤ 0.11 mas, the
+retrograde annual), the nonlinear terms (≤ 0.034 mas) and the geodesic nutation correction
+(0.03 mas); the quadrature part of the T-modulated amplitudes (0.03 µas at |T| = 10). The free core
+nutation itself is a free mode, not part of IAU 2000A, and not modelled.
 
 Mistakes caught on the way:
 - Choosing the *simplest* combination within 1.5 FFT bins picked 2l′ for the semiannual line instead
@@ -57,8 +89,8 @@ Mistakes caught on the way:
 | mean obliquity ε_A | 0.0085 | 0.0107 | 0.0280 |
 | ecliptic-of-date longitude (precession) | 0.1165 | 0.1601 | 0.8606 |
 | ecliptic-of-date latitude (precession) | 0.0382 | 0.0463 | 0.0945 |
-| nutation Δψ (vs IAU 2000B) | 0.1734 | 0.1782 | 0.1932 |
-| nutation Δε (vs IAU 2000B) | 0.0597 | 0.0658 | 0.0778 |
+| nutation Δψ (vs IAU 2000B) | 0.0111 | 0.0122 | 0.0761 |
+| nutation Δε (vs IAU 2000B) | 0.0062 | 0.0069 | 0.0390 |
 | GMST (vs GMST06) | 0.0923 | 0.1308 | 0.7653 |
 
 The differences are model differences, stated and not tuned:
@@ -67,9 +99,12 @@ The differences are model differences, stated and not tuned:
   so they are consistent with our own planets.
 - **Precession rate (15 mas/cy in ψ̄, 12 mas/cy in γ̄):** rigid-Earth torque with the VLBI H, against
   IAU 2006's VLBI-fitted rate. It reaches 0.86″ at the span ends.
-- **Nutation (≤ 0.19″):** rigid Earth without a fluid core. The 18.6-year amplitude is 17.2846″
-  against 17.2064″. A non-rigid transfer function (free core nutation) is parked. It only affects
-  the true-equinox option.
+- **Nutation (0.009″ vs IAU 2000A, 1800–2200):** Δψ against ERFA nut00a (the 401 yearly epochs
+  of `src/ephemeris/__fixtures__/nutation-iau2000a.json`) max 0.0094″, was 0.134″ for the rigid
+  Earth; main met 0.05″. Against IAU 2000B (every 36.5 days) Δψ 0.012″ and Δε 0.007″ over
+  1800–2200. The larger 1000–3000 values are not separated here: IAU 2000B's truncation (no
+  planetary terms, built for 1995–2050) and the difference between the oracle's and IAU's argument
+  polynomials and T-rates both grow towards the span ends. It only affects the true-equinox option.
 
 Derived against IAU 2006 for comparison: ψ̄ rate 5038.4670 against 5038.4815″/cy, obliquity rate
 −46.8377 against −46.8368″/cy, GMST rate 4612.1547 against 4612.1565″/cy, and GMST(J2000) =
@@ -81,4 +116,4 @@ Derived against IAU 2006 for comparison: ψ̄ rate 5038.4670 against 5038.4815�
 |---|---:|---:|---:|
 | greenwichMeanSiderealTime | 19.3 | 2.0 | 0.10 |
 | meanObliquity(jd) (main: obliquityOfEcliptic) | 6.0 | 5.5 | 0.92 |
-| nutation (main: Δψ only, 13 terms; ours: Δψ and Δε, 46 terms) | 233 | 156 | 0.66 |
+| nutation (main: Δψ only, 13 terms; ours: Δψ and Δε, 47 terms; measured in a busier `rewrite:check` run than the rows above) | 577 | 349 | 0.68 |

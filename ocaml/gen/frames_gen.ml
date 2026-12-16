@@ -13,7 +13,12 @@
       true pole k): polynomial (precession ψ̄, ε_A) + periodic terms in the arguments (nutation
       Δψ, Δε), lines found by FFT and identified as integer argument combinations, fitted jointly.
    5. GMST − ERA: the equation of the origins along the oracle's true pole (CIO locator s by
-      integration) plus the equation of the equinoxes; its polynomial part. *)
+      integration) plus the equation of the equinoxes; its polynomial part.
+   6. Non-rigid Earth: each nutation term (rigid Earth, angular momentum axis) is split into its
+      prograde and retrograde circular motions, taken to the rigid figure axis and through the
+      transfer function of Mathews, Herring & Buffett (2002, eq. 42) to the real Earth's figure
+      axis, and recombined (Spec.Frames.circular, figureFromMomentum, transfer,
+      recombine_circular). *)
 
 module D = Celestine_oracle.Dynamics
 module F = Celestine_gen.Fit
@@ -380,6 +385,50 @@ let () =
   log "frames: pass 2 mean pole offset from target %.4f″; %d nutation terms; residual ψ %.4f″ ε %.4f″ GMST %.4f″"
     (arc a.kbar0 target /. arcsec) (List.length a.terms) (a.psi_residual /. arcsec)
     (a.eps_residual /. arcsec) (a.gmst_residual /. arcsec);
+  (* 6. non-rigid Earth (Spec.Frames.transfer). The oracle integrates the angular momentum axis of
+     a rigid Earth whose ellipticity is the real Earth's (H from VLBI, e_R = H/(1 − H) = (C − A)/A),
+     so N₀ = H_d/H_dR is MHB's e/(1 + e) over our H, one to 1e-8. Per circular component of
+     frequency ω (cycles per sidereal day in space, positive prograde): figure axis = momentum
+     axis / (1 − (A/C) ω) (Spec.Frames.figureFromMomentum), then × T(ω − 1). *)
+  let h = I.earth_dynamical_ellipticity in
+  let e_r = h /. (1.0 -. h) and ac = 1.0 -. h in
+  let n0 = I.mhb_ellipticity /. (1.0 +. I.mhb_ellipticity) /. h in
+  let cmul (a, b) (c, d) = ((a *. c) -. (b *. d), (a *. d) +. (b *. c)) in
+  let cdiv (a, b) (c, d) = let n = (c *. c) +. (d *. d) in (((a *. c) +. (b *. d)) /. n, ((b *. c) -. (a *. d)) /. n) in
+  let transfer sigma =
+    let rho = Array.fold_left (fun (r, i) ((sr, si), q) -> let (a, b) = cdiv q (sigma -. sr, -.si) in (r +. a, i +. b))
+        I.mhb_q0 (Array.map2 (fun s q -> (s, q)) I.mhb_s I.mhb_q) in
+    let k = (e_r -. sigma) /. (e_r +. 1.0) *. n0 in
+    (k *. (1.0 +. ((1.0 +. sigma) *. fst rho)), k *. (1.0 +. sigma) *. snd rho)
+  in
+  let factor w = let (fr, fi) = transfer (w -. 1.0) in (fr /. (1.0 -. (ac *. w)), fi /. (1.0 -. (ac *. w))) in
+  let sin_eps = Float.sin a.eps.(0) in
+  let spin_per_century = I.earth_spin *. 86400.0 *. 36525.0 in
+  let dropped_quadrature = ref 0.0 in
+  let terms =
+    List.map
+      (fun (m, c) ->
+        let w = rate a.args m /. spin_per_century in
+        let fp = factor w and fm = factor (-.w) in
+        (* Spec.Frames.prograde, retrograde, recombine *)
+        let go ps pc ec es =
+          let pp = cmul fp ((es +. (sin_eps *. pc)) /. 2.0, (ec -. (sin_eps *. ps)) /. 2.0) in
+          let pm = cmul fm (((sin_eps *. pc) -. es) /. 2.0, ((sin_eps *. ps) +. ec) /. 2.0) in
+          ((snd pm -. snd pp) /. sin_eps, (fst pp +. fst pm) /. sin_eps, snd pp +. snd pm, fst pp -. fst pm)
+        in
+        let ps, pc, ec, es = go c.(0) c.(2) c.(3) c.(5) in
+        (* the T-modulated parts are in phase; their (sub-µas) quadrature parts are dropped *)
+        let pst, pct, ect, est = go c.(1) 0.0 c.(4) 0.0 in
+        dropped_quadrature := Float.max !dropped_quadrature (10.0 *. Float.max (Float.abs pct) (Float.abs est));
+        (m, [| ps; pst; pc; ec; ect; es |]))
+      a.terms
+  in
+  let show (m, c) = Printf.sprintf "[%s] Δψ %.4f″ Δε %.4f″" (String.concat " " (Array.to_list (Array.map string_of_int m))) (c.(0) /. arcsec) (c.(3) /. arcsec) in
+  (match (a.terms, terms) with
+   | r :: _, n :: _ -> log "frames: non-rigid (N₀ − 1 = %.2e): largest term rigid %s → %s" (n0 -. 1.0) (show r) (show n)
+   | _ -> ());
+  log "frames: dropped quadrature of T-modulated terms at |T| = 10: %.2e″" (!dropped_quadrature /. arcsec);
+  let a = { a with terms } in
   (* truncation by the proven bound (Spec.Frames.truncation_bound): keep terms, largest first,
      until the dropped amplitudes (T-terms at |T| = 10) sum below the tolerance in Δψ and Δε *)
   let tol = 0.003 *. arcsec in

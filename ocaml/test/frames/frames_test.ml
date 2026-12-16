@@ -1,6 +1,6 @@
 (* Module 4 exam. References (test-only): ERFA obl06, pfw06, gmst06, era00 (formulas ported below)
-   and nut00b (table in fixtures/erfa). Differences are model error (rigid vs real Earth, oracle vs
-   IAU fits); nothing is tuned against them. *)
+   and nut00b (table in fixtures/erfa). Differences are model error (oracle vs IAU fits, the
+   truncated IAU 2000B); nothing is tuned against them. *)
 open Celestine
 open Celestine_test_support
 
@@ -104,13 +104,17 @@ let () =
                  "nutation Δψ (vs IAU 2000B)"; "nutation Δε (vs IAU 2000B)"; "GMST (vs GMST06, UT1 = TT)" |] in
   print_string "| Quantity vs ERFA | max ″ 1900–2100 | 1800–2200 | 1000–3000 |\n|---|---:|---:|---:|\n";
   Array.iteri (fun q n -> Printf.printf "| %s | %.4f | %.4f | %.4f |\n" n stats.(q).(0) stats.(q).(1) stats.(q).(2)) names;
-  (* Model-error budgets for this module, documented in ocaml/docs/frames.md: rigid Earth without a
-     fluid core (nutation ≲ 0.2″), precession-rate difference to the VLBI-fitted IAU 2006 (≲ 1″ at
-     the span ends), dynamical vs IAU ecliptic origin (tens of mas). Not tuned. *)
+  (* Model-error budgets for this module, documented in ocaml/docs/frames.md: non-rigid nutation
+     (MHB2000 transfer on the oracle's rigid terms; IAU 2000B itself is a 1-mas truncation near
+     2000 and drifts further from 2000A towards the span ends), precession-rate difference to the
+     VLBI-fitted IAU 2006 (≲ 1″ at the span ends), dynamical vs IAU ecliptic origin (tens of mas).
+     Not tuned. *)
   check "obliquity" (stats.(0).(2) < 0.05);
   check "precession longitude" (stats.(1).(2) < 1.0);
-  check "nutation Δψ" (stats.(3).(2) < 0.25);
-  check "nutation Δε" (stats.(4).(2) < 0.1);
+  check "nutation Δψ" (stats.(3).(2) < 0.1);
+  check "nutation Δψ 1800–2200" (stats.(3).(1) < 0.02);
+  check "nutation Δε" (stats.(4).(2) < 0.05);
+  check "nutation Δε 1800–2200" (stats.(4).(1) < 0.01);
   check "GMST" (stats.(5).(2) < 1.0);
   (* ERA identity: the split form equals the full expression in exact-turn arithmetic *)
   let e1 = Frames.earth_rotation_angle 2460000.25 and e2 = era00 2460000.25 *. 180.0 /. Float.pi in
