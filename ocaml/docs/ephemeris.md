@@ -219,7 +219,7 @@ flags agree away from stations.
 
 ## API (the `ephemeris` namespace)
 
-All inputs are Julian Dates TT (the observation functions take UT1), angles in degrees and
+All inputs are Julian Dates TT (the observation functions too: they turn the Earth by UT1 = TT − ΔT themselves), angles in degrees and
 distances in AU.
 
 - **Positions.** `getXPosition`, `getPosition`, `getAllPositions` (a plain object keyed and typed by

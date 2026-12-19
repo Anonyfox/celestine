@@ -1,15 +1,15 @@
 // The `aspects` module: thin binding over the Melange output of ocaml/lib/aspects.ml
 // (Spec.Aspects). The engine reads the caller's objects and returns the public shapes directly;
-// this file passes JS `null` (which OCaml cannot spell), fills config defaults and builds the
-// constant tables from the engine's own tables.
+// this file maps OCaml's absent values (`undefined`) to the public `null`, fills config defaults
+// and builds the constant tables from the engine's own tables.
 import {
-  angles,
   angles_are_equal,
   angular_separation,
   apply_out_of_sign_penalty,
   aspect_counts,
   calculate_strength,
   default_orbs,
+  definitions,
   detect_aspect,
   detect_grand_cross,
   detect_grand_trine,
@@ -18,7 +18,6 @@ import {
   detect_stellium,
   detect_t_square,
   detect_yod,
-  display_names,
   filter_by_body,
   filter_by_type,
   find_all_aspects,
@@ -28,11 +27,9 @@ import {
   format_aspect,
   format_pattern,
   get_orb,
-  harmonics,
   is_out_of_sign,
   is_within_orb,
   midpoint as midpoint_,
-  natures,
   norm,
   pattern_counts,
   pattern_keys,
@@ -41,8 +38,7 @@ import {
   sign_separation,
   sign_separations,
   signed_angle,
-  strongest_index,
-  symbols,
+  strongest,
   type_index,
   type_keys,
   type_names,
@@ -59,17 +55,16 @@ export const ALL_ASPECTS = /* @__PURE__ */ (() => type_names.slice())();
 export const MAJOR_ASPECTS = /* @__PURE__ */ (() => type_names.slice(0, 5))();
 export const MINOR_ASPECTS = /* @__PURE__ */ (() => type_names.slice(5, 11))();
 export const KEPLER_ASPECTS = /* @__PURE__ */ (() => type_names.slice(11))();
-const definitions = /* @__PURE__ */ (() =>
-  type_names.map((type, i) => ({
-    type,
-    angle: angles[i],
-    symbol: symbols[i],
-    defaultOrb: default_orbs[i],
-    classification: i < 5 ? 'major' : 'minor',
-    nature: natures[i],
-    name: display_names[i],
-    harmonic: i === 0 ? Infinity : harmonics[i],
-  })))();
+// OCaml returns absent values as `undefined` (option); the public API has `null`.
+const orNull = (x) => (x === undefined ? null : x);
+const publicAspect = (a) => {
+  if (a !== undefined && a.isApplying === undefined) a.isApplying = null;
+  return orNull(a);
+};
+const publicAspects = (list) => {
+  for (const a of list) if (a.isApplying === undefined) a.isApplying = null;
+  return list;
+};
 export const ASPECT_DEFINITIONS = /* @__PURE__ */ (() => byType((i) => definitions[i]))();
 export const ASPECT_SIGN_SEPARATIONS = /* @__PURE__ */ (() => byType(sign_separations))();
 // main lists the major orbs widest first
@@ -97,9 +92,9 @@ export const isWithinOrb = (separation, angle, orb) => is_within_orb(separation,
 export const applyOutOfSignPenalty = (strength, isOutOfSign, penalty) =>
   apply_out_of_sign_penalty(strength, isOutOfSign, penalty);
 export const findMatchingAspect = (separation, config) =>
-  find_matching_aspect(null, definitions, separation, config ?? undefined);
+  orNull(find_matching_aspect(separation, config ?? undefined));
 export const findAllMatchingAspects = (separation, config) =>
-  find_all_matching_aspects(definitions, separation, config ?? undefined);
+  find_all_matching_aspects(separation, config ?? undefined);
 export function createAspectConfig(partial) {
   return {
     aspectTypes: partial?.aspectTypes ?? type_names.slice(0, 5),
@@ -114,14 +109,14 @@ export function createAspectConfig(partial) {
 // Detection
 export const isOutOfSign = (lon1, lon2, type) => is_out_of_sign(lon1, lon2, type);
 export const detectAspect = (body1, body2, config) =>
-  detect_aspect(null, body1, body2, config ?? undefined);
+  publicAspect(detect_aspect(body1, body2, config ?? undefined));
 export const findAllAspects = (bodies, config) =>
-  find_all_aspects(null, bodies, config ?? undefined);
+  publicAspects(find_all_aspects(bodies, config ?? undefined));
 export function calculateAspects(bodies, config) {
   const effective = createAspectConfig(config);
   const n = bodies.length;
   return {
-    aspects: find_all_aspects(null, bodies, effective),
+    aspects: publicAspects(find_all_aspects(bodies, effective)),
     config: effective,
     bodies: bodies.map((b) => b.name),
     pairsChecked: (n * (n - 1)) / 2,
@@ -134,11 +129,9 @@ export function getAspectSummary(aspects) {
 export const filterAspectsByType = (aspects, types) =>
   filter_by_type(aspects, Array.isArray(types) ? types : [types]);
 export const filterAspectsByBody = (aspects, name) => filter_by_body(aspects, name);
-export function getStrongestAspect(aspects, name) {
-  const i = strongest_index(aspects, name);
-  return i < 0 ? null : aspects[i];
-}
-export const formatAspect = (aspect) => format_aspect(null, aspect);
+export const getStrongestAspect = (aspects, name) => orNull(strongest(aspects, name));
+export const formatAspect = (aspect) =>
+  format_aspect(aspect.isApplying === null ? { ...aspect, isApplying: undefined } : aspect);
 
 // Patterns
 export const findPatterns = (aspects) => find_patterns(aspects);

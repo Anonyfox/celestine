@@ -1,7 +1,7 @@
 // The `chart` module: thin binding over the Melange output of ocaml/lib/chart.ml (Spec.Chart), which
 // composes time, frames, the ephemeris, houses and aspects at one instant. The engine returns the
 // numbers; this file validates input, places each longitude in the zodiac and builds the objects.
-import { find_all_aspects, find_patterns } from 'celestine/aspects.js';
+import { find_patterns } from 'celestine/aspects.js';
 import { compute_at, system_names } from 'celestine/chart.js';
 import { delta_t, to_ut } from 'celestine/delta_t.js';
 import {
@@ -12,6 +12,7 @@ import {
   planetary_dignity,
   polarity,
 } from 'celestine/zodiac.js';
+import { findAllAspects } from './aspects.mjs';
 import { finite, index, POINTS, placed, span } from './shared/bodies.mjs';
 import { civilToUT } from './shared/civil.mjs';
 
@@ -196,7 +197,7 @@ function build(jd, jdUT, where, options) {
       { name: 'Midheaven', longitude: midheaven },
     );
     const a = o.aspects ?? {};
-    aspects = find_all_aspects(null, subjects, {
+    aspects = findAllAspects(subjects, {
       aspectTypes: a.types,
       orbs: a.orbs,
       includeOutOfSign: a.includeOutOfSign,

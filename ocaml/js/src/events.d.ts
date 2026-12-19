@@ -1,7 +1,7 @@
 /**
  * The `events` module: when things happen. Every search is certified complete on its window (no
  * event between samples is missed: the step follows from a proven bound on the longitude's
- * curvature) and refines each event to 1e-6 day.
+ * curvature) and refines each event to 1e-8 day (about 1 ms).
  *
  * Inputs are Julian Dates in TT (Terrestrial Time). Every event carries `jd` (TT) and `jdUT`
  * (UT1 = TT − ΔT). Longitudes are apparent geocentric ecliptic longitudes in the mean equinox of

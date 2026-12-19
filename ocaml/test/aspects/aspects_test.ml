@@ -7,10 +7,8 @@ open Celestine.Aspects
 
 
 
-(* JS null stand-in: a fresh block, physically distinct from every value. *)
-let null = Obj.repr (ref 0)
-let is_none x = is_null null x
-let get (x : 'a nullable) : 'a = Obj.magic x
+let is_none = Option.is_none
+let get = Option.get
 let body ?speed name longitude = { name; longitude; longitudeSpeed = speed }
 
 let cfg ?types ?orbs ?oos ?penalty ?min ?applying () =
@@ -237,7 +235,7 @@ let () =
   done;
   check "applying sample" (!checked > 250_000);
   (* main's applying cases *)
-  let d b1 b2 c = detect_aspect null b1 b2 c in
+  let d b1 b2 c = detect_aspect b1 b2 c in
   let x = d (body ~speed:1.0 "Sun" 0.0) (body ~speed:0.5 "Mars" 93.0) None in
   check "applying main" ((not (is_none x)) && (get x).type_ = "square" && get (get x).isApplying);
   let x = d (body ~speed:1.0 "Sun" 0.0) (body ~speed:0.5 "Mars" 87.0) None in
@@ -247,6 +245,17 @@ let () =
   (* the Moon 2° before an exact square, 13°/day: applying (main's one-day step says separating) *)
   let x = d (body ~speed:13.0 "Moon" 2.0) (body ~speed:0.03 "Saturn" 94.0) None in
   check "moon applying" (get (get x).isApplying);
+  check "definitions"
+    (Array.length definitions = 14
+    && definitions.(0).harmonic = Float.infinity
+    && definitions.(4).classification = "major"
+    && definitions.(5).classification = "minor"
+    && Array.for_all2 (fun (d : definition) t -> d.type_ = t) definitions type_names);
+  let sq = get (d (body ~speed:1.0 "Sun" 0.0) (body ~speed:0.5 "Mars" 93.0) None) in
+  check "strongest" (strongest [| sq |] "Mars" = Some sq && strongest [| sq |] "Moon" = None);
+  let plain = format_aspect { sq with isApplying = None } in
+  check "format without applying"
+    (format_aspect sq <> plain && String.ends_with ~suffix:"%)" plain);
   check "equal speeds never apply" (not (applying (signed_norm 10. 101.) 0.0 90.0));
   (* detection cases *)
   let x = d (body "Sun" 100.) (body "Moon" 100.) None in
@@ -284,11 +293,11 @@ let () =
             ~orbs:{ no_orbs with trine = Some 10.0 }
             ~min:30.0 ()
     in
-    let all = find_all_aspects null bodies c in
+    let all = find_all_aspects bodies c in
     let pairs = ref [] in
     for i = 0 to n - 2 do
       for j = i + 1 to n - 1 do
-        let x = detect_aspect null bodies.(i) bodies.(j) c in
+        let x = detect_aspect bodies.(i) bodies.(j) c in
         if not (is_none x) then pairs := get x :: !pairs
       done
     done;
@@ -298,11 +307,11 @@ let () =
     check "find_all = pairwise" (Array.to_list all = pairs)
   done;
   check "empty"
-    (find_all_aspects null [||] None = [||] && find_all_aspects null [| body "a" 1. |] None = [||]);
+    (find_all_aspects [||] None = [||] && find_all_aspects [| body "a" 1. |] None = [||]);
   (* exact pattern realisations (Spec.Aspects.exact_grandTrine, exact_tSquare, exact_yod, …) *)
   let pats ls =
     let bodies = Array.of_list (List.mapi (fun i l -> body (Printf.sprintf "B%d" i) l) ls) in
-    find_patterns (find_all_aspects null bodies (cfg ~types:type_names ()))
+    find_patterns (find_all_aspects bodies (cfg ~types:type_names ()))
   in
   let has t ps = Array.exists (fun (p : pattern) -> p.type_ = t) ps in
   for k = 0 to 35 do

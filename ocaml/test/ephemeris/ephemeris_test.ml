@@ -230,8 +230,8 @@ let () =
   List.iter (fun (jd, inc, om, w) ->
     let hn, ha = horizons_points jd inc om w in
     let n = Ephemeris.true_node_of jd and a = Ephemeris.true_lilith_of jd in
-    wn := Float.max !wn (Float.abs (wrap (n.north_node -. hn)) *. 3600.0);
-    wa := Float.max !wa (Float.abs (wrap (a.a_longitude -. ha)) *. 3600.0)) !nums;
+    wn := Float.max !wn (Float.abs (wrap (n.Ephemeris.Node.north_node -. hn)) *. 3600.0);
+    wa := Float.max !wa (Float.abs (wrap (a.Ephemeris.Apogee.longitude -. ha)) *. 3600.0)) !nums;
   Printf.printf "true node vs Horizons osculating (%d rows): max %.1f″; true Lilith (apogee): max %.1f″\n"
     (List.length !nums) !wn !wa;
   check "true node vs Horizons" (List.length !nums > 150 && !wn < 60.0);
@@ -260,7 +260,7 @@ let () =
     let hn = wrap (nc -. na) /. 0.5 and ha = wrap (ac -. aa) /. 0.5 in
     let (jd, _, _, _) = pb in
     let n = Ephemeris.true_node_of jd and a = Ephemeris.true_lilith_of jd in
-    rn := Float.max !rn (Float.abs (n.n_speed -. hn)); ra := Float.max !ra (Float.abs (a.a_speed -. ha));
+    rn := Float.max !rn (Float.abs (n.Ephemeris.Node.speed -. hn)); ra := Float.max !ra (Float.abs (a.Ephemeris.Apogee.speed -. ha));
     sn := Float.max !sn (Float.abs hn); sa := Float.max !sa (Float.abs ha)
   done;
   Printf.printf "true node rate vs Horizons (%d epochs): max %.2e °/day (rates up to %.2f); true Lilith rate: max %.2e °/day (up to %.2f)\n"
@@ -278,8 +278,8 @@ let () =
     let e = Array.make 6 0.0 in
     Ephemeris.earth_state t e;
     let (n, _, a, _) = true_points (Ephemeris.date_frame t) t e in
-    dn := Float.max !dn (Float.abs (wrap (n -. (Ephemeris.true_node_of !jd).north_node)) *. 3600.0);
-    da := Float.max !da (Float.abs (wrap (a -. (Ephemeris.true_lilith_of !jd).a_longitude)) *. 3600.0);
+    dn := Float.max !dn (Float.abs (wrap (n -. (Ephemeris.true_node_of !jd).Ephemeris.Node.north_node)) *. 3600.0);
+    da := Float.max !da (Float.abs (wrap (a -. (Ephemeris.true_lilith_of !jd).Ephemeris.Apogee.longitude)) *. 3600.0);
     jd := !jd +. (2.3 *. stride)
   done;
   Printf.printf "true points: series vs state-based osculating, 1000–3000: node max %.1f″, apogee max %.1f″\n" !dn !da;

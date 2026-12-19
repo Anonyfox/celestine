@@ -3,15 +3,8 @@
    (Melange compiles them to plain objects), so the engine reads the caller's objects and returns
    the public shapes directly. *)
 
-(* JS [null] has no portable OCaml literal: functions that return or store a nullable value take
-   it as their first argument (the binding passes [null]; native tests pass a fresh sentinel). *)
-type 'a nullable
-
-external nullable : 'a -> 'a nullable = "%identity"
-external of_null : Obj.t -> 'a nullable = "%identity"
-external to_obj : 'a nullable -> Obj.t = "%identity"
-
-let[@inline] is_null (null : Obj.t) (x : 'a nullable) = to_obj x == null
+(* Absent values are [option]s: Melange compiles [None] to [undefined] and [Some x] to [x]; the
+   JS binding turns [undefined] into the public [null]. *)
 
 (* ---- Aspect types, in main's ALL_ASPECTS order (Spec.Aspects.signSeparations indices) ---- *)
 
@@ -179,9 +172,22 @@ type definition = {
   name : string;
   harmonic : float;
 }
-(** An [ASPECT_DEFINITIONS] row. The binding builds the 14 rows once from the tables above
-    (classification "major" for the first five; harmonic 1/0 for the conjunction, as in main) and
-    passes them to the functions that return one. *)
+(** An [ASPECT_DEFINITIONS] row. *)
+
+(** The 14 rows, in [type_names] order: classification "major" for the first five, harmonic
+    infinity for the conjunction (as in 0.9.0). *)
+let definitions =
+  Array.init 14 (fun i ->
+      {
+        type_ = Array.unsafe_get type_names i;
+        angle = Array.unsafe_get angles i;
+        symbol = Array.unsafe_get symbols i;
+        defaultOrb = Array.unsafe_get default_orbs i;
+        classification = (if i < 5 then "major" else "minor");
+        nature = Array.unsafe_get natures i;
+        name = Array.unsafe_get display_names i;
+        harmonic = (if i = 0 then Float.infinity else Array.unsafe_get harmonics i);
+      })
 
 (** Index of an aspect type name, -1 if unknown. *)
 let type_index (t : string) =
@@ -323,7 +329,7 @@ type aspect = {
   deviation : float;
   orb : float;
   strength : float;
-  isApplying : bool nullable;
+  isApplying : bool option;
   isOutOfSign : bool;
   symbol : string;
 }
@@ -402,14 +408,14 @@ let[@inline] best_match tab sep =
   done;
   !best
 
-(* Main's [detectAspect] on normalised longitudes [n1], [n2] and their signs. Returns [null] when
+(* Main's [detectAspect] on normalised longitudes [n1], [n2] and their signs. Returns [None] when
    no requested aspect is within orb or a filter rejects it. *)
-let detect null tab penalty min_strength with_oos with_applying (b1 : body) (b2 : body) n1 s1 n2 s2
-    : aspect nullable =
+let detect tab penalty min_strength with_oos with_applying (b1 : body) (b2 : body) n1 s1 n2 s2
+    : aspect option =
   let raw = fold_sep n1 n2 in
   let sep = if raw < epsilon then 0.0 else raw in
   let j = best_match tab sep in
-  if j < 0 then of_null null
+  if j < 0 then None
   else
     let i = int_of_float (Array.unsafe_get tab j) in
     let angle = Array.unsafe_get tab (j + 1) and orb = Array.unsafe_get tab (j + 2) in
@@ -423,16 +429,16 @@ let detect null tab penalty min_strength with_oos with_applying (b1 : body) (b2 
     if
       (min_strength <> 0.0 && min_strength = min_strength && strength < min_strength)
       || (oos && not with_oos)
-    then of_null null
+    then None
     else
       let is_applying =
-        if not with_applying then of_null null
+        if not with_applying then None
         else
           match (b1.longitudeSpeed, b2.longitudeSpeed) with
-          | Some v1, Some v2 -> nullable (applying (signed_norm n1 n2) (v2 -. v1) angle)
-          | _ -> of_null null
+          | Some v1, Some v2 -> Some (applying (signed_norm n1 n2) (v2 -. v1) angle)
+          | _ -> None
       in
-      nullable
+      Some
         {
           body1 = b1.name;
           body2 = b2.name;
@@ -460,9 +466,9 @@ let[@inline] with_applying_of (c : config option) =
   match c with Some { includeApplying = Some false; _ } -> false | _ -> true
 
 (** Main's [detectAspect]. *)
-let detect_aspect null (b1 : body) (b2 : body) (c : config option) =
+let detect_aspect (b1 : body) (b2 : body) (c : config option) =
   let n1 = norm b1.longitude and n2 = norm b2.longitude in
-  detect null (resolve c) (penalty_of c) (min_strength_of c) (with_oos_of c) (with_applying_of c) b1
+  detect (resolve c) (penalty_of c) (min_strength_of c) (with_oos_of c) (with_applying_of c) b1
     b2 n1 (sign_of_norm n1) n2 (sign_of_norm n2)
 
 (* Stable sort by strength, strongest first (main sorts with [b.strength − a.strength]).
@@ -501,7 +507,7 @@ let rec msort (src : aspect array) (dst : aspect array) lo hi =
 
 (** Main's [findAllAspects]: every unordered pair once (i < j), sorted by strength. Longitudes are
     normalised and signs found once per body, not once per pair. *)
-let find_all_aspects null (bodies : body array) (c : config option) : aspect array =
+let find_all_aspects (bodies : body array) (c : config option) : aspect array =
   let n = Array.length bodies in
   let pairs = n * (n - 1) / 2 in
   if pairs <= 0 then [||]
@@ -522,16 +528,16 @@ let find_all_aspects null (bodies : body array) (c : config option) : aspect arr
       let n1 = Array.unsafe_get pos (2 * i) in
       let s1 = int_of_float (Array.unsafe_get pos ((2 * i) + 1)) in
       for j = i + 1 to n - 1 do
-        let a =
-          detect null tab penalty min_strength with_oos with_applying b1 (Array.unsafe_get bodies j)
+        match
+          detect tab penalty min_strength with_oos with_applying b1 (Array.unsafe_get bodies j)
             n1 s1
             (Array.unsafe_get pos (2 * j))
             (int_of_float (Array.unsafe_get pos ((2 * j) + 1)))
-        in
-        if not (is_null null a) then begin
-          Array.unsafe_set found !k (Obj.magic a : aspect);
-          incr k
-        end
+        with
+        | Some a ->
+            Array.unsafe_set found !k a;
+            incr k
+        | None -> ()
       done
     done;
     let k = !k in
@@ -546,20 +552,19 @@ let find_all_aspects null (bodies : body array) (c : config option) : aspect arr
 type matching = { aspect : definition; deviation : float }
 
 (** Main's [findMatchingAspect]. *)
-let find_matching_aspect null (defs : definition array) sep (c : config option) : matching nullable
-    =
+let find_matching_aspect sep (c : config option) : matching option =
   let tab = resolve c in
   let j = best_match tab sep in
-  if j < 0 then of_null null
+  if j < 0 then None
   else
-    nullable
+    Some
       {
-        aspect = Array.unsafe_get defs (int_of_float (Array.unsafe_get tab j));
+        aspect = Array.unsafe_get definitions (int_of_float (Array.unsafe_get tab j));
         deviation = Float.abs (sep -. Array.unsafe_get tab (j + 1));
       }
 
 (** Main's [findAllMatchingAspects]: every match, by deviation (stable). *)
-let find_all_matching_aspects (defs : definition array) sep (c : config option) : matching array =
+let find_all_matching_aspects sep (c : config option) : matching array =
   let tab = resolve c in
   let n = Array.length tab / 3 in
   let k = ref 0 in
@@ -574,7 +579,7 @@ let find_all_matching_aspects (defs : definition array) sep (c : config option) 
     if dev <= Array.unsafe_get tab ((3 * t) + 2) then begin
       let x =
         {
-          aspect = Array.unsafe_get defs (int_of_float (Array.unsafe_get tab (3 * t)));
+          aspect = Array.unsafe_get definitions (int_of_float (Array.unsafe_get tab (3 * t)));
           deviation = dev;
         }
       in
@@ -646,23 +651,27 @@ let filter_by_body (aspects : aspect array) (b : string) =
   out
 
 (** Index of the first aspect involving [b] (the strongest when sorted), or -1. *)
-let strongest_index (aspects : aspect array) (b : string) =
-  let r = ref (-1) in
-  for i = Array.length aspects - 1 downto 0 do
-    if involves (Array.unsafe_get aspects i) b then r := i
-  done;
-  !r
+let strongest (aspects : aspect array) (b : string) =
+  let n = Array.length aspects in
+  let rec go i =
+    if i >= n then None
+    else
+      let a = Array.unsafe_get aspects i in
+      if involves a b then Some a else go (i + 1)
+  in
+  go 0
 
 let[@inline] two_digits n = if n < 10 then "0" ^ string_of_int n else string_of_int n
 
 (** Main's [formatAspect]: [Body1 sym Body2 (D°MM', S%, applying, out-of-sign)]. *)
-let format_aspect null (a : aspect) =
+let format_aspect (a : aspect) =
   let deg = Float.floor a.deviation in
   let min = int_of_float (round_half_up ((a.deviation -. deg) *. 60.0)) in
   let applying =
-    if is_null null a.isApplying then ""
-    else if (Obj.magic a.isApplying : bool) then ", applying"
-    else ", separating"
+    match a.isApplying with
+    | None -> ""
+    | Some true -> ", applying"
+    | Some false -> ", separating"
   in
   a.body1 ^ " " ^ a.symbol ^ " " ^ a.body2 ^ " ("
   ^ string_of_int (int_of_float deg)

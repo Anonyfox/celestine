@@ -228,17 +228,19 @@ let nan_position = { longitude = Float.nan; latitude = Float.nan; distance = Flo
     defining vector (the orbit normal's ecliptic projection, the eccentricity vector) carried in its
     own mean frame, S = z e^{−iφ̄}: the longitude is φ̄ + arg S ([Spec.Moon.node_on_ecliptic]; the
     apogee 180° beyond), the rate φ̄̇ + (S_x Ṡ_y − S_y Ṡ_x)/|S|² ([Spec.Ephemeris.longitude_rate]). *)
-type node_result = {
-  north_node : float; [@mel.as "northNode"]
-  south_node : float; [@mel.as "southNode"]
-  n_speed : float; [@mel.as "speed"]
-  n_retrograde : bool; [@mel.as "isRetrograde"]
-}
-type apse_result = {
-  a_longitude : float; [@mel.as "longitude"]
-  a_speed : float; [@mel.as "speed"]
-  a_retrograde : bool; [@mel.as "isRetrograde"]
-}
+module Node = struct
+  type t = {
+    north_node : float; [@mel.as "northNode"]
+    south_node : float; [@mel.as "southNode"]
+    speed : float;
+    is_retrograde : bool; [@mel.as "isRetrograde"]
+  }
+end
+
+module Apogee = struct
+  type t = { longitude : float; speed : float; is_retrograde : bool [@mel.as "isRetrograde"] }
+end
+
 let deg_of_arcsec = 1.0 /. 3600.0
 let rate_of_arcsec = 1.0 /. 3600.0 /. days_per_century
 
@@ -259,25 +261,25 @@ let perigee_poly =
 let mean_node_of jd =
   let v, d = horner_d Frames_data.arg_om (centuries jd) in
   let n = Numerics.norm_deg (v *. deg_of_arcsec) and nd = d *. rate_of_arcsec in
-  { north_node = n; south_node = Numerics.norm_deg (n +. 180.0); n_speed = nd; n_retrograde = nd < 0.0 }
+  { Node.north_node = n; south_node = Numerics.norm_deg (n +. 180.0); speed = nd; is_retrograde = nd < 0.0 }
 let true_node_of jd =
   let t = centuries jd in
   let v, d = horner_d Frames_data.arg_om t in
   let o = [| 0.0; 0.0; 0.0; 0.0 |] in
   point_into Ephemeris_data.moon_node t (v *. deg_of_arcsec) (d *. rate_of_arcsec) o;
   let n = Array.unsafe_get o 0 and nd = Array.unsafe_get o 1 in
-  { north_node = n; south_node = Numerics.norm_deg (n +. 180.0); n_speed = nd; n_retrograde = nd < 0.0 }
+  { Node.north_node = n; south_node = Numerics.norm_deg (n +. 180.0); speed = nd; is_retrograde = nd < 0.0 }
 let mean_lilith_of jd =
   let v, d = horner_d perigee_poly (centuries jd) in
   let ad = d *. rate_of_arcsec in
-  { a_longitude = Numerics.norm_deg ((v *. deg_of_arcsec) +. 180.0); a_speed = ad; a_retrograde = ad < 0.0 }
+  { Apogee.longitude = Numerics.norm_deg ((v *. deg_of_arcsec) +. 180.0); speed = ad; is_retrograde = ad < 0.0 }
 let true_lilith_of jd =
   let t = centuries jd in
   let v, d = horner_d perigee_poly t in
   let o = [| 0.0; 0.0; 0.0; 0.0 |] in
   point_into Ephemeris_data.moon_apse t ((v *. deg_of_arcsec) +. 180.0) (d *. rate_of_arcsec) o;
   let ad = Array.unsafe_get o 1 in
-  { a_longitude = Array.unsafe_get o 0; a_speed = ad; a_retrograde = ad < 0.0 }
+  { Apogee.longitude = Array.unsafe_get o 0; speed = ad; is_retrograde = ad < 0.0 }
 
 (* what a body needs beyond its own series: the frame of date (physical bodies) and Earth's state
    (everything but the Moon and the lunar points) *)
@@ -292,12 +294,12 @@ let one fr jd (earth : float array) b ~speed nu =
   else match b with
   | Moon -> moon_apparent fr jd ~speed nu
   | Sun -> sun_apparent fr earth ~speed nu
-  | NorthNode -> let r = mean_node_of jd in point r.north_node r.n_speed ~speed nu
-  | SouthNode -> let r = mean_node_of jd in point r.south_node r.n_speed ~speed nu
-  | Lilith -> let r = mean_lilith_of jd in point r.a_longitude r.a_speed ~speed nu
-  | TrueNorthNode -> let r = true_node_of jd in point r.north_node r.n_speed ~speed nu
-  | TrueSouthNode -> let r = true_node_of jd in point r.south_node r.n_speed ~speed nu
-  | TrueLilith -> let r = true_lilith_of jd in point r.a_longitude r.a_speed ~speed nu
+  | NorthNode -> let r = mean_node_of jd in point r.Node.north_node r.Node.speed ~speed nu
+  | SouthNode -> let r = mean_node_of jd in point r.Node.south_node r.Node.speed ~speed nu
+  | Lilith -> let r = mean_lilith_of jd in point r.Apogee.longitude r.Apogee.speed ~speed nu
+  | TrueNorthNode -> let r = true_node_of jd in point r.Node.north_node r.Node.speed ~speed nu
+  | TrueSouthNode -> let r = true_node_of jd in point r.Node.south_node r.Node.speed ~speed nu
+  | TrueLilith -> let r = true_lilith_of jd in point r.Apogee.longitude r.Apogee.speed ~speed nu
   | _ -> apparent fr (data b) jd earth ~speed nu
 
 (** Inertial apparent geocentric vectors (AU, mean ecliptic and equinox of J2000; light time and

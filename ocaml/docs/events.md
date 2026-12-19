@@ -16,7 +16,7 @@ Main's `searchTransitPasses` and `chartToNatalPoints` read natal charts and the 
 configuration; they move to module 12 (chart and transits), on top of `findTransitPasses`.
 
 **Time.** Inputs and events in TT. `jdUT` is UT1 = TT − ΔT (module 2). Every search is complete
-on its window (no event between samples is missed) and refines each event to 1e-6 day.
+on its window (no event between samples is missed) and refines each event to 1e-8 day (about 1 ms).
 
 ## A. Longitude events
 

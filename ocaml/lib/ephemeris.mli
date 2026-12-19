@@ -73,35 +73,39 @@ val domain : body -> float * float
     outside 1000–3000 CE they extrapolate instead of returning NaN ({!val-position} does return NaN
     there for the lunar points). *)
 
-(** Lunar nodes: north (ascending) and south node longitudes, their common rate, retrograde. *)
-type node_result = {
-  north_node : float; [@mel.as "northNode"]
-  south_node : float; [@mel.as "southNode"]
-  n_speed : float; [@mel.as "speed"]
-  n_retrograde : bool; [@mel.as "isRetrograde"]
-}
+(** The lunar nodes. *)
+module Node : sig
+  type t = {
+    north_node : float; [@mel.as "northNode"]  (** ascending node longitude *)
+    south_node : float; [@mel.as "southNode"]  (** descending node, 180° beyond *)
+    speed : float;  (** rate of both, degrees per day *)
+    is_retrograde : bool; [@mel.as "isRetrograde"]  (** the rate is negative *)
+  }
+end
 
-(** Lunar apogee (Lilith): longitude, rate, retrograde. *)
-type apse_result = {
-  a_longitude : float; [@mel.as "longitude"]
-  a_speed : float; [@mel.as "speed"]
-  a_retrograde : bool; [@mel.as "isRetrograde"]
-}
+(** The lunar apogee (Lilith). *)
+module Apogee : sig
+  type t = {
+    longitude : float;
+    speed : float;  (** degrees per day *)
+    is_retrograde : bool; [@mel.as "isRetrograde"]  (** the rate is negative *)
+  }
+end
 
 (** Mean node at a TT Julian Date: the Delaunay polynomial Ω of [Spec.Frames]. *)
-val mean_node_of : float -> node_result
+val mean_node_of : float -> Node.t
 
 (** True node at a TT Julian Date: the ascending node of the Moon's osculating geocentric orbit
     ([Spec.Moon.node_on_ecliptic]), with its analytic rate. *)
-val true_node_of : float -> node_result
+val true_node_of : float -> Node.t
 
 (** Mean Lilith at a TT Julian Date: the mean apogee ϖ + 180°, ϖ = F + Ω − l from the Delaunay
     polynomials ([Spec.Moon.mean_perigee]). *)
-val mean_lilith_of : float -> apse_result
+val mean_lilith_of : float -> Apogee.t
 
 (** True Lilith at a TT Julian Date: the apogee of the Moon's osculating geocentric orbit, with
     its analytic rate. *)
-val true_lilith_of : float -> apse_result
+val true_lilith_of : float -> Apogee.t
 
 (** {1 Nutation} *)
 

@@ -8,18 +8,6 @@
     types are identified by their name in {!type_names} or by its index ("type index", 0 … 13).
     Records use the field names of the JavaScript API, so the same values serve both. *)
 
-(** {1 Absent values} *)
-
-type 'a nullable
-(** A value or JavaScript [null]. OCaml has no literal for [null], so the functions that can
-    return an absent value take the sentinel standing for it as their first argument, named
-    [null] below: from JavaScript the binding passes [null]; in native code pass any freshly
-    allocated value, e.g. [Obj.repr (ref 0)], and use the same one to test results with
-    {!is_null}. A value that is not null has the representation of ['a]. *)
-
-val is_null : Obj.t -> 'a nullable -> bool
-(** [is_null null x]: [x] is the sentinel [null]. *)
-
 (** {1 Aspect types}
 
     The tables below are indexed by type index, in the order conjunction, sextile, square,
@@ -65,9 +53,11 @@ type definition = {
   name : string;
   harmonic : float;
 }
-(** The description of one aspect type. Not built by this module: construct the fourteen rows,
-    indexed by type index, to pass to {!find_matching_aspect} and {!find_all_matching_aspects}.
-*)
+(** The description of one aspect type. *)
+
+val definitions : definition array
+(** The fourteen aspect types, by type index: classification ["major"] for the first five,
+    ["minor"] for the rest; harmonic [infinity] for the conjunction. *)
 
 (** {1 Angles} *)
 
@@ -159,8 +149,8 @@ type aspect = {
   deviation : float;  (** [|separation − angle|] *)
   orb : float;  (** the orb applied *)
   strength : float;  (** see {!calculate_strength}, after any out-of-sign penalty *)
-  isApplying : bool nullable;
-      (** the deviation is shrinking at this instant; null without both speeds or when
+  isApplying : bool option;
+      (** the deviation is shrinking at this instant; [None] without both speeds or when
           [includeApplying] is [false] *)
   isOutOfSign : bool;
   symbol : string;
@@ -171,26 +161,24 @@ val get_orb : int -> config option -> float
 (** [get_orb t config] is the orb of type index [t]: the override in [config], else the default.
 *)
 
-val detect_aspect : Obj.t -> body -> body -> config option -> aspect nullable
-(** [detect_aspect null b1 b2 config] is the aspect between [b1] and [b2]: of the requested
-    types within orb, the one of least deviation (the first requested on a tie). [null] when
-    there is none or when the config's filters reject it. *)
+val detect_aspect : body -> body -> config option -> aspect option
+(** [detect_aspect b1 b2 config] is the aspect between [b1] and [b2]: of the requested types
+    within orb, the one of least deviation (the first requested on a tie). [None] when there is
+    none or when the config's filters reject it. *)
 
-val find_all_aspects : Obj.t -> body array -> config option -> aspect array
-(** [find_all_aspects null bodies config] is {!detect_aspect} on every unordered pair [(i, j)],
+val find_all_aspects : body array -> config option -> aspect array
+(** [find_all_aspects bodies config] is {!detect_aspect} on every unordered pair [(i, j)],
     [i < j], strongest first (stable: pair order on equal strength). *)
 
 type matching = { aspect : definition; deviation : float }
 (** A matching aspect type and its deviation. *)
 
-val find_matching_aspect :
-  Obj.t -> definition array -> float -> config option -> matching nullable
-(** [find_matching_aspect null defs separation config] is the requested type of least deviation
-    from [separation] (degrees) within its orb, as its row of [defs] (indexed by type index), or
-    [null]. *)
+val find_matching_aspect : float -> config option -> matching option
+(** [find_matching_aspect separation config] is the requested type of least deviation from
+    [separation] (degrees) within its orb, as its row of {!definitions}, or [None]. *)
 
-val find_all_matching_aspects : definition array -> float -> config option -> matching array
-(** [find_all_matching_aspects defs separation config] is every requested type within orb of
+val find_all_matching_aspects : float -> config option -> matching array
+(** [find_all_matching_aspects separation config] is every requested type within orb of
     [separation], by increasing deviation (stable). *)
 
 (** {1 Lists of aspects} *)
@@ -204,14 +192,14 @@ val filter_by_type : aspect array -> string array -> aspect array
 val filter_by_body : aspect array -> string -> aspect array
 (** [filter_by_body aspects name]: the aspects involving body [name], in order. *)
 
-val strongest_index : aspect array -> string -> int
-(** [strongest_index aspects name] is the index of the first aspect involving body [name] (the
-    strongest, when [aspects] are sorted strongest first), or [-1]. *)
+val strongest : aspect array -> string -> aspect option
+(** [strongest aspects name] is the first aspect involving body [name] (the strongest, when
+    [aspects] are sorted strongest first), or [None]. *)
 
-val format_aspect : Obj.t -> aspect -> string
-(** [format_aspect null a] is e.g. ["Sun □ Moon (2°30', 69%, applying, out-of-sign)"]: the
+val format_aspect : aspect -> string
+(** [format_aspect a] is e.g. ["Sun □ Moon (2°30', 69%, applying, out-of-sign)"]: the
     deviation in degrees and minutes, the strength, then "applying" or "separating" unless
-    [isApplying] is [null], and "out-of-sign" when it applies. *)
+    [isApplying] is [None], and "out-of-sign" when it applies. *)
 
 (** {1 Patterns} *)
 
