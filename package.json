@@ -26,7 +26,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "node ocaml/js/build.mjs --package .",
+    "build": "node ocaml/js/build.mjs && node ocaml/js/build.mjs --package .",
     "test": "node --test --test-reporter=dot ocaml/js/test/*.test.mjs",
     "test:engine": "dune build @default @runtest",
     "test:exam": "dune build @exam",
@@ -35,7 +35,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "check": "npm run check:spec && npm run typecheck && npm run lint && npm run test:engine && npm run build && npm test",
+    "check": "npm run check:spec && npm run lint && npm run test:engine && npm run build && npm run typecheck && npm test",
     "regen": "node scripts/regen.mjs",
     "prepublishOnly": "npm run check",
     "docs": "typedoc && node scripts/bench/accuracy.mjs --check && node scripts/docs-seo.mjs && node scripts/docs-links.mjs",
