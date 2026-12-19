@@ -6,7 +6,7 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-16
+## [0.10.0] - 2026-12-19
 
 The engine is rewritten from first principles. A Lean 4 specification (`formal/`, 264 theorems
 on the laws of the real numbers, no Mathlib) states the formulas and algorithms and proves their
@@ -85,6 +85,9 @@ concept) and one package entry. See **Breaking changes** below for the migration
 
 ### Added
 
+- The OCaml library `celestine` on opam (`opam install celestine`): the same engine natively,
+  with documented interfaces for every module (`Celestine.Ephemeris`, `Houses`, `Aspects`,
+  `Events`, …) and odoc documentation.
 - `events.findRiseSet` (rise, set and the three twilights, with a `horizon` option) and
   `events.findCulminations` (upper and lower meridian transits) for an observer.
 - `ephemeris.observe` (topocentric right ascension, declination, altitude, azimuth, hour angle),
