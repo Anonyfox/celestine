@@ -18,6 +18,7 @@
       "!!**/node_modules",
       "!!**/dist",
       "!!**/_build",
+      "!!**/_opam",
       "!!**/*.log",
       "!!**/*.md",
       "!!**/package-lock.json",
