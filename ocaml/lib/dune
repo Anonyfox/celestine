@@ -14,3 +14,6 @@
 ; (modules 5–7) are derived deterministically from ocaml/gen/inputs by the generators in ocaml/gen
 ; and committed here, so builds never run a generator (node scripts/regen.mjs re-derives
 ; them and compares byte for byte).
+
+(documentation
+ (package celestine))

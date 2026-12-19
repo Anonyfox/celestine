@@ -1,0 +1,59 @@
+{0 Celestine}
+
+Astronomy and astrology engine: positions of the Sun, Moon, planets, Pluto, Chiron and the
+main asteroids, house systems, aspects and patterns, stations, ingresses, lunar phases,
+eclipses, rise and set, transits, progressions and complete charts.
+
+The engine is derived from first principles: the ephemeris comes from a numerical integration
+of the solar system, precession, nutation and sidereal time from the same model, with no fitted
+or third-party coefficient tables. Its formulas are specified and proven in Lean 4, and every
+position is checked against JPL Horizons. The same code is the npm package [celestine]
+(compiled with Melange). Project and measurements: {{:https://github.com/Anonyfox/celestine}
+github.com/Anonyfox/celestine}.
+
+{1 Conventions}
+
+- Julian Dates are days as floats. Ephemeris and event functions take {b TT}; civil time is
+  UT. Convert with {!Celestine.Delta_t.to_tt} and {!Celestine.Delta_t.to_ut}.
+- Angles are degrees. Positions are geocentric apparent (light time, annual aberration) in the
+  {b mean ecliptic and equinox of date}, the true equinox with nutation on request.
+- The derived series hold for 1000–3000 CE (the small bodies 1800–2200); outside, results are
+  NaN.
+
+{1 Example}
+
+{[
+open Celestine
+
+let () =
+  let jd = Delta_t.to_tt (Calendar.julian_date 2000.0 1.0 1.0 12.0 0.0 0.0 0.0) in
+  let sun = Ephemeris.position Ephemeris.Sun jd in
+  print_endline (Zodiac.ecliptic_to_zodiac sun.longitude).formatted (* 10°22'22" Capricorn *)
+]}
+
+{1 Modules}
+
+Time and frames
+- {!Celestine.Calendar}: civil dates and Julian Dates
+- {!Celestine.Delta_t}: ΔT, TT and UT1
+- {!Celestine.Frames}: obliquity, nutation, sidereal time
+
+Positions
+- {!Celestine.Ephemeris}: Sun, Moon, planets, Pluto, small bodies, lunar nodes and Lilith
+- {!Celestine.Observe}: topocentric and horizontal coordinates, phase, disk size, separation
+
+Astrology
+- {!Celestine.Zodiac}: signs, formatting, dignities
+- {!Celestine.Houses}: house systems and angles
+- {!Celestine.Aspects}: aspects and patterns
+- {!Celestine.Chart}: complete charts
+
+Events
+- {!Celestine.Events}: stations, ingresses, lunar phases, seasons, aspect times, rise and set
+- {!Celestine.Eclipses}: solar and lunar eclipses, global and local
+- {!Celestine.Transits}: transit passes, retrograde periods, house ingresses
+- {!Celestine.Progressions}: secondary, tertiary and minor progressions, solar arc
+
+The other modules ([Ephemeris_data], [Frames_data], [Delta_t_record], [Ephemeris_eval],
+[Ephemeris_types], [Numerics], [Search]) and the libraries [celestine.core] and
+[celestine.inputs] are internal: generated data, kernels and the physical inputs.

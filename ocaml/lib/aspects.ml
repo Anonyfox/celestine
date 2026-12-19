@@ -386,9 +386,6 @@ let resolve (c : config option) =
   | Some { aspectTypes = Some types; _ } -> table_of types c
   | Some { aspectTypes = None; _ } -> table_of major_types c
 
-(* JS truthiness of an optional number: present, non-zero, not NaN. *)
-let[@inline] truthy (x : float option) = match x with Some v -> v <> 0.0 && v = v | None -> false
-
 (** Best match over the resolved table: the first type of least deviation within its orb
     ([Spec.Aspects.best], [best_some], [best_none]); returns the table offset or -1. *)
 let[@inline] best_match tab sep =

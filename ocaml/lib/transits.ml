@@ -47,9 +47,6 @@ type pass = {
   exact_retrograde : bool array;
 }
 
-(* fold(d) ∈ [0, 180] *)
-let[@inline] fold d = let d = norm d in if d > 180.0 then 360.0 -. d else d
-
 (** Orb passes of body [b] over natal longitudes [points] for aspect angles [angles] (0–180°) with
     orbs [orbs.(j * na + k)] > 0 for point j and aspect k: maximal stretches of [t0, t1] where
     | fold(λ − L) − φ | ≤ orb that contain an exact hit (λ − L = ±φ), with their hits in time
