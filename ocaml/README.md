@@ -1,14 +1,19 @@
 # Celestine engine (OCaml → Melange JS)
 
-Plan and status: [../REWRITE.md](../REWRITE.md). Rules: [../AGENTS.md](../AGENTS.md#the-rewrite-branch-ocaml-rewrite--read-this-first).
+How the engine is built and the rules for changing it: [../AGENTS.md](../AGENTS.md).
 
-- `lib/` — one module per `formal/Spec/<Module>.lean`; every function cites its Lean name.
-- `test/` — native tests over the full reference sets (never shipped).
-- `js/` — thin Melange bindings (`*_js.ml`), `entries.mjs`, `build.mjs`, `.d.ts`, JS tests.
-- `docs/` — one page per module: formulas → Lean names → generated measurements.
+- `lib/` — the engine, one module per `formal/Spec/<Module>.lean`; every function cites its Lean
+  name. `lib/inputs/` holds the irreducible inputs, `lib/*_data.ml` the committed derived data.
+- `gen/` — the generators that derive that data from the inputs (`npm run regen`).
+- `oracle/` — the slow, faithful N-body and Earth-rotation solver the generators and exams use.
+- `test/` — native tests and exams over the full reference sets (never shipped).
+- `js/` — thin Melange bindings, `src/*.mjs` and `.d.ts` (the public API), `build.mjs`, JS tests.
+- `docs/` — one page per module: formulas → Lean names → measurements.
 
 ```sh
-npm run rewrite:check            # the whole gate
-npm run rewrite:check -- --no-bench
-node scripts/rewrite/bench.mjs   # cold-per-call vs main (needs `npm run build`)
+npm run test:engine   # native build and tests (dune build @default @runtest)
+npm run test:exam     # full-density exams and the oracle's model error
+npm run build         # the npm package in dist/
+npm test              # JS tests against it
+npm run regen         # re-derive the committed generated data, byte for byte (≈ 25 min)
 ```

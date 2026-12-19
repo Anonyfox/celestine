@@ -142,4 +142,4 @@ Derived against IAU 2006 for comparison: ψ̄ rate 5038.4670 against 5038.4815�
 |---|---:|---:|---:|
 | greenwichMeanSiderealTime | 19.3 | 2.0 | 0.10 |
 | meanObliquity(jd) (main: obliquityOfEcliptic) | 6.0 | 5.5 | 0.92 |
-| nutation (main: Δψ only, 13 terms; ours: Δψ and Δε, 47 terms; measured in a busier `rewrite:check` run than the rows above) | 577 | 349 | 0.68 |
+| nutation (main: Δψ only, 13 terms; ours: Δψ and Δε, 47 terms; measured in a busier run than the rows above) | 577 | 349 | 0.68 |

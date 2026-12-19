@@ -5,7 +5,7 @@
 // true ecliptic and equinox of date) and the local apparent sidereal time at the place (quantity
 // 7). Times are UT (Horizons applies its own ΔT), so the exam covers the chart's whole chain:
 // civil time → UT → TT → positions, and UT → apparent sidereal time at the place.
-// Usage: node scripts/rewrite/fetch-chart-reference.mjs
+// Usage: node scripts/fixtures/fetch-chart-reference.mjs
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

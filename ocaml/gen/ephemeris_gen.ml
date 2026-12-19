@@ -40,7 +40,7 @@ let to_ecliptic =
 type kind = Planet | Small | Lunar
 
 (* bodies: oracle name, emitted name, cadence (days), heliocentric limits in arcsec (longitude,
-   latitude), kind, perturbers. Limits: main's demonstrated geocentric precision (budgets.json)
+   latitude), kind, perturbers. Limits: 0.9.0's demonstrated geocentric precision (its precision limits)
    × Δ_min/r, the factor by which a heliocentric angle maps to geocentric. Earth's error enters
    every body amplified by r⊕/Δ: Venus at inferior conjunction (Δ ≈ 0.28) is the binding case,
    0.61″ × 0.28 and 0.47″ × 0.28. Small bodies: 200″, Chiron 3000″ (main's are Keplerian, degrees off: Chiron 21000″; its

@@ -100,31 +100,14 @@ These are also preserved in each fixture's `sources` field.
 ## Library quantity and corrections
 
 Default positions are geocentric apparent longitude/latitude in the **mean
-ecliptic and equinox of date**, without nutation. Input JD is TT. Chart callers
-currently pass UT, a separate unchanged issue; no ΔT conversion is made here.
+ecliptic and equinox of date**, without nutation, with light time and annual
+aberration. Input JD is TT. Horizons' frame of date (IAU 1976 precession, IAU
+1980 obliquity) is moved into Celestine's derived frame before comparing
+(`ocaml/test/support`, `ocaml/js/test/frame.mjs`). The engine tests hold every
+body to 1.25 × its measured maximum over all rows (`ocaml/test/ephemeris`).
 
-Sun, Mercury–Neptune, Pluto, Chiron, and asteroids now use the shared Earth and
-apparent-coordinate pipeline. It applies light-time and direction-dependent
-annual aberration. J2000 theories (Pluto and Keplerian minor bodies) are precessed
-before combining them with VSOP87D Earth-of-date coordinates. The existing
-single-term `nutationInLongitude` helper is used when the shared path receives
-`includeNutation: true`. The Moon retains its existing option behavior.
-
-See [Stage A notes](../../../../scripts/horizons/stage-a-notes.md) for coefficient
-selection, repaired corruptions, performance choices, Moon latitude additions,
-and the substantial limits of Chiron's unmodified orbital theory. The audit
-checks every retained Earth and Mercury–Neptune term against the official
-[CDS VSOP87D series](https://cdsarc.cds.unistra.fr/ftp/VI/81/).
-
-`accuracy-before.txt` is the initial baseline; `accuracy-before-expanded.txt`
-uses HEAD's original source on the expanded fixtures; `accuracy-after.txt` uses
-the final source on the same expanded dates (all in `scripts/horizons/`).
-Precision budgets only tighten. Moon longitude retains its existing 8″ ceiling;
-new Chiron limits record the measured approximation's errors rather than an
-arcsecond accuracy claim.
-
-Fixtures are test-only. Package `files` remains `dist`, `README.md`, and `LICENSE`;
-the runtime entry imports neither tests nor JSON fixtures.
+Fixtures are test-only: neither the npm package nor the opam library ships or
+imports them.
 
 ## `moon_elements.json` (rewrite, module 7)
 

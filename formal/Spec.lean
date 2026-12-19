@@ -1,6 +1,6 @@
 /-
 Celestine formal specification: one file per engine module, bottom up, all standing on
-`Spec/Reals.lean`. See ../REWRITE.md for the ladder. `lake build` checks every file under Spec/.
+`Spec/Reals.lean`. `lake build` checks every file under Spec/.
 -/
 import Spec.Aspects
 import Spec.Chart

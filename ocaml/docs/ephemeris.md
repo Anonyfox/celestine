@@ -183,8 +183,8 @@ IAU 1976/1980 frame is undone to compare positions, not conventions.
 | Chiron (1950–2050) | 123 | 0.209 (21000) | 0.157 (2400) |
 
 Every fixture row is read (until 2026-12-16 a line-based reader skipped the rows a formatter had
-wrapped, which hid Neptune's and Uranus's worst rows). The precision gate is `budgets.json`
-`precision`: 1.25 × these maxima, never above main's.
+wrapped, which hid Neptune's and Uranus's worst rows). The precision test
+(`ocaml/test/ephemeris`) holds every body to 1.25 × these maxima.
 
 **Small bodies against Horizons** (`ocaml/test/small`, geometric geocentric directions, 1067 epochs
 over 1800–2200): Chiron 0.67″, Ceres 0.37″, Pallas 0.58″, Juno 0.49″, Vesta 0.54″, each below
@@ -205,8 +205,7 @@ flags agree away from stations.
 
 ## Cost against main
 
-- **Speed.** Cold per call, faster on every workload: 0.37–0.90× main's time
-  (scripts/rewrite/workloads/ephemeris.mjs).
+- **Speed.** Cold per call, faster on every workload: 0.37–0.90× main's time.
 - **Size.** 96 KB minified / 34 KB gzip for the whole entry, against main's 62 / 25 KB: 1.37× main
   gzipped. About 2870 terms, a quarter of them Pluto's and Chiron's. The code alone is 5.9 KB
   gzipped (main's 8.7 KB).
@@ -237,4 +236,4 @@ distances in AU.
   `getAngularSeparation`, `getDiskRadius`, `horizonAltitude`.
 
 Main's per-body helpers with mixed units and its constant objects are replaced by these; the
-list and reasons are in REWRITE.md (behaviour changes).
+list and reasons are in the CHANGELOG (0.10.0).

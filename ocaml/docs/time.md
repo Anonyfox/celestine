@@ -67,7 +67,7 @@ The two records disagree by 1.2–5.2 s over 1657–1660, and SMH is used there.
 observations (Babylonian, Chinese, Greek, Arab). Once the engine has its own Moon, predicting those
 timings tests ΔT before 1657 independently of the spline.
 
-## Measured (`npm run rewrite:check`, arm64 macOS, Node 24, 2026-12-12)
+## Measured (against 0.9.0, arm64 macOS, Node 24, 2026-12-12)
 
 | Workload | main ns/call | rewrite ns/call | ratio |
 |---|---:|---:|---:|

@@ -1,4 +1,4 @@
-// The published package as a consumer sees it (REWRITE.md module 13): `node build.mjs --package`
+// The published package as a consumer sees it: `node build.mjs --package`
 // into a temporary directory installed as `celestine`, then ESM and CJS agree, the consumer
 // contract of AGENTS.md holds, TypeScript resolves the types in both module systems, and a bundler
 // keeps only what is imported from the root.

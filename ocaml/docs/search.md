@@ -101,7 +101,7 @@ Main's errors come from its stopping rules. Ingresses stop at `|Δλ| < 1e-8°` 
 `|Δλ/rate| < 1e-7 d`. Stations stop at a bracket of 1e-7 d. Ours are the JD rounding (one ulp at
 JD 2.45e6 is 0.040 ms).
 
-Bench, measured by `node scripts/rewrite/bench.mjs search` (part of `npm run rewrite:check`), arm64
+Bench, measured during the rewrite against 0.9.0, arm64
 macOS, Node 24, 2026-12-12. Main's position function is the callable on both sides, and each call
 is a search from a random start in 1900–2100. The table is median ns per call.
 

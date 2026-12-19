@@ -1,13 +1,12 @@
-; Module 5 exam and the precision gate (budgets.json precision): apparent positions vs JPL Horizons,
-; speeds,
-; light time and the lunar points. `dune test` sweeps 1000–3000 at a tenth of the density;
+; Ephemeris exam: apparent positions vs JPL Horizons within per-body limits, speeds, light time
+; and the lunar points. `dune test` sweeps 1000–3000 at a tenth of the density;
 ; `dune build @exam` runs the full-density certificates (CELESTINE_EXAM=full, ≈ 3 min).
 (test
  (name ephemeris_test)
  (libraries celestine yojson celestine_test_support)
- (deps %{project_root}/budgets.json (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json)))
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json)))
 
 (rule
  (alias exam)
- (deps %{project_root}/budgets.json (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json))
+ (deps (glob_files %{project_root}/ocaml/test/fixtures/horizons/*.json))
  (action (setenv CELESTINE_EXAM full (run %{exe:ephemeris_test.exe}))))

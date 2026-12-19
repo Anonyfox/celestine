@@ -90,7 +90,7 @@ fails. This matches main, except that main also calls `console.warn` and the rew
     (Regiomontanus, Campanus, Placidus) and 8.8e-4° (Koch). Every such cusp is checked: ours
     matches the oracle within 1e-9°, and main's is farther from it.
 
-## Measured (`node scripts/rewrite/bench.mjs houses`, arm64 macOS, Node 24, 2026-12-12)
+## Measured (against 0.9.0, arm64 macOS, Node 24, 2026-12-12)
 
 | Workload | main ns/call | rewrite ns/call | ratio |
 |---|---:|---:|---:|

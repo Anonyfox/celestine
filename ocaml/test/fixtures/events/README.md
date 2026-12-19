@@ -35,7 +35,7 @@ These five files are checked through the public JS API in `ocaml/js/test/referen
 
 ## Fetched for the rewrite (module 11 phases B and C, retrieved 2026-12-14)
 
-- `usno-rstt.json`, `horizons-horizon.json`: `scripts/rewrite/fetch-horizon-events.mjs`.
+- `usno-rstt.json`, `horizons-horizon.json`: `scripts/fixtures/fetch-horizon-events.mjs`.
   Five public sites (Greenwich, the equator at 78.5° W, 33.87° S 151.21° E, 64.15° N 21.94° W,
   69.65° N 18.96° E), 12 seeded dates each, 1950–2024. USNO one-day tables (UT, minute) for
   the Sun and the Moon. Horizons observer tables (airless elevation, angular diameter, local
@@ -46,7 +46,7 @@ These five files are checked through the public JS API in `ocaml/js/test/referen
 
   Each crossing is the root of the cubic through the four samples around it.
 - `horizons-eclipse-geometry.json`, `horizons-eclipse-local.json`:
-  `scripts/rewrite/fetch-eclipse-reference.mjs`. The NASA Canon's definitions (k = 0.2725076 /
+  `scripts/fixtures/fetch-eclipse-reference.mjs`. The NASA Canon's definitions (k = 0.2725076 /
   0.272281, R☉ = 696 000 km, 1% umbral enlargement) applied to Horizons' geocentric apparent Sun
   and Moon (2-minute TT steps, ±4.5 h) for every eclipse of `nasa-eclipses.json`. Each entry
   gives:

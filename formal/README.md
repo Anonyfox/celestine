@@ -2,7 +2,7 @@
 
 One Lean file per engine module in `Spec/`. Each file defines the formulas the engine ships
 (units, domain, boundaries), proves the cheap runtime form equal to the textbook form, and proves
-every approximation's error bound. Plan: [../REWRITE.md](../REWRITE.md).
+every approximation's error bound.
 
 Everything stands on [`Spec/Reals.lean`](Spec/Reals.lean): the class `Reals R` lists the facts of
 real analysis the spec uses (ordered field, floor, square root, π, sin/cos with their Taylor

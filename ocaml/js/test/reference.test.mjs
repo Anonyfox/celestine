@@ -1,12 +1,10 @@
-// Main's reference fixtures (moved from src/**/__fixtures__ to ocaml/test/fixtures) against the
-// rewrite's public JS API. Each test carries main's assertion and tolerance; where the rewrite is
-// much better the bound is tightened (comment: measured max, main's limit). Where the rewrite does
-// not meet main's tolerance, the assertion stays at main's value in a `todo` test (reported by
-// node:test, not counted as a failure) — never loosened.
+// 0.9.0's reference fixtures (moved from src/**/__fixtures__ to ocaml/test/fixtures) against the
+// public JS API. Each test carries 0.9.0's assertion and tolerance, tightened where the engine is
+// much better (comment: measured max, 0.9.0's limit).
 //
-// Horizons' "of date" frames are IAU 1976 precession with the IAU 1980 obliquity; the rewrite's
+// Horizons' "of date" frames are IAU 1976 precession with the IAU 1980 obliquity; Celestine's
 // frame of date is its own derived precession (≈ IAU 2006, its own equinox), up to 0.3″ apart
-// over 1900–2100. Every Horizons direction is therefore moved into the rewrite's frame first
+// over 1900–2100. Every Horizons direction is therefore moved into Celestine's frame first
 // (`ours`, ./frame.mjs, as the OCaml exam's to_our_frame), so the checks measure positions, not
 // frame conventions. Horizons' true-equinox values also carry IAU 1980 nutation, which is left
 // as it is (its difference from IAU 2000A stays inside each bound).
@@ -36,10 +34,10 @@ const wrap = (x) => (((x % 360) + 540) % 360) - 180;
 const arcsec = (a, b) => Math.abs(wrap(a - b)) * 3600;
 const D = Math.PI / 180;
 const TRUE = { includeNutation: true };
-/** A Horizons ecliptic longitude of date (latitude `lat`) in the rewrite's frame. */
+/** A Horizons ecliptic longitude of date (latitude `lat`) in Celestine's frame. */
 const ours = (jd, lon, lat = 0) => lon + frameOffset(jd, lon, lat);
 
-// ---- lunar nodes (main: scripts/bench/accuracy.mjs, THRESHOLDS.node) ----
+// ---- lunar nodes (0.9.0: scripts/bench/accuracy.mjs, THRESHOLDS.node) ----
 
 const nodes = () => {
   const raw = fixture('nodes/moon-node.json').rows;
@@ -61,16 +59,16 @@ test('nodes: true node vs the Horizons osculating node (ERFA ecm06), 1900–2100
     max = Math.max(max, arcsec(node.northNode, r.osculatingNode));
   }
   t.diagnostic(`true node max ${max.toFixed(3)}″`);
-  // Measured 48.25″; main's limit 1700″ (its true node was a perturbation series).
+  // Measured 48.25″; 0.9.0's limit 1700″ (its true node was a perturbation series).
   assert.ok(max < 50, `true node ${max}″`);
 });
 
 // faom03 (Simon et al. 1994) is the node of date in IAU 1976 precession; moved into our frame like
 // every Horizons direction, the rate difference of the precession conventions (0.30″/century)
-// drops out. What remains is the definition of a mean element below an arcsecond: the rewrite's
+// drops out. What remains is the definition of a mean element below an arcsecond: Celestine's
 // mean node is the secular part of the oracle's node, and lunar theories differ among themselves
 // at this level (Simon 1994 vs ELP/MPP02: 0.07–0.11″ in the constant). Measured 0.286″ (offset
-// 0.19″ at J2000, drift −0.09″/century); main's 0.19″ is Simon's own formula. See
+// 0.19″ at J2000, drift −0.09″/century); 0.9.0's 0.19″ is Simon's own formula. See
 // ocaml/docs/frames.md, "Mean arguments".
 test('nodes: mean node vs ERFA faom03, in our frame, within 0.29″', () => {
   let max = 0;
@@ -81,10 +79,10 @@ test('nodes: mean node vs ERFA faom03, in our frame, within 0.29″', () => {
   assert.ok(max < 0.29, `mean node ${max}″`);
 });
 
-// ---- nutation (main: src/ephemeris/nutation.test.ts) ----
+// ---- nutation (0.9.0: src/ephemeris/nutation.test.ts) ----
 
 // non-rigid Earth (MHB2000 transfer function): measured 0.0094″
-test('nutation: Δψ within main’s 0.05″ of IAU 2000A (ERFA nut00a), 1800–2200', () => {
+test('nutation: Δψ within 0.9.0’s 0.05″ of IAU 2000A (ERFA nut00a), 1800–2200', () => {
   const { rows } = fixture('nutation/nutation-iau2000a.json');
   assert.ok(rows.length >= 400);
   let max = 0;
@@ -93,9 +91,9 @@ test('nutation: Δψ within main’s 0.05″ of IAU 2000A (ERFA nut00a), 1800–
   assert.ok(max < 0.05, `max ${max}″`);
 });
 
-// Main asserted |Δspeed| < 1e-5 °/day because its speed ignored the nutation rate; the rewrite's
+// 0.9.0 asserted |Δspeed| < 1e-5 °/day because its speed ignored the nutation rate; Celestine's
 // speed includes dΔψ/dt (−1.29e-5 °/day here), so the speed difference is checked against it.
-test('nutation: includeNutation shifts the longitude by Δψ and the speed by dΔψ/dt (main’s Moon check)', () => {
+test('nutation: includeNutation shifts the longitude by Δψ and the speed by dΔψ/dt (0.9.0’s Moon check)', () => {
   const jd = 2460000.5;
   const mean = getMoonPosition(jd);
   const apparent = getMoonPosition(jd, TRUE);
@@ -105,7 +103,7 @@ test('nutation: includeNutation shifts the longitude by Δψ and the speed by d�
   assert.equal(apparent.latitude, mean.latitude);
 });
 
-// ---- Horizons frame confirmation (main: src/events/references.test.ts, fixture 'frame') ----
+// ---- Horizons frame confirmation (0.9.0: src/events/references.test.ts, fixture 'frame') ----
 
 test('frame: Horizons quantity 31 is the true equinox; nutation moves the Sun toward it', () => {
   const rows = fixture('events/frame.json');
@@ -119,7 +117,7 @@ test('frame: Horizons quantity 31 is the true equinox; nutation moves the Sun to
 });
 
 // measured 0.062″, 0.082″, 0.098″ in our frame (0.330″, 0.163″, 0.120″ in Horizons' own)
-test('frame: true-equinox Sun within main’s 0.3″ of Horizons at 1900, 2000, 2100', () => {
+test('frame: true-equinox Sun within 0.9.0’s 0.3″ of Horizons at 1900, 2000, 2100', () => {
   for (const r of fixture('events/frame.json'))
     assert.ok(
       arcsec(getSunPosition(r.jd, TRUE).longitude, ours(r.jd, r.reference)) < 0.3,
@@ -127,11 +125,11 @@ test('frame: true-equinox Sun within main’s 0.3″ of Horizons at 1900, 2000, 
     );
 });
 
-// ---- asteroids (main: src/ephemeris/asteroids/mean-elements-heldout.test.ts) ----
+// ---- asteroids (0.9.0: src/ephemeris/asteroids/mean-elements-heldout.test.ts) ----
 
-// Main compared mean-of-date positions with the Horizons true-equinox values minus two nutation
+// 0.9.0 compared mean-of-date positions with the Horizons true-equinox values minus two nutation
 // terms; here the true-equinox positions are compared directly. Bounds: total angular error
-// (″), max and RMS per span. Main's limits were arcminutes: 2000–2050 max/RMS Ceres 43′/15′,
+// (″), max and RMS per span. 0.9.0's limits were arcminutes: 2000–2050 max/RMS Ceres 43′/15′,
 // Pallas 184′/43′, Juno 108′/24′, Vesta 41′/10′; 1800–2200 84′/26′, 280′/68′, 165′/42′, 60′/16′.
 // Measured 2000–2050 max 0.36/0.46/0.46/0.56″, RMS 0.14/0.15/0.16/0.17″;
 // 1800–2200 max 0.41/0.43/0.66/0.44″, RMS 0.15/0.15/0.17/0.15″.
@@ -160,10 +158,10 @@ test('asteroids: Ceres, Pallas, Juno, Vesta vs held-out Horizons apparent positi
   }
 });
 
-// ---- Chiron (main: src/events/chiron.test.ts, src/events/stations.test.ts) ----
+// ---- Chiron (0.9.0: src/events/chiron.test.ts, src/events/stations.test.ts) ----
 
 test('Chiron: positions, ingresses and station longitudes vs Horizons (true equinox)', (t) => {
-  // Observer holdout, 189 rows 1900–2100: main's bound 0.60″ (main measured 0.593″; rewrite 0.490″).
+  // Observer holdout, 189 rows 1900–2100: 0.9.0's bound 0.60″ (0.9.0 measured 0.593″; now 0.490″).
   const { rows } = fixture('events/chiron-observer-holdout.json');
   assert.equal(rows.length, 189);
   let holdout = 0;
@@ -173,7 +171,7 @@ test('Chiron: positions, ingresses and station longitudes vs Horizons (true equi
       arcsec(getChironPosition(jd, TRUE).longitude, ours(jd, longitude, latitude ?? 0)),
     );
   const data = fixture('events/horizons-chiron-events.json');
-  // The three spot longitudes (unused by main's tests) under the same 0.60″ bound.
+  // The three spot longitudes (unused by 0.9.0's tests) under the same 0.60″ bound.
   for (const { jd, longitude, latitude } of data.longitudes)
     holdout = Math.max(
       holdout,
@@ -200,7 +198,7 @@ test('Chiron: positions, ingresses and station longitudes vs Horizons (true equi
   t.diagnostic(`ingress implied max ${implied.toFixed(3)}″`);
   assert.ok(implied <= data.ingressLimitArcsec, `ingress ${implied}″`);
 
-  // Stations 2020–2035: count, type and longitude (main's 0.4″; measured 0.216″).
+  // Stations 2020–2035: count, type and longitude (0.9.0's 0.4″; measured 0.216″).
   const stations = findStations('Chiron', 2458849.5, 2464693.5, TRUE);
   assert.equal(stations.length, data.stations.length);
   let longitude = 0;
@@ -216,14 +214,14 @@ test('Chiron: positions, ingresses and station longitudes vs Horizons (true equi
 });
 
 // measured 165 s since the non-rigid nutation (645 s with the rigid Earth's nutation rate)
-test('Chiron: station times within main’s 540 s of Horizons', () => {
+test('Chiron: station times within 0.9.0’s 540 s of Horizons', () => {
   const data = fixture('events/horizons-chiron-events.json');
   const stations = findStations('Chiron', 2458849.5, 2464693.5, TRUE);
   for (const [i, reference] of data.stations.entries())
     assert.ok(Math.abs(stations[i].jd - reference.jd) * 86400 < 540, `${reference.jd}`);
 });
 
-// ---- eclipses (main: src/events/eclipses.test.ts, fixture horizons-eclipses) ----
+// ---- eclipses (0.9.0: src/events/eclipses.test.ts, fixture horizons-eclipses) ----
 
 test('eclipses: Sun and Moon at NASA TT epochs vs Horizons (true equinox)', (t) => {
   const { events } = fixture('events/horizons-eclipses.json');
@@ -238,9 +236,9 @@ test('eclipses: Sun and Moon at NASA TT epochs vs Horizons (true equinox)', (t) 
     assert.ok(arcsec(Moon.longitude, getMoonPosition(r.jd, TRUE).longitude) < 1e-6);
   }
   t.diagnostic(`Sun ${sun.toFixed(3)}″, Moon ${moon.toFixed(3)}″`);
-  // Sun: main's budgets.json Sun.lonArcsec 0.33″ (measured 0.195″).
+  // Sun: 0.9.0's precision limit 0.33″ (measured 0.195″).
   assert.ok(sun <= 0.33, `Sun ${sun}″`);
-  // Moon: measured 1.93″; main's limit 10″.
+  // Moon: measured 1.93″; 0.9.0's limit 10″.
   assert.ok(moon < 2, `Moon ${moon}″`);
   // Event longitudes are the ephemeris at the event, in either frame.
   for (const includeNutation of [false, true])
@@ -254,7 +252,7 @@ test('eclipses: Sun and Moon at NASA TT epochs vs Horizons (true equinox)', (t) 
     }
 });
 
-// ---- lunar phases (main: src/events/phase-longitudes.test.ts) ----
+// ---- lunar phases (0.9.0: src/events/phase-longitudes.test.ts) ----
 
 const OFFSET = { 'new-moon': 0, 'first-quarter': 90, 'full-moon': 180, 'last-quarter': 270 };
 const phases = () => {
@@ -268,9 +266,9 @@ const phases = () => {
   };
 };
 
-// The fixture holds Horizons longitudes at main's phase instants (`jd`); main compared its own
-// event longitudes there. The rewrite's instants differ by up to 15 s, so Horizons is carried to
-// the rewrite's instant with the local rate (Δt ≤ 15 s; the rate term's error is far below 1e-3″).
+// The fixture holds Horizons longitudes at 0.9.0's phase instants (`jd`); 0.9.0 compared its own
+// event longitudes there. Celestine's instants differ by up to 15 s, so Horizons is carried to
+// Celestine's instant with the local rate (Δt ≤ 15 s; the rate term's error is far below 1e-3″).
 test('lunar phases: Moon and Sun at the phase instant vs Horizons (true equinox), 2025–2027', (t) => {
   const { rows, events, mean } = phases();
   assert.equal(events.length, rows.length);
@@ -297,30 +295,30 @@ test('lunar phases: Moon and Sun at the phase instant vs Horizons (true equinox)
     assert.ok(arcsec(m.sunLongitude, getSunPosition(m.jd).longitude) < 1e-3);
   });
   t.diagnostic(`Moon ${moon.toFixed(3)}″, Sun ${sun.toFixed(3)}″, timing ${timing.toFixed(2)} s`);
-  // Moon: measured 1.51″; main's limit 8″ (main measured 7.46″).
+  // Moon: measured 1.51″; 0.9.0's limit 8″ (0.9.0 measured 7.46″).
   assert.ok(moon < 2, `Moon ${moon}″`);
-  // Sun: main's limit 0.4″ (measured 0.180″).
+  // Sun: 0.9.0's limit 0.4″ (measured 0.180″).
   assert.ok(sun < 0.4, `Sun ${sun}″`);
-  // Timing against Horizons' phase instant: measured 2.85 s. Main's longitude budgets (8″ + 0.4″
+  // Timing against Horizons' phase instant: measured 2.85 s. 0.9.0's longitude budgets (8″ + 0.4″
   // over a relative rate ≥ 0.4″/s) allowed about 20 s.
   assert.ok(timing < 4, `timing ${timing} s`);
 });
 
 // events refine to 1e-8 day (0.86 ms); the Moon − Sun rate ≤ 0.6″/s gives ≤ 5e-4″
-test('lunar phases: Moon − Sun at the instant within main’s 1e-3″ of the phase angle', () => {
+test('lunar phases: Moon − Sun at the instant within 0.9.0’s 1e-3″ of the phase angle', () => {
   const { events } = phases();
   for (const e of events)
     assert.ok(arcsec(e.moonLongitude - e.sunLongitude, OFFSET[e.phase]) < 1e-3, `${e.jd}`);
 });
 
-// ---- default transit search (main: src/transits/transit-passes.test.ts) ----
+// ---- default transit search (0.9.0: src/transits/transit-passes.test.ts) ----
 
-// Main pinned its own searchTransits output byte for byte (a snapshot: seven entries, one per
-// exact hit, all sharing one merged enter/leave span). The rewrite's API differs (one pass per orb
-// stretch), so the check is on the events: the same exact hits and outer orb edges as main, within
-// main's search precision (its hits sit up to 3.7″ ≈ 8 s of Moon motion off exact in the rewrite's
+// 0.9.0 pinned its own searchTransits output byte for byte (a snapshot: seven entries, one per
+// exact hit, all sharing one merged enter/leave span). Celestine's API differs (one pass per orb
+// stretch), so the check is on the events: the same exact hits and outer orb edges as 0.9.0, within
+// 0.9.0's search precision (its hits sit up to 3.7″ ≈ 8 s of Moon motion off exact in Celestine's
 // Moon). Measured: hits ≤ 6.0 s, edges ≤ 5.7 s.
-test('default search: Moon square natal Sun at 280°, Jan–Mar 2024, matches main’s hits', () => {
+test('default search: Moon square natal Sun at 280°, Jan–Mar 2024, matches 0.9.0’s hits', () => {
   const pinned = fixture('transits/default-search.json');
   const { startJD, endJD, natalPoints, config } = pinned.params;
   const merged = pinned.transits[0];

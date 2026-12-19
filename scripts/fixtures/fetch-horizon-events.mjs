@@ -6,7 +6,7 @@
 // apparent hour angle (42) at 2-minute TT steps over the day; each event time is the root of the
 // cubic through the four samples around the sign change (elevation − h₀, or hour angle − 0/12 h),
 // h₀ = −(34′ + diameter/2) for rise and set (upper limb, standard refraction), −6° for civil
-// twilight (Sun's centre). Usage: node scripts/rewrite/fetch-horizon-events.mjs
+// twilight (Sun's centre). Usage: node scripts/fixtures/fetch-horizon-events.mjs
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

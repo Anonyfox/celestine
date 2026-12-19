@@ -18,7 +18,7 @@ Why it matters: main calls `Math.sin`/`Math.cos` once per series term (VSOP87 in
 arguments are integer combinations of a few fundamental angles need one sin/cos per
 fundamental angle; the rest is `sinCosMul` plus angle addition (`sinCos_add`).
 
-Measured by `npm run rewrite:check` (arm64 macOS, Node 24, cold-per-call, 2026-12-12):
+Measured during the rewrite against 0.9.0 (arm64 macOS, Node 24, cold-per-call, 2026-12-12):
 
 | Workload | main ns/call | rewrite ns/call | ratio |
 |---|---:|---:|---:|

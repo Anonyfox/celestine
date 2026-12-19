@@ -10,9 +10,18 @@ import { gzipSync } from 'fflate';
 // The model's own precession angles (arcsec polynomials in TT centuries), shipped in the package;
 // used only to express Celestine's frame of date in the fixtures' IAU 1976/1980 frame.
 import { fw_gamma, fw_phi, fw_psi } from '../../dist/lib/celestine/frames_data.js';
-import { bundleOptions } from '../guard/entries.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+// a consumer's production bundle: esbuild, minified, tree-shaken, neutral platform
+const bundleOptions = {
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  platform: 'neutral',
+  treeShaking: true,
+  write: false,
+  logOverride: { 'duplicate-case': 'silent' },
+};
 const args = process.argv.slice(2);
 const peerIndex = args.indexOf('--peers');
 if (peerIndex >= 0 && (!args[peerIndex + 1] || args[peerIndex + 1].startsWith('--')))

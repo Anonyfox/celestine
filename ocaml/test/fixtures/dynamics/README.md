@@ -2,7 +2,7 @@
 
 Test-only; never shipped or read by the engine or the generators.
 
-`node scripts/rewrite/fetch-dynamics-grid.mjs` writes one file per body, `<name>.tsv`. Each file is a JPL Horizons API table:
+`node scripts/fixtures/fetch-dynamics-grid.mjs` writes one file per body, `<name>.tsv`. Each file is a JPL Horizons API table:
 
 - barycentric ICRF geometric positions in AU, TDB;
 - every 137 days, an interval irregular relative to the orbital periods;

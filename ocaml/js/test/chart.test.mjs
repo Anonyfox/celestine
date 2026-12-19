@@ -1,24 +1,13 @@
 // Module 12 on the generated JS: celestine/chart, celestine/transits, celestine/progressions.
 // Accuracy is the OCaml exam (ocaml/test/{chart,transits,progressions}); here: the bindings build
-// the documented shapes, validate input, agree with main where main is right, and keep the
+// the documented shapes, validate input, and keep the
 // production contract's fields (AGENTS.md: planets[].name, signName, degree, formatted,
 // isRetrograde; angles.ascendant.signName, degree, formatted; nodes out of planets[]).
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { test } from 'node:test';
 import * as chart from '../dist/chart.js';
 import * as pr from '../dist/progressions.js';
 import * as tr from '../dist/transits.js';
-
-const root = resolve(import.meta.dirname, '../../..');
-const has = (p) => existsSync(resolve(root, p));
-const mainChart = has('node_modules/celestine-main/dist/chart/index.js')
-  ? await import(resolve(root, 'node_modules/celestine-main/dist/chart/index.js'))
-  : null;
-const needMain = {
-  skip: mainChart ? false : 'main build missing (npm ci installs celestine-main)',
-};
 
 const birth = {
   year: 1990,
@@ -71,25 +60,6 @@ test('chart: contract fields, bodies, points, angles, houses', () => {
   assert.ok(c.deltaT > 50 && c.deltaT < 65);
   assert.ok(c.aspects.length > 0 && c.aspects.every((a) => a.orb >= a.deviation));
   assert.equal(c.warnings.length, 0);
-});
-
-test('chart: agrees with main (same positions, angles, signs and houses)', needMain, () => {
-  const ours = chart.calculateChart(birth);
-  const main = mainChart.calculateChart(birth);
-  for (let k = 0; k < 10; k++) {
-    assert.equal(ours.planets[k].name, main.planets[k].name);
-    assert.ok(
-      Math.abs(wrap(ours.planets[k].longitude - main.planets[k].longitude)) * 3600 < 2,
-      ours.planets[k].name,
-    );
-    assert.equal(ours.planets[k].signName, main.planets[k].signName);
-    assert.equal(ours.planets[k].house, main.planets[k].house);
-  }
-  assert.ok(
-    Math.abs(wrap(ours.angles.ascendant.longitude - main.angles.ascendant.longitude)) * 3600 < 1,
-  );
-  assert.equal(ours.angles.ascendant.formatted, main.angles.ascendant.formatted);
-  assert.equal(ours.isDaytime, main.calculated.isDaytime);
 });
 
 test('chart: IANA zones, chartAt, options and validation', () => {

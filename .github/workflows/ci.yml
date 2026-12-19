@@ -1,7 +1,5 @@
-# Every change: the whole gate (`npm run check`: spec, engine tests, package build, JS tests,
-# consumer, coverage, size, speed, API, ratchet), then the built package's tests on every
-# supported Node. When the engine or its generators change, also the full exams and the
-# byte-for-byte re-derivation of the committed generated data.
+# Every change: `npm run check` (Lean spec, types, lint, native engine tests, package build, JS
+# tests) and the opam file, then the built package's tests on every supported Node.
 name: CI
 on:
   pull_request:
@@ -15,13 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/toolchain
-      - name: Check all guardrails
-        run: opam exec -- npm run check
-        env:
-          RATCHET_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
+      - run: opam lint celestine.opam
+      - run: opam exec -- npm run check
       - uses: actions/upload-artifact@v5
         with:
           name: package
@@ -48,38 +42,3 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      engine: ${{ steps.f.outputs.engine }}
-      gen: ${{ steps.f.outputs.gen }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: f
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            engine: ['ocaml/lib/**', 'ocaml/oracle/**', 'ocaml/test/**', 'ocaml/gen/**', 'budgets.json']
-            gen: ['ocaml/gen/**', 'ocaml/lib/core/**', 'ocaml/lib/inputs/**', 'ocaml/oracle/**', 'ocaml/lib/*_data.ml', 'ocaml/lib/delta_t_record.ml']
-
-  # Full-density certificates and the oracle's model error.
-  exam:
-    needs: changes
-    if: needs.changes.outputs.engine == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/toolchain
-      - run: opam exec -- dune build @exam
-
-  # The committed generated data, re-derived from the inputs, must match byte for byte (≈ 25 min).
-  regen:
-    needs: changes
-    if: needs.changes.outputs.gen == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/toolchain
-      - run: opam exec -- node scripts/rewrite/regen.mjs

@@ -2,23 +2,24 @@
 
 Toolchain: Node ≥ 20 (`.nvmrc` selects the recommended version); OCaml ≥ 5.3 with dune ≥ 3.23
 and Melange ≥ 6 from opam (`opam install . --deps-only --with-test`); Lean v4.24.0 through
-elan for the spec (`formal/lean-toolchain`). Install the Node tools with `npm ci`.
+elan for the spec (`formal/lean-toolchain`, no dependencies, seconds to build). Install the Node
+tools with `npm ci`.
 
-Before submitting, run the complete regression check:
+Before submitting, run the whole check (Lean spec, types, lint, native engine tests, package
+build, JS tests):
 
 ```sh
 npm run check
 ```
 
-During work, `npm run build && npm test` (package and JS tests), `npm run test:engine`
-(native engine tests), `npm run check:spec` (Lean) and `npm run rewrite:check` (the module
-gate with the speed comparison against 0.9.0) are faster.
+During work, `npm run test:engine` (native engine tests), `npm run build && npm test` (package
+and JS tests) and `npm run check:spec` (Lean) are faster. `npm run test:exam` runs the
+full-density exams.
 
-Read [AGENTS.md](AGENTS.md) for how the engine is built (Lean spec, OCaml engine, Melange
-JS) and for the regression contract: precision against JPL Horizons fixtures, size,
-performance, API snapshots, and ratchet checks. Budgets may only tighten without explicit
-maintainer authorization. Do not hand-edit reference fixtures, generated data or loosen
-tolerances to make a check pass.
+Read [AGENTS.md](AGENTS.md) for how the engine is built: Lean spec, then the OCaml engine
+derived from first principles, then the Melange JS. Generated data (`ocaml/lib/*_data.ml`) is
+never edited by hand; change a generator or its inputs and run `npm run regen -- --write`.
+Reference fixtures under `ocaml/test/fixtures/` come only from the committed fetch scripts.
 
 For precision reports, include the input, actual and expected values, reference
 source and settings, coordinate frame, and time scale. Include a minimal program

@@ -36,7 +36,7 @@ let j2_rate = -2.7e-11
    day equalled 86400 SI seconds (the ephemeris second's calibration era). Julian year. *)
 let mean_day_epoch = 1820.0
 
-(* Source: assumption (REWRITE.md D3): e-folding time of decade-scale core-mantle fluctuations of
+(* Source: assumption (Fox, 2026-12-12; ocaml/docs/time.md): e-folding time of decade-scale core-mantle fluctuations of
    the residual rotation rate, used only outside the measured record. years. Candidate for
    derivation from the record's autocorrelation. *)
 let residual_relaxation = 30.0

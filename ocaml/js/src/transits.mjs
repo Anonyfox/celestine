@@ -330,7 +330,7 @@ export function getRetrogradeProgress(body, jd, options) {
   return { period, phase, progress: Math.min(1, Math.max(0, (jd - p.r_jd) / (p.d_jd - p.r_jd))) };
 }
 
-// ---- compatibility (AGENTS.md consumer contract; REWRITE.md module 13) ----
+// ---- compatibility (AGENTS.md consumer contract) ----
 
 /** Main's `findStationPoints`: stations as { body, type: 'station-retrograde' | 'station-direct',
  * jd, jdUT, longitude } in [startJD, endJD]; [] for bodies without stations or an empty window

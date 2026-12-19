@@ -20,7 +20,7 @@ fast forms from this model and are measured against this oracle.
 Irreducible inputs: DE440 GM of 27 massive bodies and one barycentric ICRF state per body at
 JD 2451545.0 TDB from JPL Horizons (DE441 and JPL small-body solutions):
 [`ocaml/gen/inputs/epoch_states.tsv`](../gen/inputs/epoch_states.tsv), fetched by
-`scripts/rewrite/fetch-dynamics-inputs.mjs`. Bodies: the Sun; Mercury, Venus, Earth and Moon; the
+`scripts/fixtures/fetch-dynamics-inputs.mjs`. Bodies: the Sun; Mercury, Venus, Earth and Moon; the
 Mars to Pluto system barycentres; Chiron (massless); and the 16 most massive asteroids. Constants in
 [`earth_rotation.ml`](../lib/inputs/earth_rotation.ml): Earth and lunar figure and tide constants
 from the DE440 header (J2E, J2M, C22M, K2E0/1/2, orbital lags TAUE0/1/2, rotational lags
@@ -119,4 +119,4 @@ angles in its header), and Earth J₃/J₄. For scale, an uncertainty of ±30 s 
 corresponds to about ±16″ in the Moon for a UT-based chart.
 
 Cost: about 72 s CPU for the 1000–3000 run, plus about 25 s for the halving and energy checks.
-All of it runs in `npm run rewrite:check`.
+All of it runs in `npm run test:engine` (`npm run test:exam` for the full density).

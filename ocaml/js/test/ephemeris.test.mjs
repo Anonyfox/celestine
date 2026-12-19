@@ -1,18 +1,8 @@
-// Module 5 on the generated JS: the public surface and its agreement with main's build (dist/).
-// Accuracy against JPL Horizons is the OCaml exam (ocaml/test/ephemeris); here: main and the
-// rewrite agree within main's own precision plus the frame-of-date difference (≈ 0.3″/century,
-// REWRITE.md behaviour changes), retrograde flags agree away from stations, and the API behaves.
+// Module 5 on the generated JS: the public surface. Accuracy against JPL Horizons is the OCaml
+// exam (ocaml/test/ephemeris); here: the API behaves.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { test } from 'node:test';
 import * as e from '../dist/ephemeris.js';
-
-const root = resolve(import.meta.dirname, '../../..');
-const main = existsSync(resolve(root, 'node_modules/celestine-main/dist/ephemeris/index.js'))
-  ? await import(resolve(root, 'node_modules/celestine-main/dist/ephemeris/index.js'))
-  : null;
-const needMain = { skip: main ? false : 'main build missing (npm ci installs celestine-main)' };
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -25,57 +15,6 @@ function rng(seed) {
   };
 }
 const wrap = (x) => x - 360 * Math.round(x / 360);
-const PLANETS = [
-  'Sun',
-  'Moon',
-  'Mercury',
-  'Venus',
-  'Mars',
-  'Jupiter',
-  'Saturn',
-  'Uranus',
-  'Neptune',
-  'Pluto',
-];
-
-test('agrees with main over 1800–2200 (main precision + frame difference)', needMain, () => {
-  const r = rng(5);
-  // main's budgets (″) plus the precession-rate difference at 2 centuries and margin
-  const tol = {
-    Sun: 1,
-    Moon: 11,
-    Mercury: 2,
-    Venus: 2,
-    Mars: 2.5,
-    Jupiter: 3,
-    Saturn: 3,
-    Uranus: 5,
-    Neptune: 6,
-    Pluto: 5,
-  };
-  for (let k = 0; k < 400; k++) {
-    const jd = 2378497 + r() * 146097;
-    for (const b of PLANETS) {
-      // main's Pluto is Meeus's theory, valid 1885–2099 only
-      if (b === 'Pluto' && (jd < 2409543 || jd > 2487070)) continue;
-      const m = main.ephemeris ? main.ephemeris.getPosition(b, jd) : main.getPosition(b, jd);
-      const w = e.getPosition(b, jd);
-      const dl = Math.abs(wrap(w.longitude - m.longitude)) * 3600;
-      const db = Math.abs(w.latitude - m.latitude) * 3600;
-      assert.ok(
-        dl < tol[b] && db < tol[b],
-        `${b} at ${jd}: Δλ ${dl.toFixed(3)}″ Δβ ${db.toFixed(3)}″`,
-      );
-      assert.ok(
-        Math.abs(w.distance - m.distance) / m.distance < (b === 'Moon' ? 3e-4 : 1e-5),
-        `${b} distance at ${jd}`,
-      );
-      if (Math.abs(m.longitudeSpeed) > 1e-3)
-        assert.equal(w.isRetrograde, m.isRetrograde, `${b} retrograde at ${jd}`);
-    }
-  }
-});
-
 test('each per-body getter equals getPosition (its own entry point, same computation)', () => {
   const bodies = [
     'Sun',
@@ -130,46 +69,23 @@ test('options, spans and errors', () => {
   assert.equal(e.Planet.Mars, 'Mars');
 });
 
-test(
-  "lunar points: shapes, mean points as main, true points within main's own error",
-  needMain,
-  () => {
-    const r = rng(7);
-    const w = (x) => x - 360 * Math.round(x / 360);
-    for (let k = 0; k < 300; k++) {
-      const jd = 2415020 + r() * 73050;
-      const mn = e.getMeanNode(jd),
-        tn = e.getTrueNode(jd),
-        ml = e.getMeanLilith(jd),
-        tl = e.getTrueLilith(jd);
-      assert.ok(Math.abs(w(mn.southNode - mn.northNode - 180)) < 1e-9);
-      assert.ok(mn.isRetrograde && mn.speed < 0);
-      assert.ok(
-        Math.abs(w(mn.northNode - main.getMeanNode(jd).northNode)) * 3600 < 5,
-        `mean node ${jd}`,
-      );
-      assert.ok(
-        Math.abs(w(ml.longitude - main.getMeanLilith(jd).longitude)) * 3600 < 10,
-        `mean Lilith ${jd}`,
-      );
-      // main's true points are series approximations: up to 24′ (node) and 29° (Lilith) off ours,
-      // which is within 37″ and 280″ of JPL Horizons' osculating elements (OCaml exam)
-      assert.ok(
-        Math.abs(w(tn.northNode - main.getTrueNode(jd).northNode)) < 0.5,
-        `true node ${jd}`,
-      );
-      assert.ok(
-        Math.abs(w(tl.longitude - main.getTrueLilith(jd).longitude)) < 35,
-        `true Lilith ${jd}`,
-      );
-      assert.equal(e.getPosition('TrueNorthNode', jd).longitude, tn.northNode);
-      assert.equal(e.getPosition('Lilith', jd).longitude, ml.longitude);
-      assert.equal(e.getPosition('TrueLilith', jd).longitude, tl.longitude);
-      assert.equal(e.getPosition('NorthNode', jd).latitude, 0);
-    }
-    assert.deepEqual([...e.DEFAULT_BODIES], [...main.DEFAULT_BODIES]);
-  },
-);
+test('lunar points: shapes and getPosition identities', () => {
+  const r = rng(7);
+  const w = (x) => x - 360 * Math.round(x / 360);
+  for (let k = 0; k < 300; k++) {
+    const jd = 2415020 + r() * 73050;
+    const mn = e.getMeanNode(jd),
+      tn = e.getTrueNode(jd),
+      ml = e.getMeanLilith(jd),
+      tl = e.getTrueLilith(jd);
+    assert.ok(Math.abs(w(mn.southNode - mn.northNode - 180)) < 1e-9);
+    assert.ok(mn.isRetrograde && mn.speed < 0);
+    assert.equal(e.getPosition('TrueNorthNode', jd).longitude, tn.northNode);
+    assert.equal(e.getPosition('Lilith', jd).longitude, ml.longitude);
+    assert.equal(e.getPosition('TrueLilith', jd).longitude, tl.longitude);
+    assert.equal(e.getPosition('NorthNode', jd).latitude, 0);
+  }
+});
 
 test('observation: places, phases, separations, disks and horizons behave (accuracy: OCaml exam vs Horizons)', () => {
   const r = rng(13);
@@ -208,65 +124,6 @@ test('observation: places, phases, separations, disks and horizons behave (accur
   assert.throws(() => e.observe('Moon', 2451545, { latitude: 'x', longitude: 0 }), TypeError);
   assert.throws(() => e.horizonAltitude('Sun', 'dusk', 1), RangeError);
 });
-
-test(
-  'orbits and arguments: agree with main where it overlaps, one consistent API',
-  needMain,
-  () => {
-    const r = rng(17);
-    const R = 180 / Math.PI;
-    const w = (x) => x - 360 * Math.round(x / 360);
-    const vsop = {
-      Mercury: 'mercury',
-      Venus: 'venus',
-      Mars: 'mars',
-      Jupiter: 'jupiter',
-      Saturn: 'saturn',
-      Uranus: 'uranus',
-      Neptune: 'neptune',
-    };
-    for (let k = 0; k < 200; k++) {
-      const jd = 2378497 + r() * 146097;
-      const tau = (jd - 2451545) / 365250;
-      for (const [b, n] of Object.entries(vsop)) {
-        const h = e.getHeliocentricPosition(b, jd);
-        // main: raw VSOP87D sums in radians (ecliptic of date), our longitudes in [0, 360). Tolerances:
-        // main's truncated VSOP87D (its budgets reach 4.9″ for Neptune) plus the IAU 1976 vs derived
-        // precession of its frame (≈ 0.3″/century); ours are examined against Horizons in OCaml
-        assert.ok(
-          Math.abs(w(h.longitude - main[`${n}HeliocentricLongitude`](tau) * R)) * 3600 < 5.5,
-          `${b} longitude ${jd}`,
-        );
-        assert.ok(
-          Math.abs(h.latitude - main[`${n}HeliocentricLatitude`](tau) * R) * 3600 < 3,
-          `${b} latitude ${jd}`,
-        );
-        // main's truncated VSOP87D distances are off by up to 1.5e-5 (ours: 9e-7 vs Horizons)
-        assert.ok(
-          Math.abs(h.distance / main[`${n}HeliocentricDistance`](tau) - 1) < 3e-5,
-          `${b} distance ${jd}`,
-        );
-      }
-      const la = e.getLunarArguments(jd);
-      const T = (jd - 2451545) / 36525;
-      assert.ok(Math.abs(w(la.elongation - main.moonMeanElongation(T))) * 3600 < 60);
-      assert.ok(Math.abs(w(la.ascendingNode - main.moonMeanAscendingNode(T))) * 3600 < 60);
-      const _ka = e.keplerAnomalies(r() * 360, r() * 0.95);
-    }
-    for (const b of ['Mercury', 'Venus', 'Mars', 'Jupiter']) {
-      const ours = e.getOrbitalElements(b, 2451545),
-        m = main[`${b.toUpperCase()}_ORBITAL_ELEMENTS`];
-      assert.ok(
-        Math.abs(ours.semiMajorAxis / m.semiMajorAxis - 1) < 1e-3 &&
-          Math.abs(ours.eccentricity - m.eccentricity) < 2e-3,
-      );
-      assert.ok(
-        Math.abs(w(ours.longitudeOfPerihelion - m.perihelion)) < 0.5 &&
-          Math.abs(ours.period / m.orbitalPeriod - 1) < 1e-3,
-      );
-    }
-  },
-);
 
 test('orbits and arguments: identities and validation', () => {
   const r = rng(19);

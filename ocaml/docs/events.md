@@ -144,10 +144,10 @@ Notes on the references:
 - **Horizons frame.** The fixtures use IAU 1976 precession with the IAU 1980 obliquity, about
   0.3″/century from ours (module 5). Frame-dependent rows are shown with that convention removed.
 - **Rise and set.** Horizons' airless elevation, diameter and hour angle at 2-minute TT steps;
-  the crossings come from cubic interpolation (`scripts/rewrite/fetch-horizon-events.mjs`).
+  the crossings come from cubic interpolation (`scripts/fixtures/fetch-horizon-events.mjs`).
   Horizons takes its own UT1, so the 0.4 s left is ΔT and convention.
 - **"Canon on Horizons".** The Canon's definitions applied to Horizons' Sun and Moon by an
-  independent JS implementation (`scripts/rewrite/fetch-eclipse-reference.mjs`). NASA's
+  independent JS implementation (`scripts/fixtures/fetch-eclipse-reference.mjs`). NASA's
   catalogue itself rests on an older ephemeris and rounds to 1 s and 1e-4.
   NASA's 2001–2100 century counts match exactly:
   - solar: 68 total, 72 annular, 7 hybrid, 77 partial;

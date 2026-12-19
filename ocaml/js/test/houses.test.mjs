@@ -1,10 +1,9 @@
-// Module 9 exam on the generated JS (mirrors ocaml/test/houses/houses_test.ml): ERFA angles, a
-// seeded sweep against main's build, and independent oracles wherever the two differ.
+// Module 9 exam on the generated JS (mirrors ocaml/test/houses/houses_test.ml): ERFA angles and
+// independent oracles.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import * as R from '../dist/houses.js';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -159,79 +158,7 @@ test('oracles: all quadrant systems over RAMC × latitude, to 1e-9° inside the 
   }
 });
 
-const mainPath = resolve(root, 'node_modules/celestine-main/dist/index.js');
-
-test('main: seeded sweep equal to main except where main is off the oracle', async (t) => {
-  if (!existsSync(mainPath)) return t.skip('main build missing (npm ci installs celestine-main)');
-  const M = (await import(pathToFileURL(mainPath).href)).houses;
-  const warn = console.warn;
-  console.warn = () => {}; // main logs its Porphyry fallback
-  let s = 0x5eed;
-  const rand = () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-  // main snaps Asc1 results to 0/90/180/270 within 1/360000° (and its sub-step to ±1/360000°)
-  const snapped = (y) => Math.min(y % 90, 90 - (y % 90)) <= 1 / 360000 + 1e-12;
-  const counts = { arbitrated: 0, placidusTolerance: 0 };
-  try {
-    // frames where main snaps (found by a 200,000-frame run of this sweep), then the seeded sweep
-    const known = [
-      [13.864100693661767, 22.782836319777573, 37.3815724320624],
-      [311.6769622786329, 24.95587514152558, 53.014548148035345],
-      [328.2281192430426, 24.083334315141354, 5.923518456017376],
-      [64.8402781527677, 22.421290946389217, -51.208466160208204],
-      [55.184019922830174, 22.98185702505608, 33.88052697334463],
-    ];
-    for (let i = 0; i < 20000 + known.length; i++) {
-      const [lst, eps, lat] = known[i] ?? [rand() * 360, 22 + rand() * 3, -89 + rand() * 178];
-      const a = M.calculateAscendant(lst, eps, lat);
-      const m = M.calculateMidheaven(lst, eps);
-      assert.ok(diff(R.calculateAscendant(lst, eps, lat), a) < 1e-9);
-      assert.ok(diff(R.calculateMidheaven(lst, eps), m) < 1e-9);
-      const g = R.calculateAngles(lst, eps, lat);
-      const h = M.calculateAngles(lst, eps, lat);
-      for (const k of Object.keys(h)) assert.ok(diff(g[k], h[k]) < 1e-9, k);
-      assert.deepEqual(Object.keys(g), Object.keys(h));
-      const polar = Math.abs(lat) >= 90 - eps;
-      for (const name of ['placidus', 'koch', 'regiomontanus', 'campanus']) {
-        const x = R[`${name}Houses`](a, m, lat, eps).cusps;
-        const y = M[`${name}Houses`](a, m, lat, eps).cusps;
-        assert.equal(x.length, 12);
-        for (let k = 0; k < 12; k++) {
-          const e = diff(x[k], y[k]);
-          if (e <= 1e-9) continue;
-          // Placidus: main stops when successive estimates differ by < 1/360000° (contraction ≤ 2/3,
-          // so its error is below 2/360000°)
-          const tolerated = name === 'placidus' && !polar && e <= 2 / 360000;
-          assert.ok(
-            tolerated || snapped(y[k]),
-            `${name} ${lst} ${eps} ${lat} cusp ${k + 1}: ${x[k]} vs ${y[k]}`,
-          );
-          if (tolerated) counts.placidusTolerance++;
-          else counts.arbitrated++;
-          if (tolerated && counts.placidusTolerance % 97 !== 0) continue; // spot-check those
-          const o = oracle(name, lst, lat, eps, k);
-          assert.ok(diff(x[k], o) < 1e-9 && diff(y[k], o) > diff(x[k], o), `${name} cusp ${k + 1}`);
-        }
-      }
-      const A = rand() * 360;
-      const B = rand() * 360;
-      for (const [x, y] of [
-        [R.porphyryHouses(A, B).cusps, M.porphyryHouses(A, B).cusps],
-        [R.equalHouses(A).cusps, M.equalHouses(A).cusps],
-        [R.wholeSignHouses(A).cusps, M.wholeSignHouses(A).cusps],
-      ]) {
-        for (let k = 0; k < 12; k++) assert.ok(diff(x[k], y[k]) < 1e-9);
-      }
-    }
-  } finally {
-    console.warn = warn;
-  }
-  assert.ok(counts.arbitrated >= 5 && counts.arbitrated < 50, JSON.stringify(counts));
-});
-
-test("main's cases: structure, wraps, polar fallback, pole error", () => {
+test("0.9.0's cases: structure, wraps, polar fallback, pole error", () => {
   const e = 23.44;
   const c = R.placidusHouses(15, 285, 40, e).cusps;
   assert.deepEqual([c[0], c[3], c[6], c[9]], [15, 105, 195, 285]);

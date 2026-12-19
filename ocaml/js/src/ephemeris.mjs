@@ -287,7 +287,7 @@ export function getSupportedRange(body) {
   return { start, end };
 }
 
-// ---- compatibility (AGENTS.md consumer contract; REWRITE.md module 13) ----
+// ---- compatibility (AGENTS.md consumer contract) ----
 
 /** Main's name for the body enum (same string values as `Planet`). */
 export const CelestialBody = Planet;

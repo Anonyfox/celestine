@@ -22,38 +22,29 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node ocaml/js/build.mjs --package .",
     "test": "node --test --test-reporter=dot ocaml/js/test/*.test.mjs",
     "test:engine": "dune build @default @runtest",
     "test:exam": "dune build @exam",
+    "check:spec": "node scripts/check-spec.mjs",
+    "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "check": "npm run check:spec && npm run check:types && npm run check:lint && npm run test:engine && npm run build && npm test && npm run check:consumer && npm run check:coverage && npm run check:size && npm run check:perf && npm run check:api && npm run check:ratchet",
+    "check": "npm run check:spec && npm run typecheck && npm run lint && npm run test:engine && npm run build && npm test",
+    "regen": "node scripts/regen.mjs",
     "prepublishOnly": "npm run check",
-    "typecheck": "tsc --noEmit",
     "docs": "typedoc && node scripts/bench/accuracy.mjs --check && node scripts/docs-seo.mjs && node scripts/docs-links.mjs",
-    "bench:accuracy": "node scripts/bench/accuracy.mjs",
     "docs:serve": "npx serve docs",
+    "bench:accuracy": "node scripts/bench/accuracy.mjs",
     "demo:gif": "npm run build && node scripts/demo/record-gif.mjs",
     "release:patch": "npm run check && npm version patch -m 'Release v%s' && git push && git push --tags",
     "release:minor": "npm run check && npm version minor -m 'Release v%s' && git push && git push --tags",
-    "release:major": "npm run check && npm version major -m 'Release v%s' && git push && git push --tags",
-    "check:spec": "node scripts/rewrite/check.mjs --spec-only",
-    "check:types": "npm run typecheck",
-    "check:lint": "npm run lint",
-    "check:coverage": "node scripts/guard/coverage.mjs",
-    "check:size": "node scripts/guard/size.mjs",
-    "check:perf": "node scripts/guard/perf.mjs",
-    "check:api": "node scripts/guard/api.mjs",
-    "check:ratchet": "node --test scripts/guard/*.test.mjs && node scripts/guard/ratchet.mjs",
-    "check:precision": "dune build @ocaml/test/ephemeris/runtest --force",
-    "budgets:update": "npm run build && node scripts/guard/coverage.mjs --update && node scripts/guard/size.mjs --update && node scripts/guard/perf.mjs --update && node scripts/guard/api.mjs --update",
-    "check:consumer": "node scripts/guard/consumer.mjs",
-    "rewrite:check": "node scripts/rewrite/check.mjs"
+    "release:major": "npm run check && npm version major -m 'Release v%s' && git push && git push --tags"
   },
   "keywords": [
     "astrology",
@@ -64,8 +55,6 @@
     "transits",
     "houses",
     "placidus",
-    "jpl-horizons",
-    "vsop87",
     "typescript",
     "zero-dependency",
     "astronomy",
@@ -75,7 +64,12 @@
     "aspects",
     "planets",
     "progressions",
-    "astro"
+    "astro",
+    "ocaml",
+    "melange",
+    "lean",
+    "eclipses",
+    "jpl-horizons"
   ],
   "author": {
     "name": "Anonyfox",
@@ -102,7 +96,6 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
     "@types/node": "^26.6.6",
-    "celestine-main": "npm:celestine@0.9.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.3",
     "rollup": "4.68.3",

@@ -3,14 +3,14 @@
 //   ocaml/lib/frames_data.ml     (module 4, ocaml/gen/frames_gen.ml, ≈ 2 min)
 //   ocaml/lib/ephemeris_data.ml  (modules 5–7, ocaml/gen/ephemeris_gen.ml, ≈ 15–25 min; progress
 //                                 per body on stderr)
-// Usage: node scripts/rewrite/regen.mjs [--write] [delta_t|frames|ephemeris ...]
+// Usage: node scripts/regen.mjs [--write] [delta_t|frames|ephemeris ...]
 // Without --write it fails when any file differs; with --write it replaces the committed files.
 // No build runs a generator: the data is committed and dune compiles it as it is.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '../..');
+const root = resolve(import.meta.dirname, '..');
 const write = process.argv.includes('--write');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const inputs = resolve(root, 'ocaml/gen/inputs');

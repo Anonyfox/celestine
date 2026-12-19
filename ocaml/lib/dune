@@ -12,5 +12,5 @@
 
 ; Generated data: delta_t_record.ml (module 2), frames_data.ml (module 4) and ephemeris_data.ml
 ; (modules 5–7) are derived deterministically from ocaml/gen/inputs by the generators in ocaml/gen
-; and committed here, so builds never run a generator (node scripts/rewrite/regen.mjs re-derives
+; and committed here, so builds never run a generator (node scripts/regen.mjs re-derives
 ; them and compares byte for byte).

@@ -41,7 +41,6 @@ Since 0.10.0 the engine is written in OCaml and compiled to JavaScript with
   (JPL Horizons, NASA's eclipse canon, USNO, ERFA). A proof that the compiled
   floating-point code refines the spec is not part of this release.
 
-[`REWRITE.md`](REWRITE.md) has the plan, the decisions and the list of open items;
 [`ocaml/docs/`](ocaml/docs) has one page per module with formulas, Lean names and
 measurements.
 
@@ -49,6 +48,22 @@ measurements.
 
 ```sh
 npm install celestine
+```
+
+The engine is also an OCaml library, native or for your own Melange build: the opam package
+`celestine` (OCaml ≥ 5.3). Until it is in opam-repository, pin it from GitHub:
+
+```sh
+opam pin add celestine https://github.com/Anonyfox/celestine.git
+```
+
+```ocaml
+open Celestine
+
+let () =
+  let jd = Delta_t.to_tt (Calendar.julian_date 2000.0 1.0 1.0 12.0 0.0 0.0 0.0) in
+  let sun = Ephemeris.position Ephemeris.Sun jd in
+  print_endline (Zodiac.ecliptic_to_zodiac sun.longitude).formatted (* 10°22'22" Capricorn *)
 ```
 
 ## Quick start
@@ -98,8 +113,8 @@ over all fixture rows in arcseconds (measured 2026-12-16), not bounds between sa
 | Chiron | 1950–2050 | 123 | 0.209 / 0.157 | 21000 / 2400 |
 
 The 0.9.0 column is the limit 0.9.0's CI enforced for its default (non-`precise`)
-getters. `npm run check:precision` runs this comparison; CI fails if a body exceeds its
-limit in [`budgets.json`](budgets.json).
+getters. The engine tests (`npm run test:engine`) read every row of these fixtures and
+fail if a body exceeds 1.25 × its measured maximum.
 
 - **Small bodies.** Chiron, Ceres, Pallas, Juno and Vesta are part of the same
   integrated model. Against 1,067 Horizons directions over 1800–2200 the maximum errors

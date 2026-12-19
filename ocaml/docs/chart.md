@@ -162,7 +162,7 @@ Sect matches the ecliptic rule on 20 000 random charts below 60° latitude. Lots
 
 Main's progression tests have no external oracle. Its progressed angles were wrong for every chart: the JD was passed as sidereal time.
 
-## Cost (JS, cold per call, ratio vs main; `npm run rewrite:check`)
+## Cost (JS, cold per call, ratio vs 0.9.0, measured during the rewrite)
 
 | Workload | main µs | ours µs | ratio |
 |---|---:|---:|---:|
