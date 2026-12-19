@@ -1,6 +1,6 @@
 {
   "name": "celestine",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Astrology and astronomy engine: charts, houses, aspects, transits, stations, eclipses and progressions. Formulas specified and proven in Lean, engine in OCaml compiled to JavaScript, positions checked against JPL Horizons. Zero runtime dependencies; browser and Node.",
   "type": "module",
   "main": "./dist/index.cjs",
