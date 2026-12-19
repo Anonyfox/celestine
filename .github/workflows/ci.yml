@@ -22,6 +22,7 @@ jobs:
           path: |
             dist
             ocaml/js/dist
+            _build/default/ocaml/js/generated/node_modules
 
   # The built package on every supported Node: tests only, no toolchain.
   node:
@@ -41,4 +42,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      # the package test rebuilds the package from the Melange output in the artifact
       - run: npm test
+        env:
+          CELESTINE_PREBUILT: '1'
