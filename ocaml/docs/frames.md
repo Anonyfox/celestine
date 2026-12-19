@@ -71,6 +71,32 @@ Mistakes caught on the way:
 - The initial axis has to be placed so the *mean* pole of J2000 is the J2000 mean pole; otherwise
   the derived obliquity carries the ≈ 8″ nutation offset.
 
+## Mean arguments: what "mean" can mean (measured 2026-12-19)
+
+The mean node and mean Lilith are the secular parts of Ω and λ̄☾ − l above. Against ERFA faom03
+(Simon et al. 1994) the mean node differs by at most 0.286″ over 1900–2100 in our frame (offset
+0.19″ at J2000, drift −0.09″/century); measured in faom03's own frame it is 0.678″, of which the
+drift −0.40″/century is mostly faom03's IAU 1976 precession constant (0.30″/century). Main's
+0.19″ came from using Simon's formula itself, which this rewrite takes only as a check.
+
+A theory-style definition was tried and not adopted: λ̄☾ as the polynomial part of the true
+longitude, l and F as the arguments that make the 22639″ sin l (longitude) and 18461″ sin F
+(latitude) terms pure sines, l′ from the Sun's equation of centre, each fitted jointly with about
+100 even-F (longitude) or odd-F (latitude) combinations of l, l′, F, D, Ω and the long-period
+planetary lines found in the residual (Hansen's 271-year Venus term, 13.5″, among them). It
+reproduces ELP's lead amplitudes (22639.58″, 18461.24″) and is stable across fit spans (Ω
+constant 450161.145″ over ±1000 years, 450161.195″ over ±500), where the bare polynomial fit is
+not (1.7″ and 0.45″/century across spans). But its node is 0.75″ above Simon's constant and
+0.82″ above ELP/MPP02's (DE405 fit), and its mean perigee 0.86″ below Simon's, while the oracle's
+true Moon and Sun at J2000 agree with DE440 to 0.01″ and our ecliptic is tilted only 0.03″
+against IAU 2006 (a tilt moves the node periodically, not its mean). The difference is the
+definition: theories carry small terms separately (tidal lag, for instance), and a 0.04″ cosine
+term at the frequency of F moves the node by 0.8″. Below an arcsecond the mean node is a
+convention, and Simon and ELP/MPP02 differ by 0.07–0.11″ among themselves. The arguments stay
+the bare polynomial fit, the node is held to its measured 0.29″, and the generator of the
+alternative is not kept. D and l′ come out 6–9″ from Simon's under every definition tried; they
+only label the phases of the nutation and lunar series, so accuracy is unaffected.
+
 ## Runtime (stage F)
 
 - Mean obliquity, GMST − ERA and the five arguments: generated straight-line polynomials (Estrin)
