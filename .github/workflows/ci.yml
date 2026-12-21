@@ -16,7 +16,7 @@ jobs:
       - uses: ./.github/actions/toolchain
       - run: opam lint celestine.opam
       - run: opam exec -- npm run check
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: package
           path: |
@@ -34,7 +34,7 @@ jobs:
         node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: package
       - uses: actions/setup-node@v7
