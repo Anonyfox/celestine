@@ -94,11 +94,11 @@
   },
   "homepage": "https://anonyfox.github.io/celestine",
   "devDependencies": {
-    "@biomejs/biome": "^2.6.6",
-    "@types/node": "^26.6.6",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "0.28.2",
-    "fflate": "0.8.3",
-    "rollup": "4.68.3",
+    "fflate": "0.8.4",
+    "rollup": "5.0.4",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3"
   },
