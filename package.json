@@ -42,9 +42,9 @@
     "docs:serve": "npx serve docs",
     "bench:accuracy": "node scripts/bench/accuracy.mjs",
     "demo:gif": "npm run build && node scripts/demo/record-gif.mjs",
-    "release:patch": "npm run check && npm version patch -m 'Release v%s' && git push && git push --tags",
-    "release:minor": "npm run check && npm version minor -m 'Release v%s' && git push && git push --tags",
-    "release:major": "npm run check && npm version major -m 'Release v%s' && git push && git push --tags"
+    "release:patch": "npm run check && npm version patch -m 'Release v%s' && git push --atomic origin HEAD \"$(git describe --abbrev=0)\"",
+    "release:minor": "npm run check && npm version minor -m 'Release v%s' && git push --atomic origin HEAD \"$(git describe --abbrev=0)\"",
+    "release:major": "npm run check && npm version major -m 'Release v%s' && git push --atomic origin HEAD \"$(git describe --abbrev=0)\""
   },
   "keywords": [
     "astrology",

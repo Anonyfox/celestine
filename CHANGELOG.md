@@ -6,6 +6,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-21
+
 ### Changed
 
 - The opam package `celestine` no longer depends on Melange: it is the native library only, so it
