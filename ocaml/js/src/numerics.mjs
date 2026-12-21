@@ -5,4 +5,4 @@ export {
   signed_deg as signedDeg,
   sin_cos_multiples as sinCosMultiples,
   turn,
-} from 'celestine/numerics.js';
+} from 'celestine-js/numerics.js';

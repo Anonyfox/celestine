@@ -1,7 +1,7 @@
 // Civil time → UT Julian Date, with a fixed offset (hours east) or an IANA zone (host Intl data).
 // Calendar labels follow the library's calendar (Julian before 1582-10-15, Gregorian from then,
 // Spec.Time.Calendar); Intl only supplies the zone's UTC offset at an instant.
-import { from_julian_date, julian_date } from 'celestine/calendar.js';
+import { from_julian_date, julian_date } from 'celestine-js/calendar.js';
 
 const formatters = new Map();
 /** The UTC offset (seconds east) of an IANA zone at a UNIX second; throws RangeError for an

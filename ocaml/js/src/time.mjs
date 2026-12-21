@@ -1,6 +1,6 @@
 // The `time` module: thin binding over the Melange output of ocaml/lib/calendar.ml and delta_t.ml
 // (Spec.Time). Renaming re-exports cost nothing at runtime.
-import { julian_date } from 'celestine/calendar.js';
+import { julian_date } from 'celestine-js/calendar.js';
 
 /** UT Julian Date of a civil date-time; `timezone` in hours east of UT. Hours ≥ 24 are exact. */
 export function toJulianDate(d) {
@@ -19,11 +19,11 @@ export {
   from_julian_centuries as fromJulianCenturies,
   from_julian_date as fromJulianDate,
   julian_centuries as toJulianCenturies,
-} from 'celestine/calendar.js';
-export { delta_t as deltaTAt, to_tt as toTT, to_ut as toUT } from 'celestine/delta_t.js';
+} from 'celestine-js/calendar.js';
+export { delta_t as deltaTAt, to_tt as toTT, to_ut as toUT } from 'celestine-js/delta_t.js';
 
 // Sidereal time, Earth rotation and nutation (module 4, Spec.Frames), all in degrees.
-import { gmst, local_sidereal_time } from 'celestine/frames.js';
+import { gmst, local_sidereal_time } from 'celestine-js/frames.js';
 
 /** Greenwich mean sidereal time at a UT1 Julian Date. */
 export const greenwichMeanSiderealTime = gmst;
@@ -47,4 +47,4 @@ export {
   mean_obliquity as meanObliquity,
   nutation,
   true_obliquity as trueObliquity,
-} from 'celestine/frames.js';
+} from 'celestine-js/frames.js';

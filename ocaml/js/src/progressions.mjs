@@ -8,8 +8,8 @@ import {
   symbols,
   type_index,
   type_names,
-} from 'celestine/aspects.js';
-import { to_ut } from 'celestine/events.js';
+} from 'celestine-js/aspects.js';
+import { to_ut } from 'celestine-js/events.js';
 import {
   directed_ingresses_at,
   directed_passes_at,
@@ -22,9 +22,9 @@ import {
   state_at,
   stations_at,
   year_days,
-} from 'celestine/progressions.js';
-import { snapshot_at } from 'celestine/transits.js';
-import { sign_names } from 'celestine/zodiac.js';
+} from 'celestine-js/progressions.js';
+import { snapshot_at } from 'celestine-js/transits.js';
+import { sign_names } from 'celestine-js/zodiac.js';
 import {
   at,
   finite,

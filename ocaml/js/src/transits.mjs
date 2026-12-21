@@ -9,17 +9,17 @@ import {
   symbols,
   type_index,
   type_names,
-} from 'celestine/aspects.js';
-import { position_at, positions_at } from 'celestine/ephemeris.js';
-import { stations_at, to_ut } from 'celestine/events.js';
+} from 'celestine-js/aspects.js';
+import { position_at, positions_at } from 'celestine-js/ephemeris.js';
+import { stations_at, to_ut } from 'celestine-js/events.js';
 import {
   house_ingresses_at,
   next_exact_at,
   passes_at,
   retrograde_periods_at,
   snapshot_at,
-} from 'celestine/transits.js';
-import { sign_names } from 'celestine/zodiac.js';
+} from 'celestine-js/transits.js';
+import { sign_names } from 'celestine-js/zodiac.js';
 
 import {
   at,

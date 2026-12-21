@@ -1,9 +1,9 @@
 // The `chart` module: thin binding over the Melange output of ocaml/lib/chart.ml (Spec.Chart), which
 // composes time, frames, the ephemeris, houses and aspects at one instant. The engine returns the
 // numbers; this file validates input, places each longitude in the zodiac and builds the objects.
-import { find_patterns } from 'celestine/aspects.js';
-import { compute_at, system_names } from 'celestine/chart.js';
-import { delta_t, to_ut } from 'celestine/delta_t.js';
+import { find_patterns } from 'celestine-js/aspects.js';
+import { compute_at, system_names } from 'celestine-js/chart.js';
+import { delta_t, to_ut } from 'celestine-js/delta_t.js';
 import {
   ecliptic_to_zodiac,
   element,
@@ -11,7 +11,7 @@ import {
   planet_index,
   planetary_dignity,
   polarity,
-} from 'celestine/zodiac.js';
+} from 'celestine-js/zodiac.js';
 import { findAllAspects } from './aspects.mjs';
 import { finite, index, POINTS, placed, span } from './shared/bodies.mjs';
 import { civilToUT } from './shared/civil.mjs';

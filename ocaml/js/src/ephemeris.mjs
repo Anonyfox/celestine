@@ -30,14 +30,14 @@ import {
   uranus_position_at,
   venus_position_at,
   vesta_position_at,
-} from 'celestine/ephemeris.js';
+} from 'celestine-js/ephemeris.js';
 import {
   disk_radius_at,
   horizon_altitude_at,
   observe_at,
   phase_at,
   separation_at,
-} from 'celestine/observe.js';
+} from 'celestine-js/observe.js';
 import { finite, index, observerOf, POINTS } from './shared/bodies.mjs';
 
 /** Every body and lunar point, by name (string values). */

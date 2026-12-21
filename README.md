@@ -50,11 +50,11 @@ measurements.
 npm install celestine
 ```
 
-The engine is also an OCaml library, native or for your own Melange build: the opam package
-`celestine` (OCaml ≥ 5.3). Until it is in opam-repository, pin it from GitHub:
+The engine is also a native OCaml library, the opam package `celestine` (OCaml ≥ 5.3, no
+dependencies beyond dune):
 
 ```sh
-opam pin add celestine https://github.com/Anonyfox/celestine.git
+opam install celestine
 ```
 
 ```ocaml

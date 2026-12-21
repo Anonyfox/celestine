@@ -6,6 +6,13 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Changed
+
+- The opam package `celestine` no longer depends on Melange: it is the native library only, so it
+  installs wherever OCaml does (Melange was also why it failed to build on Cygwin). The npm package
+  is built from the same sources by a separate dune package, `celestine-js`, that is not published
+  to opam; its JavaScript is the same as 0.10.1's.
+
 ## [0.10.1] - 2026-12-21
 
 ### Fixed

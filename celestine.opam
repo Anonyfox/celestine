@@ -8,20 +8,19 @@ main asteroids, house systems, aspects and patterns, stations, ingresses, lunar
 phases, eclipses, rise and set, transits, progressions and complete charts.
 The engine is derived from first principles (N-body dynamics and Earth rotation,
 no fitted tables), its formulas are specified and proven in Lean 4, and every
-position is checked against JPL Horizons. Native OCaml and JavaScript through
-Melange; the same code is the npm package celestine.
+position is checked against JPL Horizons. The same code, compiled to JavaScript
+with Melange, is the npm package celestine.
 """
 maintainer: ["Anonyfox <max@anonyfox.com>"]
 authors: ["Anonyfox <max@anonyfox.com>"]
 license: "MIT"
-tags: ["astronomy" "astrology" "ephemeris" "melange"]
+tags: ["astronomy" "astrology" "ephemeris"]
 homepage: "https://anonyfox.github.io/celestine"
 doc: "https://anonyfox.github.io/celestine"
 bug-reports: "https://github.com/Anonyfox/celestine/issues"
 depends: [
   "dune" {>= "3.23"}
   "ocaml" {>= "5.3"}
-  "melange" {>= "6.0.0"}
   "yojson" {with-test & >= "2.0"}
   "odoc" {with-doc}
 ]

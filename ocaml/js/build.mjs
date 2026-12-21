@@ -24,7 +24,7 @@ const out = pkg < 0 ? null : resolve(process.argv[pkg + 1] ?? '.');
 if (!process.env.CELESTINE_PREBUILT)
   execFileSync('dune', ['build', '@melange'], { cwd: root, stdio: 'inherit' });
 const modules = resolve(root, '_build/default/ocaml/js/generated/node_modules');
-const pattern = /^(celestine|melange)(\.[\w.]+)?\//;
+const pattern = /^(celestine-js|melange)(\.[\w.]+)?\//;
 // a declaration file for CommonJS consumers: relative imports point at the .d.cts siblings
 const cts = (text) => text.replace(/from '(\.\/[\w/]+)\.js'/g, "from '$1.cjs'");
 // the declarations every module's types share
@@ -92,7 +92,9 @@ if (!out) {
     entryFileNames: (chunk) => {
       const id = relative(here, chunk.facadeModuleId ?? chunk.name);
       const m = /node_modules\/(.*)\.js$/.exec(relative(root, chunk.facadeModuleId ?? ''));
-      return m ? `lib/${m[1]}.js` : `${id.replace(/^src\//, '').replace(/\.mjs$/, '')}.js`;
+      return m
+        ? `lib/${m[1].replace(/^celestine-js/, 'celestine')}.js`
+        : `${id.replace(/^src\//, '').replace(/\.mjs$/, '')}.js`;
     },
   });
   await bundle.close();

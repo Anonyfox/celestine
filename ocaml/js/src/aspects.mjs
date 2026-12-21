@@ -42,7 +42,7 @@ import {
   type_index,
   type_keys,
   type_names,
-} from 'celestine/aspects.js';
+} from 'celestine-js/aspects.js';
 
 const byType = (f) => Object.fromEntries(type_names.map((t, i) => [t, f(i)]));
 // Constant tables: each built inside a pure IIFE so unused ones drop out of a bundle.

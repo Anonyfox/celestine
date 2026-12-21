@@ -1,7 +1,7 @@
 // The `houses` module: thin binding over the Melange output of ocaml/lib/houses.ml (Spec.Houses).
 // Main's signatures: angles from local sidereal time, obliquity and latitude (degrees); the
 // quadrant systems from (ascendant, midheaven, latitude, obliquity).
-import { angles, ascendant } from 'celestine/houses.js';
+import { angles, ascendant } from 'celestine-js/houses.js';
 
 const pole = (latitude) => {
   if (Math.abs(latitude) >= 90)
@@ -29,4 +29,4 @@ export {
   porphyry as porphyryHouses,
   regiomontanus as regiomontanusHouses,
   whole_sign as wholeSignHouses,
-} from 'celestine/houses.js';
+} from 'celestine-js/houses.js';

@@ -1,0 +1,1 @@
+include Celestine_js_core

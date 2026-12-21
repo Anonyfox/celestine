@@ -1,0 +1,7 @@
+; ocaml/lib/inputs for JavaScript (see ../dune).
+(copy_files# ../../../lib/inputs/*.ml)
+
+(library
+ (name celestine_js_inputs)
+ (public_name celestine-js.inputs)
+ (modes melange))

@@ -120,7 +120,7 @@ Public text must not claim more.
 ## Toolchain and commands
 
 Node ≥ 20 (`.nvmrc` selects 22); OCaml ≥ 5.3, dune ≥ 3.23 and Melange ≥ 6 from opam
-(`celestine.opam`; CI uses `.github/actions/toolchain`); Lean v4.24.0 through elan
+(`celestine.opam`, `celestine-js.opam`; CI uses `.github/actions/toolchain`); Lean v4.24.0 through elan
 (`formal/lean-toolchain`, no dependencies, seconds from clean).
 
 | Command | What |
@@ -161,8 +161,9 @@ changes need Fox's yes. Every user-visible change gets a CHANGELOG (Keep a Chang
 
 npm: `npm run release:minor` (or `:patch`, `:major`) runs the check, bumps the version, pushes the
 tag, and `.github/workflows/publish.yml` publishes with provenance and creates the GitHub release.
-opam: after the GitHub release, `opam publish` (opam-publish) opens the opam-repository pull
-request from the tag; `celestine.opam` is generated from `dune-project`, edit that.
+opam: after the GitHub release, open the opam-repository pull request for `celestine.opam` only
+(`opam publish celestine.opam <tag archive>`, or by hand in a fork); never `celestine-js.opam`.
+Both are generated from `dune-project`, edit that.
 
 ## Public API contract
 
@@ -244,5 +245,8 @@ sourcemaps; maps to unshipped source are not useful.
 `ocaml/js/test/package.test.mjs` tests the package as a consumer sees it: ESM and CJS
 resolution and parity, bundling, and TypeScript consumers in both module systems.
 
-The OCaml library is the opam package `celestine` (native and Melange modes of `ocaml/lib`);
-`ocaml/gen`, `ocaml/oracle` and the tests are private and never installed.
+The OCaml library is the opam package `celestine`: `ocaml/lib`, native only, no Melange. The
+JavaScript build compiles the same sources with Melange as the dune package `celestine-js`
+(`ocaml/js/lib`, copied sources, never published to opam; its libraries are named `celestine_js*`
+because library names must differ, and two alias modules give the shared sources the names they
+use). `ocaml/gen`, `ocaml/oracle` and the tests are private and never installed.

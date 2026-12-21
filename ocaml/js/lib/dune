@@ -1,0 +1,14 @@
+; The engine for JavaScript: the sources of ocaml/lib, compiled by Melange. A package of its own
+; (celestine-js, never published to opam) so the opam package celestine needs no Melange. Library
+; names must differ from ocaml/lib's, so celestine_core.ml and celestine_inputs.ml here give the
+; shared sources the names they use.
+; Unchecked a.(i) (Melange otherwise calls a bounds-checking helper per access); the native
+; build keeps the checks, so the native exams catch any out-of-bounds index in the shared code.
+(copy_files# ../../lib/*.{ml,mli})
+
+(library
+ (name celestine_js)
+ (public_name celestine-js)
+ (libraries celestine-js.inputs celestine-js.core)
+ (melange.compile_flags (:standard -unsafe))
+ (modes melange))

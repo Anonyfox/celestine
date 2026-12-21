@@ -1,7 +1,7 @@
 // Internal entry (tests and bench only): the event-search kernels of ocaml/lib/search.ml
 // (Spec.Search). The callable writes its value and rate into the sample it is handed:
 // f(t, s) { s.value = …; s.rate = … }. Validation lives here (the cold path), the kernels assume it.
-import * as S from 'celestine/search.js';
+import * as S from 'celestine-js/search.js';
 
 const finite = (x, name) => {
   if (typeof x !== 'number' || !Number.isFinite(x))

@@ -17,11 +17,19 @@
               "\| phases, eclipses, rise and set, transits, progressions and complete charts.
               "\| The engine is derived from first principles (N-body dynamics and Earth rotation,
               "\| no fitted tables), its formulas are specified and proven in Lean 4, and every
-              "\| position is checked against JPL Horizons. Native OCaml and JavaScript through
-              "\| Melange; the same code is the npm package celestine.
+              "\| position is checked against JPL Horizons. The same code, compiled to JavaScript
+              "\| with Melange, is the npm package celestine.
  )
- (tags (astronomy astrology ephemeris melange))
+ (tags (astronomy astrology ephemeris))
  (depends
   (ocaml (>= 5.3))
-  (melange (>= 6.0.0))
   (yojson (and :with-test (>= 2.0)))))
+
+; The JavaScript build (ocaml/js): the engine's sources compiled by Melange, bundled by npm into the
+; npm package celestine. Never published to opam; a package of its own so celestine needs no Melange.
+(package
+ (name celestine-js)
+ (synopsis "Melange build of celestine for the npm package (not published to opam)")
+ (depends
+  (ocaml (>= 5.3))
+  (melange (>= 6.0.0))))

@@ -2,9 +2,9 @@
 // spans, and the small conversions every event-producing module needs. Errors: TypeError for a
 // value of the wrong kind, RangeError for a value out of its domain.
 
-import { to_ut } from 'celestine/delta_t.js';
-import { body_names, domain_at } from 'celestine/ephemeris.js';
-import { ecliptic_to_zodiac } from 'celestine/zodiac.js';
+import { to_ut } from 'celestine-js/delta_t.js';
+import { body_names, domain_at } from 'celestine-js/ephemeris.js';
+import { ecliptic_to_zodiac } from 'celestine-js/zodiac.js';
 
 /** Body name → index into the engine's body table. */
 export const index = /* @__PURE__ */ Object.fromEntries(body_names.map((n, i) => [n, i]));

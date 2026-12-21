@@ -1,0 +1,8 @@
+; ocaml/lib/core for JavaScript (see ../dune).
+(copy_files# ../../../lib/core/*.ml)
+
+(library
+ (name celestine_js_core)
+ (public_name celestine-js.core)
+ (melange.compile_flags (:standard -unsafe))
+ (modes melange))

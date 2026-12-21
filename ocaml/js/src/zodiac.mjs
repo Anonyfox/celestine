@@ -27,7 +27,7 @@ import {
   sign_traditional_ruler,
   state_names,
   state_strength,
-} from 'celestine/zodiac.js';
+} from 'celestine-js/zodiac.js';
 
 const named = (names) => Object.fromEntries(names.map((n) => [n, n]));
 const byPlanet = (f) => Object.fromEntries(planet_names.map((p, i) => [p, f(i)]));

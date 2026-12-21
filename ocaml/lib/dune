@@ -4,11 +4,9 @@
  (name celestine)
  (public_name celestine)
  (libraries celestine.inputs celestine.core)
- (ocamlopt_flags (:standard -O3 -inline 200))
- ; JS: unchecked a.(i) (Melange otherwise calls a bounds-checking helper per access); the native
- ; build keeps the checks, so the native exams catch any out-of-bounds index in the shared code
- (melange.compile_flags (:standard -unsafe))
- (modes :standard melange))
+ (ocamlopt_flags (:standard -O3 -inline 200)))
+; The JavaScript build compiles these same sources with Melange in ocaml/js/lib (package
+; celestine-js), so the opam package needs no Melange.
 
 ; Generated data: delta_t_record.ml (module 2), frames_data.ml (module 4) and ephemeris_data.ml
 ; (modules 5–7) are derived deterministically from ocaml/gen/inputs by the generators in ocaml/gen

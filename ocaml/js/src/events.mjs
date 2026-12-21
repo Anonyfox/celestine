@@ -3,9 +3,9 @@
 // carries `jd` (TT) and `jdUT` (UT1 via ΔT). Longitudes are apparent, mean ecliptic and equinox of
 // date unless `includeNutation: true` (true equinox).
 
-import { julian_date } from 'celestine/calendar.js';
-import { above_at, find_at, lunar_contacts_at, solar_local_at } from 'celestine/eclipses.js';
-import { body_names, position_at } from 'celestine/ephemeris.js';
+import { julian_date } from 'celestine-js/calendar.js';
+import { above_at, find_at, lunar_contacts_at, solar_local_at } from 'celestine-js/eclipses.js';
+import { body_names, position_at } from 'celestine-js/ephemeris.js';
 import {
   ascendant_signs_at,
   aspects_at,
@@ -19,10 +19,10 @@ import {
   to_tt,
   to_ut,
   void_at,
-} from 'celestine/events.js';
-import { observe_at } from 'celestine/observe.js';
-import { passes_at } from 'celestine/transits.js';
-import { sign_names } from 'celestine/zodiac.js';
+} from 'celestine-js/events.js';
+import { observe_at } from 'celestine-js/observe.js';
+import { passes_at } from 'celestine-js/transits.js';
+import { sign_names } from 'celestine-js/zodiac.js';
 import {
   bodyIndex,
   finite,

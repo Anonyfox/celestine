@@ -1,5 +1,7 @@
-; Melange output of the engine; hand-written entry bindings live in ocaml/js/src (entries.mjs).
+; Melange output of the engine (ocaml/js/lib); hand-written entry bindings live in ocaml/js/src
+; (entries.mjs).
 (melange.emit
  (target generated)
- (libraries celestine)
+ (package celestine-js)
+ (libraries celestine-js)
  (module_systems esm))
