@@ -163,7 +163,9 @@ let erfa () =
       let eps = obl80 j *. r2d in
       let a = ascendant lst eps lat.(i) and m = midheaven lst eps in
       let g = angles lst eps lat.(i) in
-      check "angles = ascendant/midheaven" (g.ascendant = a && g.midheaven = m);
+      (* the same formulas; where the compiler fuses multiply-adds (ppc64, riscv64, s390x) the
+         two code paths may round differently in the last bit *)
+      check "angles = ascendant/midheaven" (diff g.ascendant a < 1e-12 && diff g.midheaven m < 1e-12);
       check "descendant/ic" (diff g.descendant (a +. 180.0) < 1e-12 && diff g.imumCoeli (m +. 180.0) < 1e-12);
       worst_a := Float.max !worst_a (diff a asc.(i));
       worst_m := Float.max !worst_m (diff m mc.(i)))

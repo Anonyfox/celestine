@@ -6,6 +6,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
+### Fixed
+
+- The OCaml test suite passes on ppc64, riscv64 and s390x: the house-angle consistency check
+  allows the last-bit difference of fused multiply-adds. No change to the library or its
+  results.
+
 ## [0.10.0] - 2026-12-19
 
 The engine is rewritten from first principles. A Lean 4 specification (`formal/`, 264 theorems
